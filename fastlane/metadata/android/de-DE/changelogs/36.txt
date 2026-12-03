@@ -1,0 +1,3 @@
+• Behoben: Bei Einträgen von einem Foto oder aus einer Datei mit viel Text fehlten „Löschen“ und „Schließen“. Jetzt bleiben die Knöpfe immer sichtbar, der gelesene Text zeigt vier Zeilen und auf Tipp alles.
+• Alles unter „Notizen“ hat jetzt einen Haken.
+• Wer beim Bearbeiten den ganzen Text löscht, wird gefragt, ob der Eintrag weg soll.

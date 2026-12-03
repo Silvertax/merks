@@ -364,4 +364,6 @@
     <string name="settings_mascot_widget">Also on the “Speak” button of the widgets</string>
     <string name="note_done">Done: remove “%1$s”</string>
     <string name="note_taken_off">“%1$s” removed</string>
+    <string name="edit_empty_delete">No text left. Delete this entry?</string>
+    <string name="edit_keep">Keep it</string>
 </resources>

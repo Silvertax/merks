@@ -1,0 +1,3 @@
+• Fixed: entries from a photo or file with a lot of text had no "Delete" or "Close". The buttons now always stay in view, and the text read shows four lines, all of it on a tap.
+• Everything under "Notes" now has a tick.
+• Taking out all the text while editing now asks whether the entry should go.

@@ -254,13 +254,31 @@ class MainActivity : MerksActivity() {
             if (e.start != null) append(" · ").append(Format.whenText(this@MainActivity, e, starts[e.id]))
             if (e.done) append("\n").append(getString(R.string.is_done))
             e.note?.takeIf { it.isNotBlank() }?.let { append("\n\n").append(getString(R.string.note_label, it)) }
-            // Where it came from: what was said, the words on the photo, or in a file or message.
-            val from = when {
-                e.raw.startsWith(Store.PHOTO_MARK) -> getString(R.string.read_from_photo, e.raw.removePrefix(Store.PHOTO_MARK))
-                e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
-                else -> getString(R.string.said, e.raw)
+        }
+        // Where it came from: what was said, the words on the photo, or in a file or message.
+        val from = when {
+            e.raw.startsWith(Store.PHOTO_MARK) -> getString(R.string.read_from_photo, e.raw.removePrefix(Store.PHOTO_MARK))
+            e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
+            else -> getString(R.string.said, e.raw)
+        }
+        // The text goes with the buttons into one scrolling part, not as the dialog's message: with both,
+        // a long text from a photo took all the room and pushed "Delete" and "Close" off the screen.
+        fun text(s: String) = TextView(this).apply {
+            text = s
+            val look = android.util.TypedValue()
+            context.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
+            setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+        }
+        val about = text(message).apply { id = R.id.entry_about }
+        // The words read from a photo or file can be many: a few lines, and all of them on a tap.
+        val source = text(from).apply {
+            id = R.id.entry_source
+            maxLines = 4
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setOnClickListener {
+                maxLines = if (maxLines == 4) Int.MAX_VALUE else 4
             }
-            append("\n\n").append(from)
         }
         // A big button for the most common fix: the date or time was missing or wrong.
         val changeButton = com.google.android.material.button.MaterialButton(
@@ -306,7 +324,12 @@ class MainActivity : MerksActivity() {
         val box = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             val pad = (24 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, 0)
+            setPadding(pad, pad * 2 / 3, pad, 0)
+            addView(about, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(source, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = pad * 2 / 3
+                bottomMargin = pad / 2
+            })
             addView(changeButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(noteButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(editButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -316,7 +339,6 @@ class MainActivity : MerksActivity() {
         val scroll = androidx.core.widget.NestedScrollView(this).apply { addView(box) }
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(e.title)
-            .setMessage(message)
             .setView(scroll)
             .setPositiveButton(R.string.close, null)
             .setNegativeButton(R.string.delete) { _, _ ->
@@ -454,9 +476,9 @@ class MainActivity : MerksActivity() {
                 }
                 setCompoundDrawablesRelative(icon, null, null, null)
             }
-            // A note without a date goes with one tap, as an appointment goes by itself once it is over.
+            // What has no date, the notes, goes with one tap, as an appointment goes by itself once it is over.
             v.findViewById<View>(R.id.note_done).apply {
-                val plain = e.kind == Kind.NOTE && e.start == null && !e.done
+                val plain = e.start == null && !e.done
                 visibility = if (plain) View.VISIBLE else View.GONE
                 contentDescription = getString(R.string.note_done, e.title)
                 setOnClickListener { if (plain) takeOff(e) }

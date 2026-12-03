@@ -2,6 +2,17 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.16.1
+
+### Fixed
+
+- **Entry details with a long text:** an entry read from a photo or a file keeps the words read from it. When they were long, they took all the room in the entry's details and pushed "Delete", "Close" and the other buttons off the screen, so the entry could not be deleted. The text now scrolls together with the buttons, "Delete" and "Close" always stay in view, and the words read show four lines until tapped.
+
+### What's new
+
+- **A tick for everything under "Notes":** every entry without a date can be ticked off the list, not only spoken notes.
+- **Text taken out:** with all the text taken out in "Change in writing", saving now asks whether the entry should be deleted.
+
 ## 0.16.0
 
 ### What's new

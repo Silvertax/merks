@@ -156,7 +156,16 @@ class EditActivity : MerksActivity() {
         val title = text.text.toString().trim()
         val box = findViewById<TextInputLayout>(R.id.edit_text_box)
         if (title.isEmpty()) {
+            // All the text taken out: most likely the entry is meant to go. Asked first, so a slip costs nothing.
             box.error = getString(R.string.edit_empty)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setMessage(R.string.edit_empty_delete)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    Db(this).get(entry.id)?.let { Store.remove(this, it) }
+                    finish()
+                }
+                .setNegativeButton(R.string.edit_keep, null)
+                .show()
             return
         }
         box.error = null

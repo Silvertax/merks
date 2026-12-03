@@ -368,6 +368,19 @@ class ScreenshotRender {
         }
     }
 
+    /** An entry from a photo with many words read from it: a few lines of them, and the buttons stay. */
+    @Test fun photoEntryDialog() {
+        night(false)
+        val words = (1..60).joinToString(" ") { t("Wort$it Beispieltext", "word$it sample text") }
+        Store.save(app, Parsed(Kind.NOTE, t("Brot und Milch besorgen", "Get bread and milk"), null, null, false), Store.PHOTO_MARK + words)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = main.findViewById<android.widget.ListView>(R.id.list)
+        list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
+        idle(400)
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        shot(dialog.window!!.decorView, "11c_photo_dialog", android.graphics.Color.WHITE)
+    }
+
     /** The check before saving, with what a photo of a card with three treatments gave. */
     private fun photoReview(nightMode: Boolean, name: String) {
         night(nightMode)

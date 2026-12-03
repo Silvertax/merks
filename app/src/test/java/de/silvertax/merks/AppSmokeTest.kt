@@ -919,6 +919,61 @@ class AppSmokeTest {
         assertEquals(setOf("Zahnarzt", "Milch kaufen"), Db(app).all().map { it.title }.toSet())
     }
 
+    /**
+     * An entry from a photo carries the words read from it, which can be long: "Delete" and "Close" must
+     * still be there, and the words show only a few lines until tapped.
+     */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @org.robolectric.annotation.Config(qualifiers = "de-rDE-w411dp-h891dp-xhdpi")
+    @Test fun aLongTextLeavesTheDialogsButtons() {
+        Prefs.setAskedPermissions(app)
+        val words = (1..80).joinToString(" ") { "Wort$it Beispieltext" }
+        Store.save(app, Parsed(Kind.NOTE, "Brot und Milch besorgen", null, null, false), Store.PHOTO_MARK + words)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = main.findViewById<ListView>(R.id.list)
+        list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
+        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        for (which in listOf(android.content.DialogInterface.BUTTON_NEGATIVE, android.content.DialogInterface.BUTTON_POSITIVE)) {
+            val button = dialog.getButton(which)
+            // Wholly on the screen, not laid out below the dialog's edge.
+            val seen = android.graphics.Rect()
+            assertTrue("${button.text}", button.isShown && button.height > 0 && button.getGlobalVisibleRect(seen) && seen.height() == button.height)
+        }
+        val source = dialog.findViewById<TextView>(R.id.entry_source)!!
+        assertEquals(4, source.maxLines)
+        source.performClick()
+        assertEquals(Int.MAX_VALUE, source.maxLines)
+
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(Db(app).all().isEmpty())
+    }
+
+    /** All the text taken out in the edit screen: it asks whether the entry should go, and keeps it if not. */
+    @Test fun anEmptiedEntryCanGo() {
+        val note = Store.save(app, Parsed(Kind.NOTE, "Fenster putzen", null, null, false), "Fenster putzen")
+        fun emptied(): Pair<EditActivity, androidx.appcompat.app.AlertDialog> {
+            val edit = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, note.id)).setup().get()
+            edit.findViewById<EditText>(R.id.edit_text).setText("  ")
+            edit.findViewById<View>(R.id.save).performClick()
+            val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            assertEquals("Kein Text mehr da. Diesen Eintrag löschen?", dialog.findViewById<TextView>(android.R.id.message)!!.text.toString())
+            return edit to dialog
+        }
+        val (kept, keep) = emptied()
+        keep.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(kept.isFinishing)
+        assertEquals(note, Db(app).get(note.id))
+
+        val (gone, delete) = emptied()
+        delete.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(gone.isFinishing)
+        assertNull(Db(app).get(note.id))
+    }
+
     @Test fun theEntryDialogOffersToChangeByVoice() {
         Prefs.setAskedPermissions(app)
         val note = Store.save(app, Parsed(Kind.NOTE, "Zahnarzt", null, null, false), "Zahnarzt")
@@ -1682,7 +1737,7 @@ class AppSmokeTest {
         assertEquals(View.VISIBLE, shown.visibility)
         assertEquals("Brot, Milch und Butter besorgen", shown.text.toString())
         // And the details say it too.
-        val details = open("Arzt").findViewById<TextView>(android.R.id.message)!!.text.toString()
+        val details = open("Arzt").findViewById<TextView>(R.id.entry_about)!!.text.toString()
         assertTrue(details, details.contains("Notiz: Brot, Milch und Butter besorgen"))
     }
 
