@@ -84,8 +84,7 @@ class SettingsActivity : MerksActivity() {
         oledRow.alpha = if (light) 0.5f else 1f
         findViewById<View>(R.id.oled).isEnabled = !light
         switchRow(R.id.row_compact, R.id.compact, Prefs.compact(this)) { on -> Prefs.setCompact(this, on) }
-        findViewById<TextView>(R.id.pause_value).text = pauseName(Prefs.speechPauseChoice(this))
-        findViewById<View>(R.id.row_pause).setOnClickListener { choosePause() }
+        setUpPause()
         switchRow(R.id.row_own_calendar, R.id.own_calendar, Prefs.ownCalendar(this)) { on -> ownCalendarChanged(on) }
         showLeads()
         findViewById<View>(R.id.row_leads).setOnClickListener { chooseLeads() }
@@ -333,26 +332,38 @@ class SettingsActivity : MerksActivity() {
         if (Updater.mayInstall(this)) install(tag) else Prefs.setPendingUpdate(this, null)
     }
 
-    private fun pauseName(choice: String): String = getString(
-        when (choice) {
-            Prefs.PAUSE_SHORT -> R.string.pause_short
-            Prefs.PAUSE_LONG -> R.string.pause_long
-            Prefs.PAUSE_MANUAL -> R.string.pause_manual
-            else -> R.string.pause_normal
-        },
-    )
+    /** Seconds as the language writes them: "1,5" in German, "1.5" in English; whole ones without a fraction. */
+    private fun seconds(ms: Long): String = java.text.NumberFormat.getNumberInstance(resources.configuration.locales[0])
+        .apply { maximumFractionDigits = 1 }
+        .format(ms / 1000.0)
 
-    /** How long the recording waits for more after a pause: longer for people who like to think it over. */
-    private fun choosePause() {
-        val choices = arrayOf(Prefs.PAUSE_SHORT, Prefs.PAUSE_NORMAL, Prefs.PAUSE_LONG, Prefs.PAUSE_MANUAL)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.settings_pause)
-            .setSingleChoiceItems(choices.map { pauseName(it) }.toTypedArray(), choices.indexOf(Prefs.speechPauseChoice(this))) { dialog, which ->
-                dialog.dismiss()
-                Prefs.setSpeechPause(this, choices[which])
-                findViewById<TextView>(R.id.pause_value).text = pauseName(choices[which])
-            }
-            .show()
+    /** "3 seconds", or "Off – until I tap Done speaking". */
+    internal fun pauseName(ms: Long): String =
+        if (ms == 0L) getString(R.string.pause_off)
+        else resources.getQuantityString(R.plurals.pause_seconds, if (ms == 1000L) 1 else 2, seconds(ms))
+
+    /**
+     * How long the recording waits for more after a pause, on a slider in half seconds: longer for people
+     * who like to think it over, and all the way left off, for those who rather tap "Done speaking".
+     */
+    private fun setUpPause() {
+        val value = findViewById<TextView>(R.id.pause_value)
+        val slider = findViewById<com.google.android.material.slider.Slider>(R.id.pause_slider)
+        findViewById<TextView>(R.id.pause_max).text = getString(R.string.pause_seconds_short, seconds(Prefs.MAX_PAUSE_MS))
+        // On a step of the slider, however the time was stored.
+        val ms = Prefs.speechPause(this)
+        slider.value = (ms / 500L) * 0.5f
+        value.text = pauseName(ms)
+        slider.setLabelFormatter { v ->
+            val at = Math.round(v * 1000.0)
+            if (at == 0L) getString(R.string.pause_off_short) else getString(R.string.pause_seconds_short, seconds(at))
+        }
+        slider.addOnChangeListener { _, v, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            val at = Math.round(v * 1000.0)
+            Prefs.setSpeechPause(this, at)
+            value.text = pauseName(at)
+        }
     }
 
     private fun themeName(choice: String): String = getString(

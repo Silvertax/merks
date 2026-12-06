@@ -294,11 +294,11 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
+                    <!-- A slider: from off ("until I tap Done speaking") up to 20 seconds, in half seconds. -->
                     <LinearLayout
                         android:id="@+id/row_pause"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
                         android:minHeight="72dp"
                         android:orientation="vertical"
                         android:padding="16dp">
@@ -322,9 +322,44 @@
                             android:id="@+id/pause_value"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:layout_marginTop="8dp"
+                            android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textColor="?attr/colorPrimary" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/pause_slider"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:contentDescription="@string/settings_pause"
+                            android:stepSize="0.5"
+                            android:valueFrom="0"
+                            android:valueTo="20"
+                            app:tickVisible="false" />
+
+                        <!-- What the two ends mean. -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:importantForAccessibility="noHideDescendants"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="12dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/pause_off_short"
+                                android:textAppearance="?attr/textAppearanceBodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                            <TextView
+                                android:id="@+id/pause_max"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="?attr/textAppearanceBodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <com.google.android.material.divider.MaterialDivider

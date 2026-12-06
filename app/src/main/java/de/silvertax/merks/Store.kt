@@ -298,24 +298,29 @@ object Prefs {
 
     fun forgetBefore(ctx: Context) = p(ctx).edit().remove("before").apply()
 
-    /** How long a pause to think may be while speaking: "short", "normal" or "long". */
-    fun speechPauseChoice(ctx: Context): String = p(ctx).getString("pause", PAUSE_NORMAL)!!
-        .takeIf { it in listOf(PAUSE_SHORT, PAUSE_NORMAL, PAUSE_LONG, PAUSE_MANUAL) } ?: PAUSE_NORMAL
-    fun setSpeechPause(ctx: Context, choice: String) = p(ctx).edit().putString("pause", choice).apply()
-    fun speechPause(ctx: Context): Long = pauseMillis(speechPauseChoice(ctx))
+    /**
+     * How long a pause to think may be while speaking, in milliseconds, up to [MAX_PAUSE_MS]. 0 is "off":
+     * the recording then ends only with "Done speaking", however long the pauses.
+     */
+    fun speechPause(ctx: Context): Long = pauseMillis(p(ctx).getString("pause", null))
+    fun setSpeechPause(ctx: Context, ms: Long) = p(ctx).edit().putString("pause", ms.coerceIn(0L, MAX_PAUSE_MS).toString()).apply()
 
     /** The recording ends only with "Done speaking", however long the pauses. */
-    fun waitsForTap(ctx: Context): Boolean = speechPauseChoice(ctx) == PAUSE_MANUAL
-    fun pauseMillis(choice: String): Long = when (choice) {
-        PAUSE_SHORT -> 1500L
-        PAUSE_LONG -> 6000L
-        else -> RecordActivity.PAUSE_MS
+    fun waitsForTap(ctx: Context): Boolean = speechPause(ctx) == 0L
+
+    /**
+     * Kept as text, so the choices from before the slider still count, from the settings and from older
+     * backups: "short", "normal", "long" and "manual".
+     */
+    fun pauseMillis(stored: String?): Long = when (stored) {
+        "short" -> 1500L
+        "long" -> 6000L
+        "manual" -> 0L
+        null, "normal" -> RecordActivity.PAUSE_MS
+        else -> stored.toLongOrNull()?.coerceIn(0L, MAX_PAUSE_MS) ?: RecordActivity.PAUSE_MS
     }
 
-    const val PAUSE_SHORT = "short"
-    const val PAUSE_NORMAL = "normal"
-    const val PAUSE_LONG = "long"
-    const val PAUSE_MANUAL = "manual"
+    const val MAX_PAUSE_MS = 20_000L
 
     fun askedPermissions(ctx: Context): Boolean = p(ctx).getBoolean("asked", false)
     fun setAskedPermissions(ctx: Context) = p(ctx).edit().putBoolean("asked", true).apply()
@@ -327,6 +332,9 @@ object Store {
 
     /** The same for a picture, a file or a text that came from another app. */
     const val FILE_MARK = "📄 "
+
+    /** The same for what was typed by hand. */
+    const val TYPED_MARK = "✏️ "
 
     /** Sorts the spoken text: AI when a key is set and the request works, fixed rules otherwise. */
     fun sort(ctx: Context, text: String): Parsed {

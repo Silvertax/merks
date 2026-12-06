@@ -44,6 +44,10 @@ class MainActivity : MerksActivity() {
         findViewById<View>(R.id.photo).setOnClickListener {
             startActivity(Intent(this, PhotoActivity::class.java))
         }
+        // Typed instead of spoken: what, and when.
+        findViewById<View>(R.id.write).setOnClickListener {
+            startActivity(EditActivity.newIntent(this))
+        }
         // A picture someone sent, a PDF, a calendar file: read like a photo.
         findViewById<View>(R.id.from_file).setOnClickListener {
             startActivity(PhotoActivity.pickIntent(this))
@@ -220,7 +224,7 @@ class MainActivity : MerksActivity() {
             setTextColor(tone(1).onContainer)
             iconTint = ColorStateList.valueOf(tone(1).onContainer)
         }
-        for ((id, i) in listOf(R.id.from_file to 2, R.id.add_widget to 3)) {
+        for ((id, i) in listOf(R.id.write to 2, R.id.from_file to 3, R.id.add_widget to 4)) {
             findViewById<com.google.android.material.button.MaterialButton>(id).apply {
                 setTextColor(tone(i).primary)
                 iconTint = ColorStateList.valueOf(tone(i).primary)
@@ -259,6 +263,7 @@ class MainActivity : MerksActivity() {
         val from = when {
             e.raw.startsWith(Store.PHOTO_MARK) -> getString(R.string.read_from_photo, e.raw.removePrefix(Store.PHOTO_MARK))
             e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
+            e.raw.startsWith(Store.TYPED_MARK) -> getString(R.string.written, e.raw.removePrefix(Store.TYPED_MARK))
             else -> getString(R.string.said, e.raw)
         }
         // The text goes with the buttons into one scrolling part, not as the dialog's message: with both,

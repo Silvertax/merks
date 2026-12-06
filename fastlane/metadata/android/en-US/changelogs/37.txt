@@ -1,0 +1,2 @@
+• Type it in: new appointments and notes can now be typed. Pick the day and time, or just write them in, e.g. "Friday 3 pm hairdresser".
+• Pauses while speaking are now set on a slider: from 0.5 up to 20 seconds, all the way left off (then only "Done speaking" ends it).

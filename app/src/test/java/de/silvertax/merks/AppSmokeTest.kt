@@ -392,7 +392,7 @@ class AppSmokeTest {
     /** People who like to think it over can choose a longer pause. */
     @Test fun aLongPauseCanBeChosen() {
         speechAvailable()
-        Prefs.setSpeechPause(app, Prefs.PAUSE_LONG)
+        Prefs.setSpeechPause(app, 6000L)
         val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
         sayPart("Morgen um 10 Zahnarzt")
         latest().triggerOnReadyForSpeech(Bundle())
@@ -404,25 +404,79 @@ class AppSmokeTest {
         assertEquals(1, Db(app).all().size)
     }
 
-    /** The settings offer the pause in three lengths, or none: until "Done speaking" is tapped. */
+    /** The longest pause on the slider, 20 seconds, is waited through; then what was said is saved. */
+    @Test fun twentySecondsToThink() {
+        speechAvailable()
+        Prefs.setSpeechPause(app, Prefs.MAX_PAUSE_MS)
+        val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
+        sayPart("Morgen um 10 Zahnarzt")
+        latest().triggerOnReadyForSpeech(Bundle())
+        idleFor(19_000)
+        assertFalse(activity.isFinishing)
+        assertTrue(Db(app).all().isEmpty())
+        idleFor(1500)
+        waitFor { activity.isFinishing }
+        assertEquals(1, Db(app).all().size)
+    }
+
+    /** What was chosen before the slider still counts: from the settings, or from an older backup. */
+    @Test fun earlierPauseChoicesStillCount() {
+        fun stored(value: String?): Long {
+            app.getSharedPreferences("merks", android.content.Context.MODE_PRIVATE).edit().putString("pause", value).commit()
+            return Prefs.speechPause(app)
+        }
+        assertEquals(1500L, stored("short"))
+        assertEquals(3000L, stored("normal"))
+        assertEquals(6000L, stored("long"))
+        assertEquals(0L, stored("manual"))
+        assertTrue(Prefs.waitsForTap(app))
+        assertEquals(3000L, stored(null))
+        assertEquals(3000L, stored("irgendwas"))
+        assertEquals(12_500L, stored("12500"))
+        assertEquals(20_000L, stored("25000"))
+        assertEquals(0L, stored("-5"))
+    }
+
+    /**
+     * The settings set the pause on a slider in half seconds, from off (until "Done speaking" is tapped)
+     * up to 20 seconds; the text above it says what is set.
+     */
     @Test fun pauseLengthInTheSettings() {
         val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         val value = settings.findViewById<TextView>(R.id.pause_value)
-        assertEquals("Normal (3 Sekunden)", value.text.toString())
-        settings.findViewById<View>(R.id.row_pause).performClick()
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val list = dialog.listView
-        assertEquals(4, list.adapter.count)
-        list.performItemClick(list.adapter.getView(2, null, list), 2, list.adapter.getItemId(2))
-        assertEquals("Lang (6 Sekunden)", value.text.toString())
+        val slider = settings.findViewById<com.google.android.material.slider.Slider>(R.id.pause_slider)
+        assertEquals("3 Sekunden", value.text.toString())
+        assertEquals(3f, slider.value)
+        assertEquals(0f, slider.valueFrom)
+        assertEquals(20f, slider.valueTo)
+        assertEquals("20 s", settings.findViewById<TextView>(R.id.pause_max).text.toString())
+        // As with the arrow keys: each press one step of half a second.
+        fun press(key: Int, times: Int) = repeat(times) { slider.onKeyDown(key, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key)) }
+        val right = android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+        val left = android.view.KeyEvent.KEYCODE_DPAD_LEFT
+
+        press(right, 6)
+        assertEquals("6 Sekunden", value.text.toString())
         assertEquals(6000L, Prefs.speechPause(app))
         assertFalse(Prefs.waitsForTap(app))
-
-        settings.findViewById<View>(R.id.row_pause).performClick()
-        val again = (ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).listView
-        again.performItemClick(again.adapter.getView(3, null, again), 3, again.adapter.getItemId(3))
-        assertEquals("Bis ich auf „Fertig gesprochen“ tippe", value.text.toString())
+        press(left, 9)
+        assertEquals("1,5 Sekunden", value.text.toString())
+        assertEquals(1500L, Prefs.speechPause(app))
+        press(left, 1)
+        assertEquals("1 Sekunde", value.text.toString())
+        press(left, 2)
+        assertEquals("Aus – bis ich auf „Fertig gesprochen“ tippe", value.text.toString())
         assertTrue(Prefs.waitsForTap(app))
+        press(left, 1)
+        assertEquals(0f, slider.value)
+        press(right, 50)
+        assertEquals("20 Sekunden", value.text.toString())
+        assertEquals(20_000L, Prefs.speechPause(app))
+
+        // Opened again: where it was left.
+        val again = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        assertEquals(20f, again.findViewById<com.google.android.material.slider.Slider>(R.id.pause_slider).value)
+        assertEquals("20 Sekunden", again.findViewById<TextView>(R.id.pause_value).text.toString())
     }
 
     /**
@@ -431,7 +485,7 @@ class AppSmokeTest {
      */
     @Test fun untilTapListensOnThroughLongPauses() {
         speechAvailable()
-        Prefs.setSpeechPause(app, Prefs.PAUSE_MANUAL)
+        Prefs.setSpeechPause(app, 0L)
         val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
         sayPart("Morgen um 10")
         latest().triggerOnReadyForSpeech(Bundle())
@@ -948,6 +1002,135 @@ class AppSmokeTest {
         dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(Db(app).all().isEmpty())
+    }
+
+    /** "Type it in" on the main screen opens an empty form for a new entry. */
+    @Test fun writingStartsFromTheMainScreen() {
+        Prefs.setAskedPermissions(app)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val write = main.findViewById<android.widget.Button>(R.id.write)
+        assertEquals("Selbst schreiben", write.text.toString())
+        write.performClick()
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(EditActivity::class.java.name, started.component!!.className)
+        assertFalse(started.hasExtra("id"))
+    }
+
+    private fun writing(): EditActivity = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get()
+    private fun EditActivity.type(text: String) = findViewById<EditText>(R.id.edit_text).setText(text)
+    private fun EditActivity.helper() = findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.edit_text_box).helperText?.toString()
+
+    /**
+     * Written as one would say it: the day and time show in their rows while typing, the title is saved
+     * without them, and the entry says it was typed.
+     */
+    @Test fun aWrittenAppointmentIsReadLikeSpeech() {
+        val edit = writing()
+        assertEquals("Selbst schreiben", edit.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar).title.toString())
+        // Without a day it would be a note: said below the rows, and no extra note field.
+        assertEquals(View.GONE, edit.findViewById<View>(R.id.edit_note_box).visibility)
+        assertTrue(edit.findViewById<TextView>(R.id.edit_note).text.startsWith("Ohne Tag wird es eine Notiz"))
+
+        edit.type("Morgen um 10 Zahnarzt")
+        val tomorrow = LocalDate.now().plusDays(1)
+        assertEquals(tomorrow, edit.day)
+        assertEquals(LocalTime.of(10, 0), edit.time)
+        assertEquals(Format.fullDate(app, tomorrow), edit.findViewById<TextView>(R.id.date_value).text.toString())
+        assertEquals("Wird gespeichert als „Zahnarzt“", edit.helper())
+        assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.edit_note_box).visibility)
+        assertEquals(View.GONE, edit.findViewById<View>(R.id.edit_note).visibility)
+        edit.findViewById<EditText>(R.id.edit_note_text).setText("Versichertenkarte mitnehmen")
+        edit.findViewById<View>(R.id.save).performClick()
+        assertTrue(edit.isFinishing)
+
+        val saved = Db(app).all().single()
+        assertEquals(Kind.APPOINTMENT, saved.kind)
+        assertEquals("Zahnarzt", saved.title)
+        assertEquals(tomorrow.atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), saved.start)
+        assertFalse(saved.allDay)
+        assertEquals("Versichertenkarte mitnehmen", saved.note)
+        assertEquals(Store.TYPED_MARK + "Morgen um 10 Zahnarzt", saved.raw)
+        assertEquals(app.getString(Format.savedLabel(app, saved)), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+
+        // The details say it was typed, not said.
+        Prefs.setAskedPermissions(app)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = main.findViewById<ListView>(R.id.list)
+        (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
+            .first { it.findViewById<TextView>(R.id.title)?.text == "Zahnarzt" }
+            .findViewById<View>(R.id.card).performClick()
+        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertEquals("Geschrieben: „Morgen um 10 Zahnarzt“", dialog.findViewById<TextView>(R.id.entry_source)!!.text.toString())
+    }
+
+    /** Without a day, what is written becomes a note; nothing written, nothing saved. */
+    @Test fun writtenWithoutADayIsANote() {
+        val edit = writing()
+        edit.findViewById<View>(R.id.save).performClick()
+        assertEquals("Bitte einen Text eingeben.", edit.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.edit_text_box).error.toString())
+        assertFalse(edit.isFinishing)
+        assertNull(ShadowDialog.getLatestDialog())
+
+        edit.type("Milch und Brot kaufen")
+        assertNull(edit.day)
+        assertNull(edit.helper())
+        edit.findViewById<View>(R.id.save).performClick()
+        assertTrue(edit.isFinishing)
+        val saved = Db(app).all().single()
+        assertEquals(Kind.NOTE, saved.kind)
+        assertEquals("Milch und Brot kaufen", saved.title)
+        assertNull(saved.start)
+        assertNull(saved.note)
+    }
+
+    /**
+     * A day and time picked by hand count over what the text says, also when writing on; the title
+     * still loses the words for the day.
+     */
+    @Test fun aWrittenAppointmentCanHaveItsDayPicked() {
+        val edit = writing()
+        edit.type("Friseur")
+        val day = LocalDate.now().plusDays(3)
+        edit.setDay(day)
+        edit.setTime(LocalTime.of(15, 30))
+        edit.type("Freitag Friseur")
+        assertEquals(day, edit.day)
+        assertEquals(LocalTime.of(15, 30), edit.time)
+        assertEquals("Wird gespeichert als „Friseur“", edit.helper())
+        edit.findViewById<View>(R.id.save).performClick()
+        val saved = Db(app).all().single()
+        assertEquals(Kind.APPOINTMENT, saved.kind)
+        assertEquals("Friseur", saved.title)
+        assertEquals(day.atTime(15, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), saved.start)
+
+        // Only a day, no time: the whole day.
+        val whole = writing()
+        whole.type("Oma Geburtstag")
+        whole.setDay(day)
+        whole.findViewById<View>(R.id.save).performClick()
+        val birthday = Db(app).all().single { it.title == "Oma Geburtstag" }
+        assertTrue(birthday.allDay)
+        assertEquals(day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), birthday.start)
+    }
+
+    /** A reminder and a series, written as one would say them, are saved as such. */
+    @Test fun writtenRemindersAndSeries() {
+        val reminder = writing()
+        reminder.type("In 2 Stunden Tabletten nehmen")
+        // A reminder rings at a time: the time cannot be taken away.
+        assertEquals(View.GONE, reminder.findViewById<View>(R.id.remove_time).visibility)
+        reminder.findViewById<View>(R.id.save).performClick()
+        val pills = Db(app).all().single()
+        assertEquals(Kind.REMINDER, pills.kind)
+        assertEquals("Tabletten nehmen", pills.title)
+
+        val series = writing()
+        series.type("Jeden zweiten Mittwoch Chor um 18 Uhr")
+        assertTrue(series.findViewById<TextView>(R.id.edit_note).text.startsWith("Wiederholt sich:"))
+        series.findViewById<View>(R.id.save).performClick()
+        val choir = Db(app).all().single { it.title == "Chor" }
+        assertEquals(Repeat(RepeatUnit.WEEK, 2), choir.repeat)
+        assertEquals(LocalTime.of(18, 0), java.time.Instant.ofEpochMilli(choir.start!!).atZone(ZoneId.systemDefault()).toLocalTime())
     }
 
     /** All the text taken out in the edit screen: it asks whether the entry should go, and keeps it if not. */

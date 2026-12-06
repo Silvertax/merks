@@ -39,7 +39,7 @@ class BackupTest {
         Db(app).setDone(bin.id, true)
         Prefs.setAccent(app, Appearance.RED)
         Prefs.setTheme(app, Appearance.DARK)
-        Prefs.setSpeechPause(app, Prefs.PAUSE_MANUAL)
+        Prefs.setSpeechPause(app, 0L)
         Prefs.setApiKey(app, "sk-geheim")
         val before = Db(app).all()
 

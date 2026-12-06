@@ -47,6 +47,18 @@ class AppSmokeTestEn {
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
     }
 
+    /** Typed in English: read with the English rules, like English speech. */
+    @Test fun typingInEnglish() {
+        val edit = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get()
+        assertEquals("Type it in", edit.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar).title.toString())
+        edit.findViewById<android.widget.EditText>(R.id.edit_text).setText("Tomorrow at 10 dentist")
+        assertEquals(LocalDate.now().plusDays(1), edit.day)
+        assertEquals(java.time.LocalTime.of(10, 0), edit.time)
+        assertEquals("Saved as “Dentist”", edit.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.edit_text_box).helperText.toString())
+        edit.findViewById<View>(R.id.save).performClick()
+        assertEquals("Dentist", Db(app).all().single().title)
+    }
+
     @Test fun speakingInEnglish() {
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val service = ComponentName("com.example.speech", "com.example.speech.Recognizer")

@@ -14,8 +14,12 @@ import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import de.silvertax.merks.parse.Kind
+import de.silvertax.merks.parse.Parsed
+import de.silvertax.merks.parse.RuleParser
+import de.silvertax.merks.parse.RuleParserEn
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -23,9 +27,14 @@ import java.time.ZoneOffset
 /**
  * Changes an entry by typing instead of speaking: its text, its note, its day and its time. For a word
  * the speech recognition got wrong, or when speaking is not possible right now.
+ *
+ * Without an entry, it writes a new one: what, and when by the day and time rows, or written into the
+ * text as one would say it ("Friday 3 pm hairdresser"), read with the same rules as speech.
  */
 class EditActivity : MerksActivity() {
-    private lateinit var entry: Entry
+    /** The entry being changed; none when writing a new one. */
+    private var entry: Entry? = null
+    private val isNew get() = entry == null
     private lateinit var text: EditText
     private lateinit var noteText: EditText
 
@@ -38,33 +47,63 @@ class EditActivity : MerksActivity() {
     /** Only a day or time that was touched is written back, so a series keeps its first date otherwise. */
     private var whenChanged = false
 
+    /** A new entry: what the text says about day, time and repetition, read like spoken words; null without a day. */
+    internal var recognized: Parsed? = null
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val found = Db(this).get(intent.getLongExtra(ID, -1))
-        if (found == null) {
-            finish()
-            return
+        val id = intent.getLongExtra(ID, NEW)
+        if (id != NEW) {
+            entry = Db(this).get(id)
+            if (entry == null) {
+                finish()
+                return
+            }
         }
-        entry = found
         setContentView(R.layout.activity_edit)
-        findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
+        findViewById<MaterialToolbar>(R.id.toolbar).apply {
+            setNavigationOnClickListener { finish() }
+            if (isNew) setTitle(R.string.write_title)
+        }
         text = findViewById(R.id.edit_text)
         noteText = findViewById(R.id.edit_note_text)
-        // A note is all text already; the extra field is for appointments and reminders.
-        findViewById<View>(R.id.edit_note_box).visibility = if (entry.kind == Kind.NOTE) View.GONE else View.VISIBLE
 
+        val e = entry
+        if (e == null) {
+            findViewById<TextInputLayout>(R.id.edit_text_box).apply {
+                hint = getString(R.string.write_what)
+                placeholderText = getString(R.string.write_example)
+            }
+        }
         if (savedInstanceState == null) {
-            text.setText(entry.title)
-            noteText.setText(entry.note.orEmpty())
-            // For a series, the date that counts is its next one.
-            val zone = ZoneId.systemDefault()
-            val shown = Plan.currentStart(entry, System.currentTimeMillis(), zone)?.let { Instant.ofEpochMilli(it).atZone(zone) }
-            day = shown?.toLocalDate()
-            time = shown?.toLocalTime()?.takeIf { !entry.allDay }
+            if (e != null) {
+                text.setText(e.title)
+                noteText.setText(e.note.orEmpty())
+                // For a series, the date that counts is its next one.
+                val zone = ZoneId.systemDefault()
+                val shown = Plan.currentStart(e, System.currentTimeMillis(), zone)?.let { Instant.ofEpochMilli(it).atZone(zone) }
+                day = shown?.toLocalDate()
+                time = shown?.toLocalTime()?.takeIf { !e.allDay }
+            } else {
+                // Straight to writing.
+                text.requestFocus()
+                window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            }
         } else {
             day = savedInstanceState.getLong(DAY, NONE).takeIf { it != NONE }?.let { LocalDate.ofEpochDay(it) }
             time = savedInstanceState.getInt(TIME, -1).takeIf { it >= 0 }?.let { LocalTime.ofSecondOfDay(it.toLong()) }
             whenChanged = savedInstanceState.getBoolean(CHANGED)
+        }
+
+        // A new entry: what the text says about the day and time shows in the rows below as it is written.
+        if (isNew) {
+            text.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) = recognize()
+            })
+            recognize()
         }
 
         findViewById<View>(R.id.row_date).setOnClickListener { pickDay() }
@@ -85,7 +124,30 @@ class EditActivity : MerksActivity() {
     }
 
     /** A reminder needs a time to ring at; an appointment may be for the whole day. */
-    private val needsTime get() = entry.kind == Kind.REMINDER
+    private val needsTime get() = (entry?.kind ?: recognized?.kind) == Kind.REMINDER
+
+    /** The typed text, read like spoken words; the day and time it names fill the rows, unless set by hand. */
+    private fun recognize() {
+        val typed = text.text.toString().trim()
+        val now = LocalDateTime.now()
+        val read = when {
+            typed.isEmpty() -> null
+            Lang.isGerman(this) -> RuleParser.parse(typed, now)
+            else -> RuleParserEn.parse(typed, now)
+        }
+        recognized = read?.takeIf { it.start != null }
+        if (!whenChanged) {
+            day = recognized?.start?.toLocalDate()
+            time = recognized?.takeIf { !it.allDay }?.start?.toLocalTime()
+        }
+        show()
+    }
+
+    /** The title a new entry gets: the text without the day and time it names, as with speaking. */
+    private fun newTitle(): String {
+        val typed = text.text.toString().trim()
+        return recognized?.title?.trim()?.takeIf { it.isNotEmpty() } ?: typed
+    }
 
     private fun show() {
         findViewById<TextView>(R.id.date_value).text = day?.let { Format.fullDate(this, it) } ?: getString(R.string.edit_no_date)
@@ -96,9 +158,21 @@ class EditActivity : MerksActivity() {
             alpha = if (day != null) 1f else 0.5f
         }
         findViewById<View>(R.id.remove_time).visibility = if (time != null && !needsTime) View.VISIBLE else View.GONE
+        val e = entry
+        // A note is all text already; the extra field is for appointments and reminders.
+        findViewById<View>(R.id.edit_note_box).visibility =
+            if ((e == null && day == null) || e?.kind == Kind.NOTE) View.GONE else View.VISIBLE
+        if (e == null) {
+            // What will be saved, when the text names a day or time: without those words.
+            val title = newTitle()
+            findViewById<TextInputLayout>(R.id.edit_text_box).helperText =
+                if (recognized != null && title != text.text.toString().trim()) getString(R.string.write_saved_as, title) else null
+        }
+        val repeat = e?.repeat ?: recognized?.repeat
         val note = when {
-            entry.repeat != null -> getString(R.string.edit_repeats, Format.repeatText(this, entry.repeat!!))
-            entry.kind == Kind.NOTE -> getString(R.string.edit_note_hint)
+            repeat != null -> getString(R.string.edit_repeats, Format.repeatText(this, repeat))
+            e == null && day == null -> getString(R.string.write_note_hint)
+            e?.kind == Kind.NOTE -> getString(R.string.edit_note_hint)
             else -> null
         }
         findViewById<TextView>(R.id.edit_note).apply {
@@ -155,13 +229,18 @@ class EditActivity : MerksActivity() {
     private fun save() {
         val title = text.text.toString().trim()
         val box = findViewById<TextInputLayout>(R.id.edit_text_box)
+        val e = entry
+        if (e == null) {
+            saveNew()
+            return
+        }
         if (title.isEmpty()) {
             // All the text taken out: most likely the entry is meant to go. Asked first, so a slip costs nothing.
             box.error = getString(R.string.edit_empty)
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.edit_empty_delete)
                 .setPositiveButton(R.string.delete) { _, _ ->
-                    Db(this).get(entry.id)?.let { Store.remove(this, it) }
+                    Db(this).get(e.id)?.let { Store.remove(this, it) }
                     finish()
                 }
                 .setNegativeButton(R.string.edit_keep, null)
@@ -170,12 +249,41 @@ class EditActivity : MerksActivity() {
         }
         box.error = null
         // Asked again: the entry may have been ticked off or moved by a notification meanwhile.
-        val current = Db(this).get(entry.id)
+        val current = Db(this).get(e.id)
         if (current != null) {
-            val note = if (entry.kind == Kind.NOTE) current.note else noteText.text.toString()
+            val note = if (e.kind == Kind.NOTE) current.note else noteText.text.toString()
             Store.edit(this, current, title, day.takeIf { whenChanged }, time, note)
             Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show()
         }
+        finish()
+    }
+
+    /**
+     * A new entry: with a day an appointment (a reminder, if the text asks for one), without one a note.
+     * As the text has it, with its end and repetition; with a day or time set by hand, at those.
+     */
+    private fun saveNew() {
+        val typed = text.text.toString().trim()
+        val box = findViewById<TextInputLayout>(R.id.edit_text_box)
+        if (typed.isEmpty()) {
+            box.error = getString(R.string.edit_empty)
+            return
+        }
+        box.error = null
+        val title = newTitle()
+        val read = recognized
+        val d = day
+        val parsed = when {
+            d == null -> Parsed(Kind.NOTE, title, null, null, false)
+            read != null && !whenChanged -> read.copy(title = title)
+            else -> Parsed(
+                if (read?.kind == Kind.REMINDER) Kind.REMINDER else Kind.APPOINTMENT,
+                title, d.atTime(time ?: LocalTime.MIDNIGHT), null, time == null, read?.repeat,
+            )
+        }
+        val note = noteText.text.toString().takeIf { d != null }
+        val saved = Store.save(this, parsed, Store.TYPED_MARK + typed, note)
+        Toast.makeText(this, getString(Format.savedLabel(this, saved)), Toast.LENGTH_SHORT).show()
         finish()
     }
 
@@ -185,7 +293,11 @@ class EditActivity : MerksActivity() {
         private const val TIME = "time"
         private const val CHANGED = "changed"
         private const val NONE = Long.MIN_VALUE
+        private const val NEW = -1L
 
         fun intent(ctx: Context, id: Long): Intent = Intent(ctx, EditActivity::class.java).putExtra(ID, id)
+
+        /** Writes a new entry by hand. */
+        fun newIntent(ctx: Context): Intent = Intent(ctx, EditActivity::class.java)
     }
 }

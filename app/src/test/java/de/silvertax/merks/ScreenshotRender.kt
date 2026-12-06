@@ -348,6 +348,18 @@ class ScreenshotRender {
         shotActivity(activity, name)
     }
 
+    /** A new entry typed by hand, with the day and time read from the text. */
+    private fun writeScreen(nightMode: Boolean, name: String) {
+        night(nightMode)
+        val activity = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get()
+        activity.findViewById<android.widget.EditText>(R.id.edit_text).setText(t("Freitag 15 Uhr Friseur Haarscharf", "Friday 3 pm hairdresser"))
+        activity.findViewById<View>(R.id.edit_text).clearFocus()
+        shotActivity(activity, name)
+    }
+
+    @Test fun writeLight() = writeScreen(false, "24_write_light")
+    @Test fun writeDark() = writeScreen(true, "24_write_dark")
+
     @Test fun editLight() = editScreen(false, "12_edit_light")
     @Test fun editDark() = editScreen(true, "12_edit_dark")
 

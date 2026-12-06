@@ -106,11 +106,14 @@
 
     <string name="settings_compact">Kleine Anzeige beim Aufnehmen</string>
     <string name="settings_pause">Pausen beim Sprechen</string>
-    <string name="settings_pause_hint">So lange wartet Merks nach einer Pause, ob du weitersprichst, bevor es speichert.</string>
-    <string name="pause_short">Kurz (1,5 Sekunden)</string>
-    <string name="pause_normal">Normal (3 Sekunden)</string>
-    <string name="pause_long">Lang (6 Sekunden)</string>
-    <string name="pause_manual">Bis ich auf „Fertig gesprochen“ tippe</string>
+    <string name="settings_pause_hint">So lange wartet Merks nach einer Pause, ob du weitersprichst, bevor es speichert. Ganz links ist es aus: Dann hört Merks zu, bis du auf „Fertig gesprochen“ tippst.</string>
+    <string name="pause_off">Aus – bis ich auf „Fertig gesprochen“ tippe</string>
+    <string name="pause_off_short">Aus</string>
+    <string name="pause_seconds_short">%1$s s</string>
+    <plurals name="pause_seconds">
+        <item quantity="one">%1$s Sekunde</item>
+        <item quantity="other">%1$s Sekunden</item>
+    </plurals>
     <string name="settings_compact_hint">Beim Sprechen erscheint nur eine kleine Karte unten, danach zeigt eine Benachrichtigung, was eingetragen wurde. Aus: Aufnahme und Bestätigung füllen den ganzen Bildschirm.</string>
     <string name="settings_updates">Jetzt nach Updates suchen</string>
     <string name="settings_updates_hint">Fragt bei GitHub nach der neuesten Version: bei jedem Öffnen der App (wenn unten eingeschaltet) oder wenn du auf den Knopf tippst. Installiert wird erst, wenn du auf „Jetzt aktualisieren“ tippst. Dabei werden keine persönlichen Daten gesendet.</string>
@@ -358,4 +361,11 @@
     <string name="note_taken_off">„%1$s“ entfernt</string>
     <string name="edit_empty_delete">Kein Text mehr da. Diesen Eintrag löschen?</string>
     <string name="edit_keep">Behalten</string>
+    <string name="write">Selbst schreiben</string>
+    <string name="write_title">Selbst schreiben</string>
+    <string name="write_what">Was?</string>
+    <string name="write_example">z. B. Freitag 15 Uhr Friseur</string>
+    <string name="write_saved_as">Wird gespeichert als „%1$s“</string>
+    <string name="write_note_hint">Ohne Tag wird es eine Notiz. Tag und Uhrzeit kannst du auch einfach mit in den Text schreiben, z. B. „morgen um 10“.</string>
+    <string name="written">Geschrieben: „%1$s“</string>
 </resources>

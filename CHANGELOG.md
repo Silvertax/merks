@@ -2,6 +2,13 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.17.0
+
+### What's new
+
+- **Type it in:** new entries can now be typed as well as spoken. "Type it in" in the app asks what it is and when: pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"). Merks reads the text like speech and shows the day and time it understood while you type; it saves the title without them. A note can go with an appointment; without a day the entry becomes a note. In the details it says "Typed:".
+- **Pauses on a slider:** "Pauses while speaking" in the settings is now a slider, in half seconds from 0.5 up to 20 seconds. All the way left it is off: then the recording ends only with "Done speaking". What was chosen before stays as it was.
+
 ## 0.16.1
 
 ### Fixed
@@ -11,7 +18,7 @@ What changed for users, per version. When a GitHub release is created with an em
 ### What's new
 
 - **A tick for everything under "Notes":** every entry without a date can be ticked off the list, not only spoken notes.
-- **Text taken out:** with all the text taken out in "Change in writing", saving now asks whether the entry should be deleted.
+- **Text taken out:** with all the text taken out in "Edit by typing", saving now asks whether the entry should be deleted.
 
 ## 0.16.0
 

@@ -108,11 +108,14 @@
 
     <string name="settings_compact">Small display while speaking</string>
     <string name="settings_pause">Pauses while speaking</string>
-    <string name="settings_pause_hint">How long Merks waits for you to go on after a pause, before it saves.</string>
-    <string name="pause_short">Short (1.5 seconds)</string>
-    <string name="pause_normal">Normal (3 seconds)</string>
-    <string name="pause_long">Long (6 seconds)</string>
-    <string name="pause_manual">Until I tap “Done speaking”</string>
+    <string name="settings_pause_hint">How long Merks waits for you to go on after a pause, before it saves. All the way left it is off: Merks then listens until you tap “Done speaking”.</string>
+    <string name="pause_off">Off – until I tap “Done speaking”</string>
+    <string name="pause_off_short">Off</string>
+    <string name="pause_seconds_short">%1$s s</string>
+    <plurals name="pause_seconds">
+        <item quantity="one">%1$s second</item>
+        <item quantity="other">%1$s seconds</item>
+    </plurals>
     <string name="settings_compact_hint">While you speak, only a small card appears at the bottom; afterwards a notification shows what was added. Off: listening and confirmation fill the whole screen.</string>
     <string name="settings_updates">Check for updates now</string>
     <string name="settings_updates_hint">Asks GitHub for the latest version: whenever you open the app (if switched on below) or when you tap the button. Nothing is installed until you tap “Update now”. No personal data is sent.</string>
@@ -366,4 +369,11 @@
     <string name="note_taken_off">“%1$s” removed</string>
     <string name="edit_empty_delete">No text left. Delete this entry?</string>
     <string name="edit_keep">Keep it</string>
+    <string name="write">Type it in</string>
+    <string name="write_title">Type it in</string>
+    <string name="write_what">What?</string>
+    <string name="write_example">e.g. Friday 3 pm hairdresser</string>
+    <string name="write_saved_as">Saved as “%1$s”</string>
+    <string name="write_note_hint">Without a day it becomes a note. You can also simply write the day and time into the text, e.g. “tomorrow at 10”.</string>
+    <string name="written">Typed: “%1$s”</string>
 </resources>

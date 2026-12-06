@@ -259,7 +259,9 @@ class RecordActivity : MerksActivity() {
             ?: changing?.let { getString(R.string.edit_hint, it.title) }
             ?: ""
         show(stop)
-        handler.postDelayed(timeUp, if (waitsForTap) MAX_WAITING_MS else MAX_RECORDING_MS)
+        // Long pauses need more time in all; "until I tap Done" ends only when forgotten in a pocket.
+        val limit = if (waitsForTap) MAX_WAITING_MS else maxOf(MAX_RECORDING_MS, MAX_PAUSES * Prefs.speechPause(this) + 60_000L)
+        handler.postDelayed(timeUp, limit)
         startRecognizer()
     }
 

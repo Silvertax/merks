@@ -21,13 +21,15 @@ Download `merks.apk` from the [latest release](https://github.com/Silvertax/merk
 2. Say what you want to remember, for example "Tomorrow at 10 dentist" or "Remind me in 20 minutes to take the laundry out".
 3. A notification shows what was saved. "Undo" removes it again.
 
-Take your time: a pause to think does not end the recording, and nothing on the screen changes during it. Merks keeps listening and saves after about three seconds of silence, or when you tap "Done speaking". If you need longer, choose a long pause in the settings (Pauses while speaking), or "Until I tap Done speaking": then only the button ends the recording.
+Take your time: a pause to think does not end the recording, and nothing on the screen changes during it. Merks keeps listening and saves after about three seconds of silence, or when you tap "Done speaking". How long it waits is up to you: in the settings, Pauses while speaking is a slider from half a second up to 20 seconds. All the way left it is off: then only "Done speaking" ends the recording.
 
 Something goes with an appointment, like what to bring? Tap "Add note" on the confirmation, or tap the entry and then "Add a note by voice", and say it. The note shows below the appointment, in the calendar and in the reminder. A note you already spoke on its own can join an appointment too: tap it and choose "Add to an appointment".
 
 Forgot the date, or said the wrong time? Tap "Change" on the confirmation, or tap the entry in the app and then "Change date or time", and just say the new one, for example "Friday at 10". The title stays; the calendar entry and the reminders move along. A note that gets a date becomes an appointment.
 
-Prefer typing, or a word was understood wrongly? Tap the entry and then "Edit by typing": there you correct the text and the note, and pick the day and time.
+Prefer typing? "Type it in" in the app writes a new entry: what it is, and when. Pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"): Merks reads it like speech and shows the day and time it understood while you type. Without a day it becomes a note.
+
+A word was understood wrongly? Tap the entry and then "Edit by typing": there you correct the text and the note, and pick the day and time.
 
 ## Appointments from a photo
 
