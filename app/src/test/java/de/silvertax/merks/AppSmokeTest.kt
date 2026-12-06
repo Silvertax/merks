@@ -563,12 +563,16 @@ class AppSmokeTest {
     }
 
     /** Taps "Put on the home screen" and picks all in one (0), the button to speak (1), to photograph (2), to read a file (3) or "Up next" (4). */
+    /** The widgets on offer, as cards to tap; [which] is tapped. */
     private fun pickWidget(main: MainActivity, which: Int): android.app.Dialog {
         main.findViewById<View>(R.id.add_widget).performClick()
         val chooser = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val list = chooser.listView
-        assertEquals(5, list.adapter.count)
-        list.performItemClick(list.adapter.getView(which, null, list), which, list.adapter.getItemId(which))
+        val rows = chooser.findViewById<android.view.ViewGroup>(R.id.widget_choices)!!
+        assertEquals(5, rows.childCount)
+        val row = rows.getChildAt(which)
+        assertTrue(row.isClickable)
+        row.performClick()
+        assertFalse(chooser.isShowing)
         return chooser
     }
 
@@ -589,12 +593,14 @@ class AppSmokeTest {
         shadowOf(app.getSystemService(android.appwidget.AppWidgetManager::class.java)).setRequestPinAppWidgetSupported(false)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val chooser = pickWidget(main, 4)
-        val shown = (chooser as androidx.appcompat.app.AlertDialog).listView.adapter
-        assertTrue(shown.getItem(0).toString().startsWith("„Alles in einem“"))
-        assertTrue(shown.getItem(1).toString().startsWith("Knopf „Sprechen“"))
-        assertTrue(shown.getItem(2).toString().startsWith("Knopf „Foto“"))
-        assertTrue(shown.getItem(3).toString().startsWith("Knopf „Datei lesen“"))
-        assertTrue(shown.getItem(4).toString().startsWith("„Als Nächstes“"))
+        val rows = chooser.findViewById<android.view.ViewGroup>(R.id.widget_choices)!!
+        fun title(i: Int) = rows.getChildAt(i).findViewById<TextView>(R.id.choice_title).text.toString()
+        fun text(i: Int) = rows.getChildAt(i).findViewById<TextView>(R.id.choice_text).text.toString()
+        assertEquals(listOf("Alles in einem", "Sprechen", "Foto", "Datei lesen", "Als Nächstes"), (0 until 5).map { title(it) })
+        assertTrue(text(0).startsWith("Was als Nächstes ansteht, dazu die Knöpfe"))
+        assertEquals("Ein großer Knopf: ein Tipp, dann sprechen", text(1))
+        // Each card says on its own what a tap does.
+        assertEquals("Sprechen auf den Startbildschirm legen. Ein großer Knopf: ein Tipp, dann sprechen", rows.getChildAt(1).contentDescription.toString())
         val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         val text = dialog.findViewById<TextView>(android.R.id.message)!!.text.toString()
         assertTrue(text, text.endsWith("„Merks“ suchen und „Als Nächstes“ hinzufügen."))

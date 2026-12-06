@@ -3,8 +3,8 @@
     <string name="speak">Sprechen</string>
     <string name="settings">Einstellungen</string>
     <string name="add_widget">Auf den Startbildschirm legen</string>
-    <string name="widget_pick_speak">Knopf „Sprechen“: ein Tipp, dann sprechen</string>
-    <string name="widget_pick_next">„Als Nächstes“: zeigt, was ansteht, ein Tipp öffnet alle Einträge</string>
+    <string name="widget_pick_speak">Ein großer Knopf: ein Tipp, dann sprechen</string>
+    <string name="widget_pick_next">Zeigt, was als Nächstes ansteht. Ein Tipp öffnet alle Einträge.</string>
     <string name="widget_refused">Das Handy hat es nicht von selbst hinzugefügt.</string>
     <string name="widget_xiaomi">Bei Xiaomi muss dafür in den App-Einstellungen unter „Weitere Berechtigungen“ die Erlaubnis für Startbildschirm-Verknüpfungen eingeschaltet sein.</string>
     <string name="widget_app_settings">App-Einstellungen</string>
@@ -213,11 +213,11 @@
     <string name="photo_button">Termin fotografieren</string>
     <string name="photo_title">Termin vom Foto</string>
     <string name="photo_widget_description">Ein Tipp, dann Brief oder Terminkarte fotografieren</string>
-    <string name="widget_pick_photo">Knopf „Foto“: ein Tipp, dann Brief oder Terminkarte fotografieren</string>
+    <string name="widget_pick_photo">Ein großer Knopf: ein Tipp, dann Brief oder Terminkarte fotografieren</string>
     <string name="file_widget">Datei lesen</string>
     <string name="file_short">Datei</string>
     <string name="file_widget_description">Ein Tipp, dann ein Bild, PDF oder eine Kalenderdatei auswählen und lesen lassen</string>
-    <string name="widget_pick_file">Knopf „Datei lesen“: ein Tipp, dann ein Bild oder eine Datei auswählen</string>
+    <string name="widget_pick_file">Ein großer Knopf: ein Tipp, dann ein Bild oder eine Datei auswählen</string>
     <string name="photo_reading">Ich lese das Foto …</string>
     <string name="photo_reading_ai">Die KI liest es gerade.</string>
     <string name="photo_what">Was</string>
@@ -305,7 +305,9 @@
 
     <string name="widget_all">Alles in einem</string>
     <string name="widget_all_description">Was als Nächstes ansteht, mit den Knöpfen zum Sprechen, Fotografieren und Datei lesen</string>
-    <string name="widget_pick_all">„Alles in einem“: was als Nächstes ansteht, dazu die Knöpfe zum Sprechen, Fotografieren und Datei lesen</string>
+    <string name="widget_pick_all">Was als Nächstes ansteht, dazu die Knöpfe zum Sprechen, Fotografieren und Datei lesen</string>
+    <string name="widget_pick_intro">Tippe an, was auf deinen Startbildschirm soll:</string>
+    <string name="widget_pick_add">%1$s auf den Startbildschirm legen. %2$s</string>
     <string name="widget_all_day">Ganztägig</string>
     <string name="widget_sample_weekday">Mo</string>
     <string name="widget_sample_month">Nov</string>

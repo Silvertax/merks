@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import com.google.android.material.color.MaterialColors
@@ -109,25 +110,59 @@ class MainActivity : MerksActivity() {
      * speak, to photograph and to read a file, and what comes next.
      */
     private fun addWidget() {
-        val choices = arrayOf(
-            getString(R.string.widget_pick_all),
-            getString(R.string.widget_pick_speak),
-            getString(R.string.widget_pick_photo),
-            getString(R.string.widget_pick_file),
-            getString(R.string.widget_pick_next),
+        class Choice(val icon: Int, val name: String, val text: Int, val provider: Class<*>)
+        val choices = listOf(
+            Choice(R.drawable.ic_widgets, getString(R.string.widget_all), R.string.widget_pick_all, AllInOneWidget::class.java),
+            Choice(R.drawable.ic_mic, getString(R.string.speak), R.string.widget_pick_speak, SpeakWidget::class.java),
+            Choice(R.drawable.ic_camera, getString(R.string.photo), R.string.widget_pick_photo, PhotoWidget::class.java),
+            Choice(R.drawable.ic_attach, getString(R.string.file_widget), R.string.widget_pick_file, FileWidget::class.java),
+            Choice(R.drawable.ic_event, getString(R.string.next_up_label), R.string.widget_pick_next, NextWidget::class.java),
         )
-        MaterialAlertDialogBuilder(this)
+        // Cards to tap, each with its picture, name and what it does: a list of long lines read like a text.
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val rows = LinearLayout(this).apply {
+            id = R.id.widget_choices
+            orientation = LinearLayout.VERTICAL
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 6, pad, pad / 2)
+            addView(TextView(this@MainActivity).apply {
+                setText(R.string.widget_pick_intro)
+                val look = android.util.TypedValue()
+                theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
+                androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
+                setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+            })
+            addView(rows)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.add_widget)
-            .setItems(choices) { _, which ->
-                when (which) {
-                    0 -> pinWidget(AllInOneWidget::class.java, getString(R.string.widget_all))
-                    1 -> pinWidget(SpeakWidget::class.java, getString(R.string.speak))
-                    2 -> pinWidget(PhotoWidget::class.java, getString(R.string.photo))
-                    3 -> pinWidget(FileWidget::class.java, getString(R.string.file_widget))
-                    else -> pinWidget(NextWidget::class.java, getString(R.string.next_up_label))
+            .setView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        choices.forEachIndexed { i, c ->
+            val row = layoutInflater.inflate(R.layout.item_widget_choice, rows, false)
+            row.findViewById<ImageView>(R.id.choice_icon).apply {
+                setImageResource(c.icon)
+                // Mixed colours: each its own, as the buttons on the main screen.
+                if (tones.size > 1) {
+                    val tone = tones[i % tones.size]
+                    backgroundTintList = ColorStateList.valueOf(tone.container)
+                    imageTintList = ColorStateList.valueOf(tone.onContainer)
                 }
             }
-            .show()
+            row.findViewById<TextView>(R.id.choice_title).text = c.name
+            val text = getString(c.text)
+            row.findViewById<TextView>(R.id.choice_text).text = text
+            row.contentDescription = getString(R.string.widget_pick_add, c.name, text)
+            row.setOnClickListener {
+                dialog.dismiss()
+                pinWidget(c.provider, c.name)
+            }
+            rows.addView(row)
+        }
+        dialog.show()
     }
 
     /**

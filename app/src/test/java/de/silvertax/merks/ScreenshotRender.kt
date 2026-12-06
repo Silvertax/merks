@@ -380,6 +380,22 @@ class ScreenshotRender {
         }
     }
 
+    /** "Put on the home screen": the widgets as cards to tap, in the plain colour, red at night, and mixed. */
+    private fun widgetPicker(nightMode: Boolean, accent: String, name: String) {
+        night(nightMode)
+        Prefs.setAccent(app, accent)
+        Prefs.setAskedPermissions(app)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        main.findViewById<View>(R.id.add_widget).performClick()
+        idle(400)
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        shot(dialog.window!!.decorView, name, android.graphics.Color.parseColor(if (nightMode) "#101418" else "#FFFFFF"))
+    }
+
+    @Test fun widgetPickerLight() = widgetPicker(false, Appearance.TEAL, "25_widget_picker_light")
+    @Test fun widgetPickerRedDark() = widgetPicker(true, Appearance.RED, "25_widget_picker_red_dark")
+    @Test fun widgetPickerMixed() = widgetPicker(false, Appearance.MIXED, "25_widget_picker_mixed")
+
     /** An entry from a photo with many words read from it: a few lines of them, and the buttons stay. */
     @Test fun photoEntryDialog() {
         night(false)

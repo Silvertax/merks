@@ -5,5 +5,6 @@
     <item name="edit_entry" type="id" />
     <item name="entry_source" type="id" />
     <item name="entry_about" type="id" />
+    <item name="widget_choices" type="id" />
     <item name="note_entry" type="id" />
 </resources>

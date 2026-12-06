@@ -2,6 +2,12 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.17.1
+
+### Changed
+
+- **"Put on the home screen" as cards to tap:** the widgets to choose from are now cards, each with its icon, its name, what it does and a plus, under a line that says to tap one, with "Cancel" below. Before, the choice looked like a block of text rather than something to pick. In mixed colours each card has its own colour.
+
 ## 0.17.0
 
 ### What's new

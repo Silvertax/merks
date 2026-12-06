@@ -1,0 +1,1 @@
+• „Auf den Startbildschirm legen“ zeigt die Widgets jetzt als Karten zum Antippen, jede mit Bild, Name, Beschreibung und Plus. Vorher sah die Auswahl wie ein Text aus.

@@ -1,0 +1,1 @@
+• "Put on the home screen" now shows the widgets as cards to tap, each with an icon, its name, what it does and a plus. Before, the choice looked like a block of text.
