@@ -576,6 +576,25 @@ class AppSmokeTest {
         return chooser
     }
 
+    /**
+     * "Put on the home screen" sits below the tiles only until a Merks widget is on the home screen;
+     * then it waits in the settings, which offer the same cards.
+     */
+    @Test fun theWidgetButtonGoesOnceAWidgetIsPlaced() {
+        Prefs.setAskedPermissions(app)
+        val first = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertEquals(View.VISIBLE, first.findViewById<View>(R.id.add_widget).visibility)
+
+        shadowOf(android.appwidget.AppWidgetManager.getInstance(app)).createWidget(SpeakWidget::class.java, R.layout.widget_speak)
+        val later = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertEquals(View.GONE, later.findViewById<View>(R.id.add_widget).visibility)
+
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        settings.findViewById<View>(R.id.row_widgets).performClick()
+        val chooser = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertEquals(5, chooser.findViewById<android.view.ViewGroup>(R.id.widget_choices)!!.childCount)
+    }
+
     /** A home screen that adds the button: nothing to explain. */
     @Test fun widgetButtonStaysQuietWhenThePhoneAddsIt() {
         Prefs.setAskedPermissions(app)
@@ -1015,7 +1034,8 @@ class AppSmokeTest {
         Prefs.setAskedPermissions(app)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val write = main.findViewById<android.widget.Button>(R.id.write)
-        assertEquals("Selbst schreiben", write.text.toString())
+        assertEquals("Schreiben", write.text.toString())
+        assertEquals("Selbst schreiben", write.contentDescription.toString())
         write.performClick()
         val started = shadowOf(app).nextStartedActivity
         assertEquals(EditActivity::class.java.name, started.component!!.className)

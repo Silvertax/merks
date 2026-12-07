@@ -1,0 +1,2 @@
+• Aufgeräumter Startbildschirm: Unter dem großen „Sprechen“ stehen jetzt drei gleiche Kacheln: Foto, Schreiben, Datei.
+• „Auf den Startbildschirm legen“ steht dort nur noch, bis ein Widget platziert ist; danach findest du es in den Einstellungen unter Darstellung.

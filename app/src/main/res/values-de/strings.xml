@@ -370,4 +370,6 @@
     <string name="write_saved_as">Wird gespeichert als „%1$s“</string>
     <string name="write_note_hint">Ohne Tag wird es eine Notiz. Tag und Uhrzeit kannst du auch einfach mit in den Text schreiben, z. B. „morgen um 10“.</string>
     <string name="written">Geschrieben: „%1$s“</string>
+    <string name="write_short">Schreiben</string>
+    <string name="settings_widgets_hint">Widgets zum Sprechen, Fotografieren und Datei lesen, und eins, das zeigt, was als Nächstes ansteht.</string>
 </resources>

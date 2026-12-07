@@ -1,8 +1,6 @@
 package de.silvertax.merks
 
 import android.Manifest
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
@@ -31,6 +29,7 @@ class MainActivity : MerksActivity() {
     private lateinit var tones: List<Appearance.Tone>
     private lateinit var list: ListView
     private lateinit var empty: View
+    private lateinit var widgets: WidgetPicker
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,7 +55,8 @@ class MainActivity : MerksActivity() {
         findViewById<View>(R.id.settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        findViewById<View>(R.id.add_widget).setOnClickListener { addWidget() }
+        widgets = WidgetPicker(this)
+        findViewById<View>(R.id.add_widget).setOnClickListener { widgets.show() }
         tones = Appearance.tones(this)
         if (tones.size > 1) mixButtons()
         // Everything that is coming up as a text, e.g. for the family chat.
@@ -97,120 +97,12 @@ class MainActivity : MerksActivity() {
         }
     }
 
-    // Set when another screen comes to the front, e.g. the home screen's "add widget?" question.
-    private var paused = false
-
-    override fun onPause() {
-        super.onPause()
-        paused = true
-    }
-
-    /**
-     * What there is for the home screen: everything on one card, or each on its own: the buttons to
-     * speak, to photograph and to read a file, and what comes next.
-     */
-    private fun addWidget() {
-        class Choice(val icon: Int, val name: String, val text: Int, val provider: Class<*>)
-        val choices = listOf(
-            Choice(R.drawable.ic_widgets, getString(R.string.widget_all), R.string.widget_pick_all, AllInOneWidget::class.java),
-            Choice(R.drawable.ic_mic, getString(R.string.speak), R.string.widget_pick_speak, SpeakWidget::class.java),
-            Choice(R.drawable.ic_camera, getString(R.string.photo), R.string.widget_pick_photo, PhotoWidget::class.java),
-            Choice(R.drawable.ic_attach, getString(R.string.file_widget), R.string.widget_pick_file, FileWidget::class.java),
-            Choice(R.drawable.ic_event, getString(R.string.next_up_label), R.string.widget_pick_next, NextWidget::class.java),
-        )
-        // Cards to tap, each with its picture, name and what it does: a list of long lines read like a text.
-        val pad = (24 * resources.displayMetrics.density).toInt()
-        val rows = LinearLayout(this).apply {
-            id = R.id.widget_choices
-            orientation = LinearLayout.VERTICAL
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad / 6, pad, pad / 2)
-            addView(TextView(this@MainActivity).apply {
-                setText(R.string.widget_pick_intro)
-                val look = android.util.TypedValue()
-                theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
-                androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
-                setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
-            })
-            addView(rows)
-        }
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.add_widget)
-            .setView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-        choices.forEachIndexed { i, c ->
-            val row = layoutInflater.inflate(R.layout.item_widget_choice, rows, false)
-            row.findViewById<ImageView>(R.id.choice_icon).apply {
-                setImageResource(c.icon)
-                // Mixed colours: each its own, as the buttons on the main screen.
-                if (tones.size > 1) {
-                    val tone = tones[i % tones.size]
-                    backgroundTintList = ColorStateList.valueOf(tone.container)
-                    imageTintList = ColorStateList.valueOf(tone.onContainer)
-                }
-            }
-            row.findViewById<TextView>(R.id.choice_title).text = c.name
-            val text = getString(c.text)
-            row.findViewById<TextView>(R.id.choice_text).text = text
-            row.contentDescription = getString(R.string.widget_pick_add, c.name, text)
-            row.setOnClickListener {
-                dialog.dismiss()
-                pinWidget(c.provider, c.name)
-            }
-            rows.addView(row)
-        }
-        dialog.show()
-    }
-
-    /**
-     * Asks the home screen to add the widget. Some phones (Xiaomi above all) accept the request and
-     * then drop it without a word, so if nothing visible happens the way by hand is explained.
-     */
-    private fun pinWidget(provider: Class<*>, name: String) {
-        val awm = getSystemService(AppWidgetManager::class.java)
-        val widget = ComponentName(this, provider)
-        val before = awm.getAppWidgetIds(widget).size
-        val asked = awm.isRequestPinAppWidgetSupported &&
-            runCatching { awm.requestPinAppWidget(widget, null, null) }.getOrDefault(false)
-        if (!asked) {
-            explainWidget(name, refused = false)
-            return
-        }
-        paused = false
-        window.decorView.postDelayed({
-            val nothingHappened = !paused && awm.getAppWidgetIds(widget).size == before
-            if (nothingHappened && !isFinishing && !isDestroyed) explainWidget(name, refused = true)
-        }, 1500)
-    }
-
-    private fun explainWidget(name: String, refused: Boolean) {
-        val xiaomi = Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")
-        val text = buildString {
-            if (refused) append(getString(R.string.widget_refused)).append(' ')
-            if (refused && xiaomi) append(getString(R.string.widget_xiaomi)).append(' ')
-            if (refused) append("\n\n")
-            append(getString(R.string.widget_manual, name))
-        }
-        val dialog = MaterialAlertDialogBuilder(this).setMessage(text).setPositiveButton(android.R.string.ok, null)
-        if (refused && xiaomi) {
-            dialog.setNeutralButton(R.string.widget_app_settings) { _, _ ->
-                runCatching {
-                    startActivity(
-                        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)),
-                    )
-                }
-            }
-        }
-        dialog.show()
-    }
-
     override fun onResume() {
         super.onResume()
         reload()
         Glance.refresh(this)
+        // Only until a widget is on the home screen; then it waits in the settings, out of the way.
+        findViewById<View>(R.id.add_widget).visibility = if (WidgetPicker.anyPlaced(this)) View.GONE else View.VISIBLE
     }
 
     /**
@@ -251,19 +143,19 @@ class MainActivity : MerksActivity() {
         list.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /** Mixed colours: "Speak" keeps the first, the buttons below it take the next ones. */
+    /** Mixed colours: "Speak" keeps the first, the tiles below it take the next ones. */
     private fun mixButtons() {
         fun tone(i: Int) = tones[i % tones.size]
-        findViewById<com.google.android.material.button.MaterialButton>(R.id.photo).apply {
-            backgroundTintList = ColorStateList.valueOf(tone(1).container)
-            setTextColor(tone(1).onContainer)
-            iconTint = ColorStateList.valueOf(tone(1).onContainer)
-        }
-        for ((id, i) in listOf(R.id.write to 2, R.id.from_file to 3, R.id.add_widget to 4)) {
+        for ((id, i) in listOf(R.id.photo to 1, R.id.write to 2, R.id.from_file to 3)) {
             findViewById<com.google.android.material.button.MaterialButton>(id).apply {
-                setTextColor(tone(i).primary)
-                iconTint = ColorStateList.valueOf(tone(i).primary)
+                backgroundTintList = ColorStateList.valueOf(tone(i).container)
+                setTextColor(tone(i).onContainer)
+                iconTint = ColorStateList.valueOf(tone(i).onContainer)
             }
+        }
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.add_widget).apply {
+            setTextColor(tone(4).primary)
+            iconTint = ColorStateList.valueOf(tone(4).primary)
         }
     }
 

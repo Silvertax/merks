@@ -32,6 +32,7 @@ import kotlin.math.abs
 /** Settings: look, recording, calendar and reminders, update check, and the optional AI sorting with its status. */
 class SettingsActivity : MerksActivity() {
     private lateinit var root: View
+    private lateinit var widgets: WidgetPicker
     private lateinit var key: EditText
     private lateinit var model: EditText
     private lateinit var status: TextView
@@ -64,6 +65,8 @@ class SettingsActivity : MerksActivity() {
         findViewById<TextView>(R.id.accent_value).text = accentName(Prefs.accent(this))
         showMascot()
         findViewById<View>(R.id.row_mascot).setOnClickListener { chooseMascot() }
+        widgets = WidgetPicker(this)
+        findViewById<View>(R.id.row_widgets).setOnClickListener { widgets.show() }
         switchRow(R.id.row_mascot_widget, R.id.mascot_widget, Prefs.mascotInWidgets(this)) { on ->
             Prefs.setMascotInWidgets(this, on)
             ButtonWidget.updateAll(this)

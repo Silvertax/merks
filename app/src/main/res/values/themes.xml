@@ -311,6 +311,31 @@
         <item name="iconGravity">textStart</item>
     </style>
 
+    <!-- The smaller ways in, three side by side below "Speak": the icon above a short word. -->
+    <style name="Widget.Merks.Button.Tile" parent="Widget.Merks.Button.Tonal">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">80dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="iconGravity">top</item>
+        <item name="iconSize">28dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Merks.Tile</item>
+    </style>
+
+    <style name="ShapeAppearance.Merks.Tile" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">22dp</item>
+    </style>
+
     <style name="Widget.Merks.Button.Big.Tonal" parent="Widget.Merks.Button.Tonal">
         <item name="android:minHeight">76dp</item>
         <item name="android:textSize">22sp</item>

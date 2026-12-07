@@ -27,13 +27,13 @@ Something goes with an appointment, like what to bring? Tap "Add note" on the co
 
 Forgot the date, or said the wrong time? Tap "Change" on the confirmation, or tap the entry in the app and then "Change date or time", and just say the new one, for example "Friday at 10". The title stays; the calendar entry and the reminders move along. A note that gets a date becomes an appointment.
 
-Prefer typing? "Type it in" in the app writes a new entry: what it is, and when. Pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"): Merks reads it like speech and shows the day and time it understood while you type. Without a day it becomes a note.
+Prefer typing? "Type" in the app writes a new entry: what it is, and when. Pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"): Merks reads it like speech and shows the day and time it understood while you type. Without a day it becomes a note.
 
 A word was understood wrongly? Tap the entry and then "Edit by typing": there you correct the text and the note, and pick the day and time.
 
 ## Appointments from a photo
 
-Got a letter or an appointment card? Tap "Snap an appointment" in the app or the "Photo" widget, and take a photo of it. Merks reads the date, the time and what it is about, and shows it to check: change the title, the day or the time, and add a note, then "Add to calendar" ("Save" when Merks is the calendar). A card with several treatments gives several appointments; untick the ones you don't want. The letter's own date, birthdays and dates that are over are left out. If no date was found, you can pick it yourself.
+Got a letter or an appointment card? Tap "Photo" in the app or the "Photo" widget, and take a photo of it. Merks reads the date, the time and what it is about, and shows it to check: change the title, the day or the time, and add a note, then "Add to calendar" ("Save" when Merks is the calendar). A card with several treatments gives several appointments; untick the ones you don't want. The letter's own date, birthdays and dates that are over are left out. If no date was found, you can pick it yourself.
 
 The photo is not kept: it is deleted as soon as it has been read, and it never lands in your gallery from Merks. Only the line the date came from stays with the entry, so you can see later where it was read.
 
@@ -41,7 +41,7 @@ Without an AI key, the phone reads the photo itself (Tesseract, built in). That 
 
 ## Appointments from a picture, a file or a message
 
-Someone sent you the appointment as a picture, a PDF or a message? In that app tap "Share" and pick Merks: it is read like a photo and shown to check the same way. The other way round works too: "From a picture or file" in Merks opens a picture, a PDF or a calendar file from the phone.
+Someone sent you the appointment as a picture, a PDF or a message? In that app tap "Share" and pick Merks: it is read like a photo and shown to check the same way. The other way round works too: "File" in Merks opens a picture, a PDF or a calendar file from the phone.
 
 - **Pictures and PDFs** are read like photos; of a PDF, the first three pages, together.
 - **Calendar files** (.ics), as booking pages and invitations send them, are taken over exactly: title, place, start and end, a series as a series. Tapping such a file in a mail can open it in Merks too.
@@ -58,7 +58,7 @@ Reminders come on time. For appointments you choose when (Settings → Remind me
 
 ## Widgets
 
-Five widgets for the home screen; "Put on the home screen" in the app offers them all.
+Five widgets for the home screen; "Put on the home screen" offers them all, as cards to tap: on the main screen until a widget is placed, and always in the settings.
 
 - **All in one:** what comes next, with its date tile as in the list, and below it the buttons "Speak", "Photo" and "Read file" (two cells wide only the first two). It starts four cells wide and two high; made taller it also lists the entries after it, and one row high the buttons to speak and to photograph turn round and sit beside it.
 - **Speak**, **Photo** and **Read file:** one big round button each, from 2x2 down to 1x1. "Read file" opens a picture, a PDF or a calendar file right away.

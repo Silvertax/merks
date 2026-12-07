@@ -190,51 +190,49 @@
             android:text="@string/speak"
             app:icon="@drawable/ic_mic" />
 
-        <!-- A letter or an appointment card: photographed instead of read out. -->
-        <Button
-            android:id="@+id/photo"
-            style="@style/Widget.Merks.Button.Tonal"
+        <!-- The other ways in, side by side and alike: a photo, typing, a picture or a file. -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:minHeight="64dp"
-            android:text="@string/photo_button"
-            android:textSize="20sp"
-            app:icon="@drawable/ic_camera"
-            app:iconGravity="textStart"
-            app:iconPadding="12dp"
-            app:iconSize="26dp" />
+            android:layout_marginTop="10dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
-        <!-- Typed instead of spoken: what, and when. -->
-        <Button
-            android:id="@+id/write"
-            style="@style/Widget.Material3.Button.TextButton.Icon"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:minHeight="52dp"
-            android:text="@string/write"
-            app:icon="@drawable/ic_edit"
-            app:iconGravity="textStart" />
+            <!-- A letter or an appointment card: photographed instead of read out. -->
+            <Button
+                android:id="@+id/photo"
+                style="@style/Widget.Merks.Button.Tile"
+                android:layout_marginEnd="5dp"
+                android:contentDescription="@string/photo_button"
+                android:text="@string/photo"
+                app:icon="@drawable/ic_camera" />
 
-        <!-- A picture someone sent, a PDF, a calendar file: read like a photo. -->
-        <Button
-            android:id="@+id/from_file"
-            style="@style/Widget.Material3.Button.TextButton.Icon"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
-            android:minHeight="52dp"
-            android:text="@string/from_file"
-            app:icon="@drawable/ic_attach"
-            app:iconGravity="textStart" />
+            <!-- Typed instead of spoken: what, and when. -->
+            <Button
+                android:id="@+id/write"
+                style="@style/Widget.Merks.Button.Tile"
+                android:layout_marginHorizontal="5dp"
+                android:contentDescription="@string/write"
+                android:text="@string/write_short"
+                app:icon="@drawable/ic_edit" />
 
+            <!-- A picture someone sent, a PDF, a calendar file: read like a photo. -->
+            <Button
+                android:id="@+id/from_file"
+                style="@style/Widget.Merks.Button.Tile"
+                android:layout_marginStart="5dp"
+                android:contentDescription="@string/from_file"
+                android:text="@string/file_short"
+                app:icon="@drawable/ic_attach" />
+        </LinearLayout>
+
+        <!-- Only until a widget is on the home screen; afterwards in the settings. -->
         <Button
             android:id="@+id/add_widget"
             style="@style/Widget.Material3.Button.TextButton.Icon"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
+            android:layout_marginTop="6dp"
             android:minHeight="52dp"
             android:text="@string/add_widget"
             app:icon="@drawable/ic_widgets"

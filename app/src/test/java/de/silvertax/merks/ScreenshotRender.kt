@@ -153,6 +153,13 @@ class ScreenshotRender {
         main(true, true, "20_main_red_dark")
     }
 
+    /** With a widget on the home screen: "Speak" and the three tiles only. */
+    @Test fun mainRedDarkWithWidget() {
+        Prefs.setAccent(app, Appearance.RED)
+        shadowOf(android.appwidget.AppWidgetManager.getInstance(app)).createWidget(SpeakWidget::class.java, R.layout.widget_speak)
+        main(true, true, "26_main_red_dark_widget")
+    }
+
     @Test fun mainMixed() {
         Prefs.setAccent(app, Appearance.MIXED)
         main(false, true, "20_main_mixed")

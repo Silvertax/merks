@@ -433,7 +433,8 @@ class PhotoFlowTest {
         Prefs.setAskedPermissions(app)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val button = main.findViewById<TextView>(R.id.photo)
-        assertEquals("Termin fotografieren", button.text.toString())
+        assertEquals("Foto", button.text.toString())
+        assertEquals("Termin fotografieren", button.contentDescription.toString())
         button.performClick()
         assertEquals(PhotoActivity::class.java.name, shadowOf(main).nextStartedActivity.component?.className)
     }
@@ -676,7 +677,8 @@ class PhotoFlowTest {
         Prefs.setAskedPermissions(app)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val button = main.findViewById<TextView>(R.id.from_file)
-        assertEquals("Aus Bild oder Datei", button.text.toString())
+        assertEquals("Datei", button.text.toString())
+        assertEquals("Aus Bild oder Datei", button.contentDescription.toString())
         button.performClick()
         val started = shadowOf(main).nextStartedActivity
         assertEquals(PhotoActivity::class.java.name, started.component?.className)

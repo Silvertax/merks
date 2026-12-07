@@ -2,6 +2,13 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.17.2
+
+### Changed
+
+- **A tidier main screen:** below the big "Speak" button there are now three equal tiles, "Photo", "Type" and "File", each with its icon above its name, instead of a large photo button and loose lines of text. In mixed colours each tile has its own colour.
+- **"Put on the home screen" moves aside once used:** it stays below the tiles until a Merks widget is on the home screen; after that it is in the settings (under Appearance), with the same cards to choose from. The list gets the room.
+
 ## 0.17.1
 
 ### Changed

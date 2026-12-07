@@ -1,0 +1,2 @@
+• A tidier main screen: below the big "Speak" there are now three equal tiles: Photo, Type, File.
+• "Put on the home screen" shows there only until a widget is placed; after that it is in the settings under Appearance.

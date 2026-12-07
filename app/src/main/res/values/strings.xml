@@ -378,4 +378,6 @@
     <string name="write_saved_as">Saved as “%1$s”</string>
     <string name="write_note_hint">Without a day it becomes a note. You can also simply write the day and time into the text, e.g. “tomorrow at 10”.</string>
     <string name="written">Typed: “%1$s”</string>
+    <string name="write_short">Type</string>
+    <string name="settings_widgets_hint">Widgets to speak, to photograph and to read a file, and one that shows what comes next.</string>
 </resources>
