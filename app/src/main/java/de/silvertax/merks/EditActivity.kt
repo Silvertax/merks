@@ -9,6 +9,7 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
@@ -50,6 +51,12 @@ class EditActivity : MerksActivity() {
     /** A new entry: what the text says about day, time and repetition, read like spoken words; null without a day. */
     internal var recognized: Parsed? = null
         private set
+
+    /** A new entry whose words for a day and time were meant as plain text ("Monday meeting notes"). */
+    private var asText = false
+
+    /** The other entries, for another appointment at the same time. */
+    private val others by lazy { Db(this).all() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,6 +101,7 @@ class EditActivity : MerksActivity() {
             day = savedInstanceState.getLong(DAY, NONE).takeIf { it != NONE }?.let { LocalDate.ofEpochDay(it) }
             time = savedInstanceState.getInt(TIME, -1).takeIf { it >= 0 }?.let { LocalTime.ofSecondOfDay(it.toLong()) }
             whenChanged = savedInstanceState.getBoolean(CHANGED)
+            asText = savedInstanceState.getBoolean(AS_TEXT)
         }
 
         // A new entry: what the text says about the day and time shows in the rows below as it is written.
@@ -106,6 +114,7 @@ class EditActivity : MerksActivity() {
             recognize()
         }
 
+        findViewById<View>(R.id.edit_as_text).setOnClickListener { toggleAsText() }
         findViewById<View>(R.id.row_date).setOnClickListener { pickDay() }
         findViewById<View>(R.id.row_time).setOnClickListener { pickTime() }
         findViewById<View>(R.id.remove_time).setOnClickListener { setTime(null) }
@@ -121,6 +130,7 @@ class EditActivity : MerksActivity() {
         outState.putLong(DAY, day?.toEpochDay() ?: NONE)
         outState.putInt(TIME, time?.toSecondOfDay() ?: -1)
         outState.putBoolean(CHANGED, whenChanged)
+        outState.putBoolean(AS_TEXT, asText)
     }
 
     /** A reminder needs a time to ring at; an appointment may be for the whole day. */
@@ -129,18 +139,52 @@ class EditActivity : MerksActivity() {
     /** The typed text, read like spoken words; the day and time it names fill the rows, unless set by hand. */
     private fun recognize() {
         val typed = text.text.toString().trim()
-        val now = LocalDateTime.now()
-        val read = when {
-            typed.isEmpty() -> null
-            Lang.isGerman(this) -> RuleParser.parse(typed, now)
-            else -> RuleParserEn.parse(typed, now)
-        }
+        val read = if (typed.isEmpty() || asText) null else Store.readByRules(this, typed, LocalDateTime.now())
         recognized = read?.takeIf { it.start != null }
         if (!whenChanged) {
             day = recognized?.start?.toLocalDate()
             time = recognized?.takeIf { !it.allDay }?.start?.toLocalTime()
         }
+        mark()
         show()
+    }
+
+    /** Marks the words read as day and time in the text, as they are typed. */
+    private fun mark() {
+        val editable = text.editableText
+        editable.getSpans(0, editable.length, Recognized::class.java).forEach { editable.removeSpan(it) }
+        val title = recognized?.title ?: return
+        val bg = MaterialColors.getColor(text, com.google.android.material.R.attr.colorPrimaryContainer)
+        val fg = MaterialColors.getColor(text, com.google.android.material.R.attr.colorOnPrimaryContainer)
+        for (range in readWords(editable.toString(), title)) {
+            editable.setSpan(Recognized(bg, fg), range.first, range.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /** Keeps the words for a day and time as plain text, or reads them again. */
+    private fun toggleAsText() {
+        asText = !asText
+        if (asText && !whenChanged) {
+            day = null
+            time = null
+        }
+        recognize()
+    }
+
+    /** What the entry would be with the day and time shown, for another appointment at the same time. */
+    private fun asPlanned(): Entry? {
+        val d = day ?: return null
+        val t = time ?: return null
+        val start = d.atTime(t).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val e = entry
+        return if (e != null) {
+            val length = e.end?.let { end -> e.start?.let { end - it } }
+            e.copy(start = start, end = length?.let { start + it }, allDay = false)
+        } else {
+            val read = recognized?.takeIf { !whenChanged }
+            val end = read?.end?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+            Entry(-1, read?.kind ?: Kind.APPOINTMENT, newTitle(), "", start, end, false, null, System.currentTimeMillis())
+        }
     }
 
     /** The title a new entry gets: the text without the day and time it names, as with speaking. */
@@ -167,6 +211,16 @@ class EditActivity : MerksActivity() {
             val title = newTitle()
             findViewById<TextInputLayout>(R.id.edit_text_box).helperText =
                 if (recognized != null && title != text.text.toString().trim()) getString(R.string.write_saved_as, title) else null
+            // Marked words meant as text: kept as they are with a tap, and read again with another.
+            findViewById<android.widget.Button>(R.id.edit_as_text).apply {
+                setText(if (asText) R.string.write_read_again else R.string.write_as_text)
+                visibility = if (recognized != null || asText) View.VISIBLE else View.GONE
+            }
+        }
+        val overlap = asPlanned()?.let { Store.overlapWarning(this, it, others) }
+        findViewById<TextView>(R.id.edit_overlap).apply {
+            text = overlap
+            visibility = if (overlap == null) View.GONE else View.VISIBLE
         }
         val repeat = e?.repeat ?: recognized?.repeat
         val note = when {
@@ -294,10 +348,47 @@ class EditActivity : MerksActivity() {
         private const val CHANGED = "changed"
         private const val NONE = Long.MIN_VALUE
         private const val NEW = -1L
+        private const val AS_TEXT = "as_text"
 
         fun intent(ctx: Context, id: Long): Intent = Intent(ctx, EditActivity::class.java).putExtra(ID, id)
 
         /** Writes a new entry by hand. */
         fun newIntent(ctx: Context): Intent = Intent(ctx, EditActivity::class.java)
     }
+}
+
+/** The look of the words read as day and time while typing. */
+internal class Recognized(private val background: Int, private val foreground: Int) :
+    android.text.style.CharacterStyle(), android.text.style.UpdateAppearance {
+    override fun updateDrawState(paint: android.text.TextPaint) {
+        paint.bgColor = background
+        paint.color = foreground
+    }
+}
+
+/**
+ * Where in [typed] the words are that the rules read as day and time: those not in [title], which is the
+ * text without them. Neighbouring words make one stretch. Nothing when the two do not line up word by word.
+ */
+internal fun readWords(typed: String, title: String): List<IntRange> {
+    fun norm(w: String) = w.lowercase().trim { !it.isLetterOrDigit() }
+    val words = Regex("\\S+").findAll(typed).toList()
+    val kept = Regex("\\S+").findAll(title).map { norm(it.value) }.filter { it.isNotEmpty() }.toList()
+    var k = 0
+    val read = mutableListOf<IntRange>()
+    for (w in words) {
+        val n = norm(w.value)
+        when {
+            k < kept.size && n == kept[k] -> k++
+            n.isEmpty() && read.isEmpty() -> Unit
+            else -> read += w.range
+        }
+    }
+    if (k < kept.size) return emptyList()
+    val joined = mutableListOf<IntRange>()
+    for (r in read) {
+        val last = joined.lastOrNull()
+        if (last != null && typed.substring(last.last + 1, r.first).isBlank()) joined[joined.size - 1] = last.first..r.last else joined += r
+    }
+    return joined
 }

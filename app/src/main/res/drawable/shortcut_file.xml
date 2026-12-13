@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shortcut on the app icon (long press). Fixed colours: the launcher draws it, not the app. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/shortcut_bg" />
+    <foreground android:drawable="@drawable/shortcut_file_fg" />
+</adaptive-icon>

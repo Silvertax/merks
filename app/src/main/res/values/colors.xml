@@ -6,6 +6,10 @@
     <color name="brand_teal_dark">#0A5C54</color>
     <color name="brand_amber">#F4A63A</color>
 
+    <!-- The shortcuts on the app icon: light teal with the dark teal sign, as launchers do not follow the app. -->
+    <color name="shortcut_bg">#C6EDE7</color>
+    <color name="shortcut_fg">#0A5C54</color>
+
     <!-- OLED mode, on top of the dark colours. -->
     <color name="oled_background">#000000</color>
     <color name="oled_container_low">#0B0B0A</color>

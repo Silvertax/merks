@@ -331,6 +331,34 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Merks.Tile</item>
     </style>
 
+    <!-- What can be done with an entry, five side by side in its details: a symbol above a short word. -->
+    <style name="Widget.Merks.Button.Action" parent="Widget.Merks.Button.Tonal">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">2dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="iconGravity">top</item>
+        <item name="iconSize">22dp</item>
+        <item name="iconPadding">4dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Merks.Action</item>
+    </style>
+
+    <style name="ShapeAppearance.Merks.Action" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
     <style name="ShapeAppearance.Merks.Tile" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">22dp</item>

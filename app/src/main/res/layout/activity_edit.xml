@@ -52,6 +52,16 @@
                     android:textSize="20sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- New entry: the words read as day and time are marked; this keeps them as plain text. -->
+            <Button
+                android:id="@+id/edit_as_text"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/write_as_text"
+                android:visibility="gone" />
+
             <!-- What goes with it, e.g. what to bring; not for a note, which is all text already. -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/edit_note_box"
@@ -161,6 +171,20 @@
                 android:minHeight="52dp"
                 android:text="@string/edit_remove_time"
                 android:visibility="gone" />
+
+            <!-- Another appointment at the same time, seen before saving. -->
+            <TextView
+                android:id="@+id/edit_overlap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="8dp"
+                android:drawablePadding="6dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorError"
+                android:visibility="gone"
+                app:drawableStartCompat="@drawable/ic_warning"
+                app:drawableTint="?attr/colorError" />
 
             <!-- A series keeps its rhythm, or a note learns what a date does to it. -->
             <TextView

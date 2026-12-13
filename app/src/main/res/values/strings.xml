@@ -58,7 +58,6 @@
     <string name="kind_reminder">Reminder</string>
     <string name="kind_note">Note</string>
     <string name="said">Said: “%1$s”</string>
-    <string name="note_label">Note: %1$s</string>
     <string name="note_add">Add a note by voice</string>
     <string name="note_add_short">Add note</string>
     <string name="note_hint">What goes with “%1$s”, e.g. what to bring?</string>
@@ -380,4 +379,34 @@
     <string name="written">Typed: “%1$s”</string>
     <string name="write_short">Type</string>
     <string name="settings_widgets_hint">Widgets to speak, to photograph and to read a file, and one that shows what comes next.</string>
+    <string name="countdown_now">Now</string>
+    <string name="countdown_minutes">in %1$d min</string>
+    <string name="countdown_hours">in %1$d hr</string>
+    <string name="overlap">At the same time: “%1$s” at %2$s</string>
+    <plurals name="countdown_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <string name="today_is">Today is %1$s</string>
+    <string name="action_change">New time</string>
+    <string name="action_note">Note</string>
+    <string name="action_attach">Attach</string>
+    <string name="action_write">Edit</string>
+    <string name="understood">Understood: %1$s</string>
+    <string name="write_as_text">Keep as text</string>
+    <string name="write_read_again">Read the day and time from the text</string>
+    <string name="tile_speak_long">Merks: Speak</string>
+    <string name="shortcut_speak_long">Speak an appointment</string>
+    <string name="shortcut_photo_long">Photograph an appointment</string>
+    <string name="shortcut_write">Type</string>
+    <string name="shortcut_write_long">Type an appointment</string>
+    <string name="shortcut_file">File</string>
+    <string name="shortcut_file_long">Read a picture or file</string>
+    <string name="settings_tile">Speak from the quick settings</string>
+    <string name="settings_tile_hint">A tile to start speaking without opening the app. A long press on the Merks icon also offers Speak, Photo, Type and File.</string>
+    <string name="tile_added">The “Speak” tile is in the quick settings now</string>
+    <string name="tile_already">The “Speak” tile is already in the quick settings</string>
+    <string name="tile_how_title">Add the tile</string>
+    <string name="tile_how">Swipe down from the top of the screen twice, tap the pencil and drag “Speak” (Merks) up into the tiles.</string>
+    <string name="countdown_hours_minutes">in %1$d hr %2$d min</string>
 </resources>

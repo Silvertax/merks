@@ -56,7 +56,6 @@
     <string name="kind_reminder">Erinnerung</string>
     <string name="kind_note">Notiz</string>
     <string name="said">Gesagt: „%1$s“</string>
-    <string name="note_label">Notiz: %1$s</string>
     <string name="note_add">Notiz dazu sprechen</string>
     <string name="note_add_short">Notiz dazu</string>
     <string name="note_hint">Was gehört zu „%1$s“, z. B. was du mitbringen musst?</string>
@@ -372,4 +371,34 @@
     <string name="written">Geschrieben: „%1$s“</string>
     <string name="write_short">Schreiben</string>
     <string name="settings_widgets_hint">Widgets zum Sprechen, Fotografieren und Datei lesen, und eins, das zeigt, was als Nächstes ansteht.</string>
+    <string name="countdown_now">Jetzt</string>
+    <string name="countdown_minutes">in %1$d Min.</string>
+    <string name="countdown_hours">in %1$d Std.</string>
+    <string name="overlap">Gleichzeitig: „%1$s“ um %2$s</string>
+    <plurals name="countdown_days">
+        <item quantity="one">in %1$d Tag</item>
+        <item quantity="other">in %1$d Tagen</item>
+    </plurals>
+    <string name="today_is">Heute ist %1$s</string>
+    <string name="action_change">Neue Zeit</string>
+    <string name="action_note">Notiz</string>
+    <string name="action_attach">Zu Termin</string>
+    <string name="action_write">Ändern</string>
+    <string name="understood">Verstanden: %1$s</string>
+    <string name="write_as_text">Als Text lassen</string>
+    <string name="write_read_again">Tag und Uhrzeit aus dem Text lesen</string>
+    <string name="tile_speak_long">Merks: Sprechen</string>
+    <string name="shortcut_speak_long">Termin sprechen</string>
+    <string name="shortcut_photo_long">Termin fotografieren</string>
+    <string name="shortcut_write">Schreiben</string>
+    <string name="shortcut_write_long">Termin schreiben</string>
+    <string name="shortcut_file">Datei</string>
+    <string name="shortcut_file_long">Bild oder Datei lesen</string>
+    <string name="settings_tile">Sprechen aus den Schnelleinstellungen</string>
+    <string name="settings_tile_hint">Eine Kachel, um loszusprechen, ohne die App zu öffnen. Lange auf das Merks-Symbol drücken bietet außerdem Sprechen, Foto, Schreiben und Datei.</string>
+    <string name="tile_added">Die Kachel „Sprechen“ ist jetzt in den Schnelleinstellungen</string>
+    <string name="tile_already">Die Kachel „Sprechen“ ist schon in den Schnelleinstellungen</string>
+    <string name="tile_how_title">Kachel hinzufügen</string>
+    <string name="tile_how">Zweimal vom oberen Bildschirmrand nach unten wischen, auf den Stift tippen und „Sprechen“ (Merks) nach oben zu den Kacheln ziehen.</string>
+    <string name="countdown_hours_minutes">in %1$d Std. %2$d Min.</string>
 </resources>

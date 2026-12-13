@@ -2,6 +2,19 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.18.0
+
+### What's new
+
+- **Two appointments at the same time are pointed out:** when a new or moved appointment overlaps another one, Merks says so right away: on the confirmation after speaking, in the notification, while typing or moving it, and in its details, e.g. "At the same time: “Dentist” at 10:00 AM". An appointment without an end counts as an hour long; whole days, reminders and notes are left out.
+- **Seeing what was understood:** while you speak, the day and time understood so far show below your words, before anything is saved. When typing, the words read as day and time are marked in the text; "Keep as text" leaves them in the title instead ("Monday meeting notes").
+- **Faster to start:** a "Speak" tile for the quick settings (Settings → Speak from the quick settings), and a long press on the Merks icon offers Speak, Photo, Type and File.
+
+### Changed
+
+- **The main screen at a glance:** at the top it says what day it is. What comes next stands first, a little bigger, with how long until it ("in 2 hr", "Tomorrow"). Each card shows the time big on the right; the small line below the title only says what the date tile and the time do not, e.g. "All day" or a series with its arrows.
+- **Details from below:** tapping an entry opens a sheet from the bottom with the title, the time and the note in big letters, a row of big buttons with a symbol each ("New time", "Note", "Edit", "Share", "Delete") and "Close" and "Done" at the bottom.
+
 ## 0.17.2
 
 ### Changed

@@ -1,0 +1,4 @@
+• Double bookings: Merks says right away when an appointment overlaps another.
+• While speaking you see the day and time understood; when typing they are marked.
+• Quick start: a "Speak" tile in the quick settings; long-press the icon for Speak, Photo, Type, File.
+• Today's day at the top, "Up next" with a countdown, the time big on the right, details as a sheet from below.

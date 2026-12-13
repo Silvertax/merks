@@ -174,7 +174,7 @@ class PhotoActivity : MerksActivity() {
                 model.source = PhotoModel.Source.FILE
                 model.fail(R.string.photo_file_unreadable)
             }
-            intent.getBooleanExtra(EXTRA_PICK, false) -> {
+            intent.getBooleanExtra(EXTRA_PICK, false) || intent.action == ACTION_PICK -> {
                 model.source = PhotoModel.Source.FILE
                 openPicker()
             }

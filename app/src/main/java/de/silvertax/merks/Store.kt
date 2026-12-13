@@ -337,6 +337,14 @@ object Store {
     const val TYPED_MARK = "✏️ "
 
     /** Sorts the spoken text: AI when a key is set and the request works, fixed rules otherwise. */
+    /** [text] read with the built-in rules only, as it is typed or spoken: quick and without the internet. */
+    fun readByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now()): Parsed =
+        if (Lang.isGerman(ctx)) RuleParser.parse(text, now) else RuleParserEn.parse(text, now)
+
+    /** "Gleichzeitig: …" when [e] overlaps another appointment with a time, else null. */
+    fun overlapWarning(ctx: Context, e: Entry, all: List<Entry> = Db(ctx).all()): String? =
+        Format.overlap(ctx, Plan.overlaps(e, all, ZoneId.systemDefault()))
+
     fun sort(ctx: Context, text: String): Parsed {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()

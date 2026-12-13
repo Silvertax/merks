@@ -416,6 +416,63 @@ class ScreenshotRender {
         shot(dialog.window!!.decorView, "11c_photo_dialog", android.graphics.Color.WHITE)
     }
 
+    /** The shortcuts on the app icon (long press), as a launcher draws them: round, side by side. */
+    @Test fun shortcutIcons() {
+        val size = 192
+        val icons = listOf(R.drawable.shortcut_speak, R.drawable.shortcut_photo, R.drawable.shortcut_write, R.drawable.shortcut_file)
+        val bmp = Bitmap.createBitmap(size * icons.size + 16 * (icons.size + 1), size + 32, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.WHITE)
+        icons.forEachIndexed { i, id ->
+            val icon = app.getDrawable(id) as android.graphics.drawable.AdaptiveIconDrawable
+            val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val c = Canvas(layer)
+            icon.setBounds(0, 0, size, size)
+            icon.draw(c)
+            // The round mask most launchers use.
+            val round = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val rc = Canvas(round)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            rc.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+            rc.drawBitmap(layer, 0f, 0f, paint)
+            canvas.drawBitmap(round, (16 + i * (size + 16)).toFloat(), 16f, null)
+        }
+        save(bmp, "28_shortcut_icons")
+    }
+
+    /** Two appointments at the same time: the details sheet says so. */
+    @Test fun sheetOverlap() {
+        night(false)
+        val day = LocalDate.now().plusDays(2)
+        Store.save(app, Parsed(Kind.APPOINTMENT, t("Zahnarzt bei Neupert", "Dentist, Dr. Miller"), day.atTime(10, 0), null, false), "x")
+        val hair = Store.save(app, Parsed(Kind.APPOINTMENT, t("Friseur Haarscharf", "Hairdresser"), day.atTime(10, 30), null, false), t("Übermorgen um halb 11 Friseur Haarscharf", "The day after tomorrow at 10:30 hairdresser"))
+        Store.addNote(app, hair, t("Bild vom Schnitt zeigen", "Show the picture of the cut"))
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = main.findViewById<android.widget.ListView>(R.id.list)
+        (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
+            .first { it.findViewById<android.widget.TextView>(R.id.title).text.toString() == hair.title }
+            .findViewById<View>(R.id.card).performClick()
+        idle(400)
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        shot(dialog.window!!.decorView, "26_sheet_overlap_light", Color.WHITE)
+    }
+
+    /** Typing: the words read as day and time marked, and another appointment at that time. */
+    private fun writeOverlap(nightMode: Boolean, name: String) {
+        night(nightMode)
+        val typed = t("Freitag 15 Uhr Friseur Haarscharf", "Friday 3 pm hairdresser")
+        val day = Store.readByRules(app, typed).start!!.toLocalDate()
+        Store.save(app, Parsed(Kind.APPOINTMENT, t("Fußpflege", "Foot care"), day.atTime(15, 30), null, false), "x")
+        val activity = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get()
+        activity.findViewById<android.widget.EditText>(R.id.edit_text).setText(typed)
+        activity.findViewById<View>(R.id.edit_text).clearFocus()
+        shotActivity(activity, name)
+    }
+
+    @Test fun writeOverlapLight() = writeOverlap(false, "27_write_overlap_light")
+    @Test fun writeOverlapDark() = writeOverlap(true, "27_write_overlap_dark")
+
     /** The check before saving, with what a photo of a card with three treatments gave. */
     private fun photoReview(nightMode: Boolean, name: String) {
         night(nightMode)

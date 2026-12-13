@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Long press on the app icon: straight to speaking, a photo, typing or a file. The same id in every
+    build (no suffix), so the package is written out. "Type" goes through the list, which then shows the entry.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/shortcut_speak"
+        android:shortcutId="speak"
+        android:shortcutLongLabel="@string/shortcut_speak_long"
+        android:shortcutShortLabel="@string/speak">
+        <intent
+            android:action="de.silvertax.merks.action.SPEAK"
+            android:targetClass="de.silvertax.merks.RecordActivity"
+            android:targetPackage="de.silvertax.merks" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_photo"
+        android:shortcutId="photo"
+        android:shortcutLongLabel="@string/shortcut_photo_long"
+        android:shortcutShortLabel="@string/photo">
+        <intent
+            android:action="de.silvertax.merks.action.PHOTO"
+            android:targetClass="de.silvertax.merks.PhotoActivity"
+            android:targetPackage="de.silvertax.merks" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_write"
+        android:shortcutId="write"
+        android:shortcutLongLabel="@string/shortcut_write_long"
+        android:shortcutShortLabel="@string/shortcut_write">
+        <intent
+            android:action="de.silvertax.merks.action.WRITE"
+            android:targetClass="de.silvertax.merks.MainActivity"
+            android:targetPackage="de.silvertax.merks" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_file"
+        android:shortcutId="file"
+        android:shortcutLongLabel="@string/shortcut_file_long"
+        android:shortcutShortLabel="@string/shortcut_file">
+        <intent
+            android:action="de.silvertax.merks.action.PICK_FILE"
+            android:targetClass="de.silvertax.merks.PhotoActivity"
+            android:targetPackage="de.silvertax.merks" />
+    </shortcut>
+</shortcuts>

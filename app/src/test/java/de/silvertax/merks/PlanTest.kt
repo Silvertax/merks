@@ -295,4 +295,56 @@ class PlanTest {
         // A name this version does not know is skipped.
         assertEquals(setOf(Lead.HOUR), Lead.parse("HOUR,FORTNIGHT"))
     }
+
+    // ---------- Two appointments at the same time ----------
+
+    private fun appointment(id: Long, start: String, end: String? = null, repeat: Repeat? = null, kind: Kind = Kind.APPOINTMENT) =
+        Entry(id, kind, "t$id", "x", at(start), end?.let { at(it) }, false, null, at("2026-11-01T08:00"), repeat = repeat)
+
+    private fun overlapping(e: Entry, vararg others: Entry) = Plan.overlaps(e, others.toList() + e, zone).map { it.first.id to it.second }
+
+    @Test fun theSameTimeOverlaps() {
+        val e = appointment(1, "2026-12-14T10:00")
+        assertEquals(listOf(2L to at("2026-12-14T10:00")), overlapping(e, appointment(2, "2026-12-14T10:00")))
+    }
+
+    /** Without an end, an appointment counts as an hour long; one right after it does not overlap. */
+    @Test fun anHourIsAssumedWithoutAnEnd() {
+        val e = appointment(1, "2026-12-14T10:00")
+        assertEquals(listOf(3L, 2L), overlapping(e, appointment(2, "2026-12-14T10:30"), appointment(3, "2026-12-14T09:30")).map { it.first })
+        assertTrue(overlapping(e, appointment(4, "2026-12-14T11:00"), appointment(5, "2026-12-14T09:00")).isEmpty())
+    }
+
+    @Test fun theEndCounts() {
+        val long = appointment(1, "2026-12-14T09:00", end = "2026-12-14T12:00")
+        assertEquals(listOf(2L), overlapping(long, appointment(2, "2026-12-14T11:15")).map { it.first })
+        // The other one's end counts too: from 8 to 10 reaches into 9:30.
+        val e = appointment(3, "2026-12-14T09:30")
+        assertEquals(listOf(4L), overlapping(e, appointment(4, "2026-12-14T08:00", end = "2026-12-14T10:00")).map { it.first })
+    }
+
+    /** Whole days, reminders, notes and what is done are no reason to warn; nor is the entry itself. */
+    @Test fun onlyOpenAppointmentsWithATimeCount() {
+        val e = appointment(1, "2026-12-14T10:00")
+        val allDay = Entry(2, Kind.APPOINTMENT, "Geburtstag", "x", at("2026-12-14T00:00"), null, true, null, at("2026-11-01T08:00"))
+        val reminder = appointment(3, "2026-12-14T10:00", kind = Kind.REMINDER)
+        val done = appointment(4, "2026-12-14T10:00").copy(done = true)
+        assertTrue(overlapping(e, allDay, reminder, done).isEmpty())
+        // A reminder or an all-day entry itself never warns.
+        assertTrue(Plan.overlaps(reminder, listOf(e), zone).isEmpty())
+        assertTrue(Plan.overlaps(allDay, listOf(e), zone).isEmpty())
+    }
+
+    /** A series overlaps with its occurrence at that time. */
+    @Test fun aSeriesOverlapsOnItsDay() {
+        val weekly = appointment(2, "2026-11-02T10:00", repeat = Repeat(RepeatUnit.WEEK, 1))
+        // 14 December 2026 is a Monday, like 2 November.
+        assertEquals(listOf(2L to at("2026-12-14T10:00")), overlapping(appointment(1, "2026-12-14T10:30"), weekly))
+        assertTrue(overlapping(appointment(1, "2026-12-15T10:30"), weekly).isEmpty())
+    }
+
+    @Test fun soonestFirst() {
+        val e = appointment(1, "2026-12-14T09:00", end = "2026-12-14T12:00")
+        assertEquals(listOf(3L, 2L), overlapping(e, appointment(2, "2026-12-14T11:00"), appointment(3, "2026-12-14T09:30")).map { it.first })
+    }
 }

@@ -229,6 +229,32 @@ object Plan {
         }
     }
 
+    /** How long an appointment without an end counts as taking, for overlaps. */
+    private const val ASSUMED_LENGTH = HOUR
+
+    /**
+     * Other appointments with a time that overlap [e] (from its start to its end, or an hour), each with
+     * the start of the occurrence that overlaps, soonest first. Only appointments with a time count:
+     * not all-day entries, reminders, notes, what is ticked off, nor [e] itself. A series counts with
+     * its occurrence at that time.
+     */
+    fun overlaps(e: Entry, others: List<Entry>, zone: ZoneId): List<Pair<Entry, Long>> {
+        val from = e.start ?: return emptyList()
+        if (e.kind != Kind.APPOINTMENT || e.allDay) return emptyList()
+        val until = e.end?.takeIf { it > from } ?: (from + ASSUMED_LENGTH)
+        return others.asSequence()
+            .filter { it.id != e.id && it.kind == Kind.APPOINTMENT && !it.allDay && !it.done && it.start != null }
+            .mapNotNull { o ->
+                val length = (o.end?.takeIf { it > o.start!! } ?: (o.start!! + ASSUMED_LENGTH)) - o.start!!
+                occurrences(o, zone).map { it.toInstant().toEpochMilli() }
+                    .takeWhile { it < until }
+                    .firstOrNull { it + length > from }
+                    ?.let { o to it }
+            }
+            .sortedBy { it.second }
+            .toList()
+    }
+
     /** Start of the occurrence that matters now: the first one today or later, else the last one. */
     fun currentStart(e: Entry, now: Long, zone: ZoneId): Long? {
         val today: LocalDate = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()

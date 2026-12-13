@@ -25,6 +25,19 @@ class MainActivity : MerksActivity() {
     private var starts: Map<Long, Long?> = emptyMap()
     private var heads: Map<Int, String> = emptyMap()
 
+    /** What comes next, as the widgets have it: the first card, larger, with how long until it starts. */
+    private var hero: Entry? = null
+
+    // While the list is on screen: "in 3 hr" counts down, and at midnight the header turns to the new day.
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private var shownDay: java.time.LocalDate? = null
+    private val tick = object : Runnable {
+        override fun run() {
+            if (java.time.LocalDate.now() != shownDay) reload() else adapter.notifyDataSetChanged()
+            ticker.postDelayed(this, 60_000L)
+        }
+    }
+
     // The colours in use; several in the mixed mode (see Appearance.mix).
     private lateinit var tones: List<Appearance.Tone>
     private lateinit var list: ListView
@@ -57,6 +70,8 @@ class MainActivity : MerksActivity() {
         }
         widgets = WidgetPicker(this)
         findViewById<View>(R.id.add_widget).setOnClickListener { widgets.show() }
+        // "Type" on the app icon (long press): typing right away, then back to this list with the entry in it.
+        if (savedInstanceState == null && intent?.action == ACTION_WRITE) startActivity(EditActivity.newIntent(this))
         tones = Appearance.tones(this)
         if (tones.size > 1) mixButtons()
         // Everything that is coming up as a text, e.g. for the family chat.
@@ -103,6 +118,20 @@ class MainActivity : MerksActivity() {
         Glance.refresh(this)
         // Only until a widget is on the home screen; then it waits in the settings, out of the way.
         findViewById<View>(R.id.add_widget).visibility = if (WidgetPicker.anyPlaced(this)) View.GONE else View.VISIBLE
+        ticker.postDelayed(tick, 60_000L)
+    }
+
+    override fun onPause() {
+        ticker.removeCallbacks(tick)
+        super.onPause()
+    }
+
+    /** "Heute ist Sonntag" over "13. Dezember": the day at a glance, as on a day clock. */
+    private fun showToday() {
+        val today = java.time.LocalDate.now()
+        shownDay = today
+        findViewById<TextView>(R.id.today_weekday).text = getString(R.string.today_is, Format.weekday(this, today))
+        findViewById<TextView>(R.id.today_date).text = Format.dayAndMonth(this, today)
     }
 
     /**
@@ -129,13 +158,20 @@ class MainActivity : MerksActivity() {
         // What is still to come first (soonest on top, so what is now or next is always at the top),
         // then notes, then what is ticked off but not over yet.
         upcoming = all.filter { e -> !e.done && e.start != null }.sortedWith(compareBy({ starts[it.id] }, { it.title.lowercase() }))
-        entries = upcoming + (all - upcoming.toSet()).sortedBy { it.done }
+        // What comes next goes first, larger: the same as "Up next" in the widgets (something with a time
+        // that is near comes before an all-day entry that has begun).
+        hero = Plan.nextUp(upcoming, now, zone, limit = 1).firstOrNull()?.entry
+        val rest = upcoming.filter { it.id != hero?.id }
+        entries = listOfNotNull(hero) + rest + (all - upcoming.toSet()).sortedBy { it.done }
         // A heading where a new part of the list begins: today, tomorrow, this week, next week, later,
-        // notes, ticked off. So a date further away is seen to be further away. Only with two parts or more.
+        // notes, ticked off. So a date further away is seen to be further away. Only with two parts or
+        // more; the card for what comes next has its own, and the one after it always gets one.
         val firstDay = java.time.temporal.WeekFields.of(Lang.locale(this)).firstDayOfWeek
         val sections = entries.map { Plan.section(it, starts[it.id], now, zone, firstDay) }
-        heads = if (sections.distinct().size < 2) emptyMap() else
-            sections.withIndex().filter { (i, s) -> i == 0 || sections[i - 1] != s }.associate { (i, s) -> i to sectionName(s) }
+        val from = if (hero != null) 1 else 0
+        heads = if (hero == null && sections.distinct().size < 2) emptyMap() else
+            sections.withIndex().filter { (i, s) -> i >= from && (i == from || sections[i - 1] != s) }.associate { (i, s) -> i to sectionName(s) }
+        showToday()
         adapter.notifyDataSetChanged()
         findViewById<View>(R.id.share).visibility = if (upcoming.isEmpty()) View.GONE else View.VISIBLE
         empty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
@@ -179,132 +215,104 @@ class MainActivity : MerksActivity() {
         },
     )
 
+    /**
+     * An entry's details, from below: what and when large, its note and where it came from; below them
+     * what can be done with it, and "Done" (or "Close") at the bottom, where the thumb is.
+     */
+    @android.annotation.SuppressLint("InflateParams") // a sheet of its own, with no parent to fit into
     private fun details(e: Entry) {
-        val message = buildString {
-            append(label(e))
-            if (e.start != null) append(" · ").append(Format.whenText(this@MainActivity, e, starts[e.id]))
-            if (e.done) append("\n").append(getString(R.string.is_done))
-            e.note?.takeIf { it.isNotBlank() }?.let { append("\n\n").append(getString(R.string.note_label, it)) }
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val v = layoutInflater.inflate(R.layout.sheet_entry, null)
+        sheet.setContentView(v)
+        // All of it at once, not half: what is in it should be seen without pulling it up.
+        sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        sheet.behavior.skipCollapsed = true
+        val start = starts[e.id]
+        v.findViewById<TextView>(R.id.entry_title).text = e.title
+        v.findViewById<TextView>(R.id.entry_when).apply {
+            text = start?.let { Format.whenText(this@MainActivity, e, it) }
+            visibility = if (start == null) View.GONE else View.VISIBLE
+        }
+        v.findViewById<TextView>(R.id.entry_about).text =
+            listOfNotNull(label(e), getString(R.string.is_done).takeIf { e.done }).joinToString(" · ")
+        // Another appointment at the same time, so a double booking is noticed.
+        val overlap = if (e.done || start == null) null else
+            Store.overlapWarning(this, e.copy(start = start, end = e.end?.let { it - (e.start ?: it) + start }), entries)
+        v.findViewById<TextView>(R.id.entry_overlap).apply {
+            text = overlap
+            visibility = if (overlap == null) View.GONE else View.VISIBLE
+        }
+        v.findViewById<TextView>(R.id.entry_note_text).apply {
+            text = e.note
+            visibility = if (e.note.isNullOrBlank()) View.GONE else View.VISIBLE
         }
         // Where it came from: what was said, the words on the photo, or in a file or message.
-        val from = when {
-            e.raw.startsWith(Store.PHOTO_MARK) -> getString(R.string.read_from_photo, e.raw.removePrefix(Store.PHOTO_MARK))
-            e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
-            e.raw.startsWith(Store.TYPED_MARK) -> getString(R.string.written, e.raw.removePrefix(Store.TYPED_MARK))
-            else -> getString(R.string.said, e.raw)
-        }
-        // The text goes with the buttons into one scrolling part, not as the dialog's message: with both,
-        // a long text from a photo took all the room and pushed "Delete" and "Close" off the screen.
-        fun text(s: String) = TextView(this).apply {
-            text = s
-            val look = android.util.TypedValue()
-            context.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
-            androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
-            setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
-        }
-        val about = text(message).apply { id = R.id.entry_about }
-        // The words read from a photo or file can be many: a few lines, and all of them on a tap.
-        val source = text(from).apply {
-            id = R.id.entry_source
-            maxLines = 4
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setOnClickListener {
-                maxLines = if (maxLines == 4) Int.MAX_VALUE else 4
+        v.findViewById<TextView>(R.id.entry_source).apply {
+            text = when {
+                e.raw.startsWith(Store.PHOTO_MARK) -> getString(R.string.read_from_photo, e.raw.removePrefix(Store.PHOTO_MARK))
+                e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
+                e.raw.startsWith(Store.TYPED_MARK) -> getString(R.string.written, e.raw.removePrefix(Store.TYPED_MARK))
+                else -> getString(R.string.said, e.raw)
             }
+            setOnClickListener { maxLines = if (maxLines == 4) Int.MAX_VALUE else 4 }
         }
-        // A big button for the most common fix: the date or time was missing or wrong.
-        val changeButton = com.google.android.material.button.MaterialButton(
-            this, null, com.google.android.material.R.attr.materialButtonStyle,
-        ).apply {
-            setText(R.string.edit_voice)
-            setIconResource(R.drawable.ic_mic)
-            iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
-            minHeight = (56 * resources.displayMetrics.density).toInt()
+        fun action(id: Int, run: () -> Unit) = v.findViewById<View>(id).setOnClickListener {
+            sheet.dismiss()
+            run()
         }
-        // The same by typing, and the text as well: for a word that was understood wrongly.
-        val editButton = com.google.android.material.button.MaterialButton(
-            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle,
-        ).apply {
-            id = R.id.edit_entry
-            setText(R.string.edit_write)
-            setIconResource(R.drawable.ic_edit)
-            iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
-            minHeight = (56 * resources.displayMetrics.density).toInt()
+        action(R.id.change_entry) { startActivity(RecordActivity.changeIntent(this, e.id)) }
+        action(R.id.edit_entry) { startActivity(EditActivity.intent(this, e.id)) }
+        action(R.id.share_entry) { Share.send(this, Share.line(this, e, start)) }
+        action(R.id.delete_entry) {
+            Store.remove(this, e)
+            reload()
         }
-        // What goes with an appointment, e.g. what to bring; a note on its own can join one instead.
+        // A note on its own can join one of the coming appointments instead.
         val attachTo = upcoming.filter { it.kind != Kind.NOTE && it.id != e.id }
-        val noteButton = com.google.android.material.button.MaterialButton(
-            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle,
-        ).apply {
-            id = R.id.note_entry
-            setText(if (e.kind == Kind.NOTE) R.string.note_attach else R.string.note_add)
-            setIconResource(if (e.kind == Kind.NOTE) R.drawable.ic_event else R.drawable.ic_note)
-            iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
-            minHeight = (56 * resources.displayMetrics.density).toInt()
-            visibility = if (e.kind == Kind.NOTE && attachTo.isEmpty()) View.GONE else View.VISIBLE
-        }
-        // And one to pass this entry on.
-        val shareButton = com.google.android.material.button.MaterialButton(
-            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle,
-        ).apply {
-            id = R.id.share_entry
-            setText(R.string.share)
-            setIconResource(R.drawable.ic_share)
-            iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
-            minHeight = (56 * resources.displayMetrics.density).toInt()
-        }
-        val box = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            val pad = (24 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad * 2 / 3, pad, 0)
-            addView(about, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            addView(source, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = pad * 2 / 3
-                bottomMargin = pad / 2
-            })
-            addView(changeButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            addView(noteButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            addView(editButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            addView(shareButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        // On a small screen with large print the buttons can scroll instead of being cut off.
-        val scroll = androidx.core.widget.NestedScrollView(this).apply { addView(box) }
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(e.title)
-            .setView(scroll)
-            .setPositiveButton(R.string.close, null)
-            .setNegativeButton(R.string.delete) { _, _ ->
-                Store.remove(this, e)
-                reload()
+        v.findViewById<com.google.android.material.button.MaterialButton>(R.id.note_entry).apply {
+            if (e.kind == Kind.NOTE) {
+                setText(R.string.action_attach)
+                contentDescription = getString(R.string.note_attach)
+                setIconResource(R.drawable.ic_event)
+                visibility = if (attachTo.isEmpty()) View.GONE else View.VISIBLE
             }
+        }
+        action(R.id.note_entry) { if (e.kind == Kind.NOTE) attach(e, attachTo) else startActivity(RecordActivity.noteIntent(this, e.id)) }
+        // "Delete" in the colour of a warning, so it is not tapped in passing.
+        v.findViewById<com.google.android.material.button.MaterialButton>(R.id.delete_entry).apply {
+            val error = MaterialColors.getColor(this, M.attr.colorErrorContainer)
+            val onError = MaterialColors.getColor(this, M.attr.colorOnErrorContainer)
+            backgroundTintList = ColorStateList.valueOf(error)
+            setTextColor(onError)
+            iconTint = ColorStateList.valueOf(onError)
+        }
+        action(R.id.close_entry) {}
         // Single appointments and reminders can be ticked off; a series simply carries on.
-        if (e.start != null && e.repeat == null) {
-            dialog.setNeutralButton(if (e.done) R.string.mark_open else R.string.action_done) { _, _ ->
-                val db = Db(this)
-                db.setDone(e.id, !e.done)
-                db.setSnooze(e.id, null)
-                Scheduler.dismiss(this, e.id)
-                db.get(e.id)?.let { Scheduler.schedule(this, it) }
-                Glance.refresh(this)
-                reload()
-            }
+        v.findViewById<com.google.android.material.button.MaterialButton>(R.id.done_entry).apply {
+            visibility = if (e.start != null && e.repeat == null) View.VISIBLE else View.GONE
+            setText(if (e.done) R.string.mark_open else R.string.action_done)
         }
-        val shown = dialog.show()
-        changeButton.setOnClickListener {
-            shown.dismiss()
-            startActivity(RecordActivity.changeIntent(this, e.id))
+        action(R.id.done_entry) {
+            val db = Db(this)
+            db.setDone(e.id, !e.done)
+            db.setSnooze(e.id, null)
+            Scheduler.dismiss(this, e.id)
+            db.get(e.id)?.let { Scheduler.schedule(this, it) }
+            Glance.refresh(this)
+            reload()
         }
-        editButton.setOnClickListener {
-            shown.dismiss()
-            startActivity(EditActivity.intent(this, e.id))
-        }
-        noteButton.setOnClickListener {
-            shown.dismiss()
-            if (e.kind == Kind.NOTE) attach(e, attachTo) else startActivity(RecordActivity.noteIntent(this, e.id))
-        }
-        shareButton.setOnClickListener {
-            shown.dismiss()
-            Share.send(this, Share.line(this, e, starts[e.id]))
+        sheet.show()
+    }
+
+    /** [text] with a small [icon] in front, in the colour of [view]'s text, e.g. the series' arrows. */
+    private fun withSymbol(view: TextView, icon: Int, text: String): CharSequence {
+        val size = (view.textSize * 1.1f).toInt()
+        val symbol = androidx.core.content.ContextCompat.getDrawable(this, icon)?.mutate() ?: return text
+        symbol.setBounds(0, 0, size, size)
+        symbol.setTint(view.currentTextColor)
+        return android.text.SpannableStringBuilder("\u2009 ").apply {
+            setSpan(android.text.style.ImageSpan(symbol, android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(text)
         }
     }
 
@@ -355,10 +363,53 @@ class MainActivity : MerksActivity() {
                 // The very first heading sits close under the top.
                 setPadding(paddingLeft, if (position == 0) 0 else (12 * resources.displayMetrics.density).toInt(), paddingRight, paddingBottom)
             }
-            v.findViewById<View>(R.id.card).setOnClickListener { details(e) }
-            v.findViewById<TextView>(R.id.title).text = e.title
-            v.findViewById<TextView>(R.id.sub).text =
-                if (e.start != null) "${label(e)} · ${Format.whenText(this@MainActivity, e, starts[e.id])}" else label(e)
+            val card = v.findViewById<com.google.android.material.card.MaterialCardView>(R.id.card)
+            card.setOnClickListener { details(e) }
+            val start = starts[e.id]
+            val isHero = e.id == hero?.id && position == 0
+            // What comes next: its own heading and how long until it starts, a stronger frame, a larger title.
+            v.findViewById<View>(R.id.hero_head).visibility = if (isHero) View.VISIBLE else View.GONE
+            card.strokeWidth = ((if (isHero) 2 else 1) * resources.displayMetrics.density).toInt()
+            card.strokeColor = MaterialColors.getColor(card, if (isHero) M.attr.colorPrimary else M.attr.colorOutlineVariant)
+            if (isHero && start != null) {
+                v.findViewById<TextView>(R.id.hero_countdown).apply {
+                    text = Format.countdown(this@MainActivity, e, start, System.currentTimeMillis())
+                    backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(this, M.attr.colorPrimaryContainer))
+                    setTextColor(MaterialColors.getColor(this, M.attr.colorOnPrimaryContainer))
+                }
+            }
+            v.findViewById<TextView>(R.id.title).apply {
+                text = e.title
+                val look = android.util.TypedValue()
+                theme.resolveAttribute(if (isHero) M.attr.textAppearanceTitleLarge else M.attr.textAppearanceTitleMedium, look, true)
+                androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
+                setTextColor(MaterialColors.getColor(this, M.attr.colorOnSurface))
+            }
+            // The time large beside it; the line below only says what the tile, the time and the heading do not.
+            val clock = start?.takeIf { !e.allDay && !e.done }?.let { Format.startClock(this@MainActivity, it) }
+            v.findViewById<TextView>(R.id.entry_time).apply {
+                text = clock
+                visibility = if (clock == null) View.GONE else View.VISIBLE
+            }
+            v.findViewById<TextView>(R.id.sub).apply {
+                // A line of its own starts with a capital letter: "Ganztägig · ↻ wöchentlich", "↻ Täglich".
+                fun capital(s: String) = s.replaceFirstChar { it.titlecase(Lang.locale(this@MainActivity)) }
+                val line = android.text.SpannableStringBuilder(capital(Format.cardLine(this@MainActivity, e, start)))
+                if (e.repeat != null && !e.done) {
+                    val repeat = Format.repeatText(this@MainActivity, e.repeat)
+                    if (line.isNotEmpty()) line.append(" · ")
+                    line.append(withSymbol(this, R.drawable.ic_repeat, if (line.isEmpty()) capital(repeat) else repeat))
+                }
+                text = line
+                visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
+            }
+            // Read out as one: the date is in the tile and the time beside it, which are not read on their own.
+            card.contentDescription = listOfNotNull(
+                getString(R.string.next_up_label).takeIf { isHero },
+                e.title,
+                if (start != null) "${label(e)}, ${Format.whenText(this@MainActivity, e, start)}" else label(e),
+                e.note?.takeIf { it.isNotBlank() },
+            ).joinToString(", ")
 
             // Each kind has its own symbol and colour; done entries get a tick and step back.
             val (icon, background, foreground) = when {
@@ -415,8 +466,13 @@ class MainActivity : MerksActivity() {
                 contentDescription = getString(R.string.note_done, e.title)
                 setOnClickListener { if (plain) takeOff(e) }
             }
-            v.findViewById<View>(R.id.card).alpha = if (e.done) 0.6f else 1f
+            card.alpha = if (e.done) 0.6f else 1f
             return v
         }
+    }
+
+    companion object {
+        /** The "Type" shortcut on the app icon. */
+        const val ACTION_WRITE = "de.silvertax.merks.action.WRITE"
     }
 }

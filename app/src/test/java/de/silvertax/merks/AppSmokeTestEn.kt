@@ -105,7 +105,8 @@ class AppSmokeTestEn {
         val list = activity.findViewById<android.widget.ListView>(R.id.list)
         val row = list.adapter.getView(0, null, list)
         assertEquals("Take out the trash", row.findViewById<TextView>(R.id.title).text.toString())
-        assertTrue(row.findViewById<TextView>(R.id.sub).text.toString().matches(Regex("Appointment · Monday, \\w+ \\d+ · weekly")))
+        // The day is in the tile; the line says what else there is to know, the series with its arrows.
+        assertEquals("All day · \u2009 weekly", row.findViewById<TextView>(R.id.sub).text.toString())
     }
 
     /** An English phone with the app set to German: rules, texts and notifications follow the app. */

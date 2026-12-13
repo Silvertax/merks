@@ -1,0 +1,4 @@
+• Doppelte Termine: Merks sagt sofort, wenn ein Termin mit einem anderen gleichzeitig ist.
+• Beim Sprechen siehst du gleich, welcher Tag und welche Uhrzeit verstanden wurden; beim Schreiben werden sie markiert.
+• Schnellstart: Kachel „Sprechen“ in den Schnelleinstellungen, lange auf das Symbol drücken für Sprechen, Foto, Schreiben, Datei.
+• Oben steht der heutige Tag, „Als Nächstes“ mit Countdown, die Uhrzeit groß rechts, Details als Blatt von unten.

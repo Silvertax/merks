@@ -445,7 +445,7 @@ class PhotoFlowTest {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val list = main.findViewById<android.widget.ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         val text = dialog.findViewById<TextView>(R.id.entry_about)!!.text.toString() + "\n\n" + dialog.findViewById<TextView>(R.id.entry_source)!!.text.toString()
         assertTrue(text, text.endsWith("Vom Foto gelesen: „Di 24.11. 09:00 Uhr“"))
         assertEquals("Zahnarzt", photo.title)
@@ -717,7 +717,7 @@ class PhotoFlowTest {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val list = main.findViewById<android.widget.ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         val text = dialog.findViewById<TextView>(R.id.entry_about)!!.text.toString() + "\n\n" + dialog.findViewById<TextView>(R.id.entry_source)!!.text.toString()
         assertTrue(text, text.endsWith("Aus Datei oder Nachricht übernommen: „Zahnarzt Dr. Neupert“"))
     }

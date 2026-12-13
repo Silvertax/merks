@@ -139,7 +139,10 @@ object Scheduler {
             RecordActivity.noteIntent(ctx, e.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             FLAGS,
         )
-        val text = if (how == Confirm.NOTED) e.title + ": " + Store.tidyNote(added.orEmpty()) else Format.oneLine(ctx, e)
+        // With another appointment at the same time, said right away: on one line while small, below when opened.
+        val lines = if (how == Confirm.NOTED) listOf(e.title + ": " + Store.tidyNote(added.orEmpty())) else
+            listOfNotNull(Format.oneLine(ctx, e), Store.overlapWarning(ctx, e))
+        val text = lines.joinToString(" · ")
         val title = when (how) {
             Confirm.NEW -> Format.savedLabel(ctx, e)
             Confirm.CHANGED -> R.string.changed_label
@@ -152,7 +155,7 @@ object Scheduler {
             .setColor(ctx.getColor(R.color.brand_teal))
             .setContentTitle(texts.getString(title))
             .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
             .setContentIntent(open)
             .setAutoCancel(true)
             .addAction(button(R.string.undo, undo))

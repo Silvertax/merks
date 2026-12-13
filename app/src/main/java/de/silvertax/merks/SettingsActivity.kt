@@ -67,6 +67,7 @@ class SettingsActivity : MerksActivity() {
         findViewById<View>(R.id.row_mascot).setOnClickListener { chooseMascot() }
         widgets = WidgetPicker(this)
         findViewById<View>(R.id.row_widgets).setOnClickListener { widgets.show() }
+        findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
         switchRow(R.id.row_mascot_widget, R.id.mascot_widget, Prefs.mascotInWidgets(this)) { on ->
             Prefs.setMascotInWidgets(this, on)
             ButtonWidget.updateAll(this)
@@ -414,6 +415,30 @@ class SettingsActivity : MerksActivity() {
     }
 
     /** Teal, red, pink, purple, blue or green, or several of them mixed, for the app and the widgets alike. */
+    /** Asks the phone to add the "Speak" tile; where it cannot, says how. */
+    private fun addTile() {
+        if (!SpeakTileService.canRequest()) {
+            explainTile()
+            return
+        }
+        SpeakTileService.request(this) { result ->
+            when (result) {
+                SpeakTileService.Result.ADDED -> Toast.makeText(this, R.string.tile_added, Toast.LENGTH_LONG).show()
+                SpeakTileService.Result.ALREADY -> Toast.makeText(this, R.string.tile_already, Toast.LENGTH_LONG).show()
+                SpeakTileService.Result.DECLINED -> Unit
+                SpeakTileService.Result.FAILED -> explainTile()
+            }
+        }
+    }
+
+    private fun explainTile() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tile_how_title)
+            .setMessage(R.string.tile_how)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun chooseAccent() {
         val choices = Appearance.ACCENTS + Appearance.MIXED
         MaterialAlertDialogBuilder(this)

@@ -259,10 +259,10 @@ class AppSmokeTest {
         val first = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
 
         sayPart("Morgen um 10")
-        // Nothing on the screen changes in a pause: no question, the words stay.
+        // No question in a pause: the words stay, with the day and time understood so far.
         assertEquals("Ich höre zu …", status(activity))
         assertEquals("Morgen um 10", activity.findViewById<TextView>(R.id.spoken).text.toString())
-        assertEquals("", activity.findViewById<TextView>(R.id.detail).text.toString())
+        assertEquals("Verstanden: Morgen, 10:00\u00A0Uhr", activity.findViewById<TextView>(R.id.detail).text.toString())
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.stop).visibility)
         assertTrue(Db(app).all().isEmpty())
         // A fresh recogniser listens on; the first one is let go.
@@ -1012,9 +1012,9 @@ class AppSmokeTest {
         val list = main.findViewById<ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        for (which in listOf(android.content.DialogInterface.BUTTON_NEGATIVE, android.content.DialogInterface.BUTTON_POSITIVE)) {
-            val button = dialog.getButton(which)
+        val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
+        for (id in listOf(R.id.delete_entry, R.id.close_entry)) {
+            val button = dialog.findViewById<TextView>(id)!!
             // Wholly on the screen, not laid out below the dialog's edge.
             val seen = android.graphics.Rect()
             assertTrue("${button.text}", button.isShown && button.height > 0 && button.getGlobalVisibleRect(seen) && seen.height() == button.height)
@@ -1024,7 +1024,7 @@ class AppSmokeTest {
         source.performClick()
         assertEquals(Int.MAX_VALUE, source.maxLines)
 
-        dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
+        dialog.findViewById<View>(R.id.delete_entry)!!.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(Db(app).all().isEmpty())
     }
@@ -1085,7 +1085,7 @@ class AppSmokeTest {
         (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
             .first { it.findViewById<TextView>(R.id.title)?.text == "Zahnarzt" }
             .findViewById<View>(R.id.card).performClick()
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         assertEquals("Geschrieben: „Morgen um 10 Zahnarzt“", dialog.findViewById<TextView>(R.id.entry_source)!!.text.toString())
     }
 
@@ -1189,14 +1189,12 @@ class AppSmokeTest {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val list = main.findViewById<ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        fun find(v: View): TextView? = when {
-            v is TextView && v.text.toString() == "Datum oder Uhrzeit ändern" -> v
-            v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
-            else -> null
-        }
-        val button = find(dialog.window!!.decorView)!!
+        val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
+        val button = dialog.findViewById<TextView>(R.id.change_entry)!!
+        assertEquals("Neue Zeit", button.text.toString())
+        assertEquals("Datum oder Uhrzeit ändern", button.contentDescription.toString())
         button.performClick()
+        assertFalse(dialog.isShowing)
         val started = shadowOf(main).nextStartedActivity
         assertEquals(RecordActivity::class.java.name, started.component!!.className)
         assertEquals(note.id, started.getLongExtra("change_id", -1))
@@ -1614,7 +1612,10 @@ class AppSmokeTest {
         val rows = (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
         fun head(v: View) = v.findViewById<TextView>(R.id.section).let { if (it.visibility == View.VISIBLE) it.text.toString() else "" }
         assertEquals(listOf("Yoga", "Töpfern", "Friseur", "Milch kaufen"), rows.map { it.findViewById<TextView>(R.id.title).text.toString() })
-        assertEquals(listOf("Morgen", "", "Später", "Notizen"), rows.map { head(it) })
+        assertEquals(listOf("", "Morgen", "Später", "Notizen"), rows.map { head(it) })
+        // The first is "Up next", with its own label instead of a heading.
+        assertEquals(View.VISIBLE, rows[0].findViewById<View>(R.id.hero_head).visibility)
+        assertTrue(rows.drop(1).all { it.findViewById<View>(R.id.hero_head).visibility == View.GONE })
     }
 
     /** One part only: no heading. */
@@ -1794,9 +1795,10 @@ class AppSmokeTest {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val list = main.findViewById<ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         val button = dialog.findViewById<TextView>(R.id.edit_entry)!!
-        assertEquals("Schriftlich ändern", button.text.toString())
+        assertEquals("Ändern", button.text.toString())
+        assertEquals("Schriftlich ändern", button.contentDescription.toString())
         button.performClick()
         val opened = shadowOf(app).nextStartedActivity
         assertEquals(EditActivity::class.java.name, opened.component!!.className)
@@ -1916,14 +1918,15 @@ class AppSmokeTest {
         val list = main.findViewById<ListView>(R.id.list)
         fun row(title: String): View = (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
             .first { it.findViewById<TextView>(R.id.title).text.toString() == title }
-        fun open(title: String): androidx.appcompat.app.AlertDialog {
+        fun open(title: String): com.google.android.material.bottomsheet.BottomSheetDialog {
             row(title).findViewById<View>(R.id.card).performClick()
-            return ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            return ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         }
 
         // The appointment offers a note by voice.
         val add = open("Arzt").findViewById<TextView>(R.id.note_entry)!!
-        assertEquals("Notiz dazu sprechen", add.text.toString())
+        assertEquals("Notiz", add.text.toString())
+        assertEquals("Notiz dazu sprechen", add.contentDescription.toString())
         add.performClick()
         val started = shadowOf(app).nextStartedActivity
         assertEquals(RecordActivity::class.java.name, started.component!!.className)
@@ -1931,7 +1934,8 @@ class AppSmokeTest {
 
         // The note on its own can join it.
         val attach = open("Brot, Milch und Butter besorgen").findViewById<TextView>(R.id.note_entry)!!
-        assertEquals("Zu einem Termin legen", attach.text.toString())
+        assertEquals("Zu Termin", attach.text.toString())
+        assertEquals("Zu einem Termin legen", attach.contentDescription.toString())
         attach.performClick()
         val chooser = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         val choices = chooser.listView
@@ -1946,8 +1950,7 @@ class AppSmokeTest {
         assertEquals(View.VISIBLE, shown.visibility)
         assertEquals("Brot, Milch und Butter besorgen", shown.text.toString())
         // And the details say it too.
-        val details = open("Arzt").findViewById<TextView>(R.id.entry_about)!!.text.toString()
-        assertTrue(details, details.contains("Notiz: Brot, Milch und Butter besorgen"))
+        assertEquals("Brot, Milch und Butter besorgen", open("Arzt").findViewById<TextView>(R.id.entry_note_text)!!.text.toString())
     }
 
     /** Typing works for notes too; a note on its own has no extra field. */
@@ -2033,7 +2036,7 @@ class AppSmokeTest {
 
         fun shareRow(position: Int): String? {
             list.adapter.getView(position, null, list).findViewById<View>(R.id.card).performClick()
-            val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
             val button = dialog.findViewById<TextView>(R.id.share_entry)!!
             assertEquals("Teilen", button.text.toString())
             button.performClick()

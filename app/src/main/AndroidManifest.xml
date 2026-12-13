@@ -37,6 +37,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Long press on the icon: speak, photo, type, file. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -89,6 +93,18 @@
             android:name=".EditActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- The "Speak" tile in the quick settings. -->
+        <service
+            android:name=".SpeakTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_mic"
+            android:label="@string/speak"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Lets AppCompat keep the chosen language on Android 12 and older. -->
         <service

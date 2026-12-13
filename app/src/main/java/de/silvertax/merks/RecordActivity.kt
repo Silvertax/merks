@@ -296,6 +296,7 @@ class RecordActivity : MerksActivity() {
         pauses++
         status.setText(R.string.listening)
         spoken.text = said.text
+        showUnderstood()
         show(stop)
         ring(0f)
         // Counted again from when the microphone is open; this covers a recogniser that never says so.
@@ -423,6 +424,7 @@ class RecordActivity : MerksActivity() {
                 heard = true
                 speakingAgain()
                 spoken.text = said.text
+                showUnderstood()
             }
         }
 
@@ -556,6 +558,19 @@ class RecordActivity : MerksActivity() {
         }
     }
 
+    /**
+     * While speaking: the day and time understood so far, read with the built-in rules, so they are seen
+     * before anything is saved. A note has none; without a date the hint stays.
+     */
+    private fun showUnderstood() {
+        if (noteFor != null) return
+        val text = said.text.trim()
+        val read = if (text.isEmpty()) null else Format.understood(this, Store.readByRules(this, text), System.currentTimeMillis())
+        detail.text = read?.let { getString(R.string.understood, it) }
+            ?: changing?.let { getString(R.string.edit_hint, it.title) }
+            ?: ""
+    }
+
     private fun confirm(e: Entry, how: Scheduler.Confirm = Scheduler.Confirm.NEW, added: String? = null) {
         saved = e
         savedWasChange = how != Scheduler.Confirm.NEW
@@ -570,7 +585,15 @@ class RecordActivity : MerksActivity() {
         )
         spoken.text = e.title
         mascot.cheer()
-        detail.text = if (how == Scheduler.Confirm.NOTED) Store.tidyNote(added.orEmpty()) else Format.whenText(this, e)
+        // With another appointment at the same time, said right away, in the colour of a warning.
+        detail.text = if (how == Scheduler.Confirm.NOTED) Store.tidyNote(added.orEmpty()) else {
+            val shown = android.text.SpannableStringBuilder(Format.whenText(this, e))
+            Store.overlapWarning(this, e)?.let { overlap ->
+                val color = com.google.android.material.color.MaterialColors.getColor(detail, com.google.android.material.R.attr.colorError)
+                shown.append("\n").append(overlap, android.text.style.ForegroundColorSpan(color), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            shown
+        }
         // A note goes with an appointment or a reminder, not with a note.
         if (e.kind == Kind.NOTE) show(done, undo, change) else show(done, undo, change, note)
         handler.postDelayed({ finish() }, 8000)

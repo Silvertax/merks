@@ -60,6 +60,84 @@ object Format {
         }
     }
 
+    /** "Sonntag" / "Sunday". */
+    fun weekday(ctx: Context, day: LocalDate): String = pattern(ctx, "EEEE").format(day)
+
+    /** "13. Dezember" / "December 13". */
+    fun dayAndMonth(ctx: Context, day: LocalDate): String =
+        pattern(ctx, if (Lang.isGerman(ctx)) "d. MMMM" else "MMMM d").format(day)
+
+    /** The start time alone, large on the list's cards: "10:00" / "10:00 AM". */
+    fun startClock(ctx: Context, start: Long): String = when {
+        Lang.isGerman(ctx) || DateFormat.is24HourFormat(ctx) -> pattern(ctx, "HH:mm")
+        else -> pattern(ctx, "h:mm a")
+    }.format(zoned(start))
+
+    /**
+     * The line below a card's title, without what the date tile, the time beside it and the heading
+     * already say: "Erinnerung", "bis 12:00 Uhr", "ganztägig", "bis Mi., 23. Dez.". Ticked off, the
+     * tile shows a tick, so the whole date. The series is added by the list, with its symbol.
+     */
+    fun cardLine(ctx: Context, e: Entry, start: Long?): String {
+        if (start == null) return ""
+        if (e.done) return whenText(ctx, e, start)
+        val c = Lang.context(ctx)
+        val t = zoned(start)
+        val parts = mutableListOf<String>()
+        if (e.kind == Kind.REMINDER) parts += c.getString(R.string.kind_reminder)
+        endOf(e, t)?.let { parts += c.getString(R.string.until_day, time(ctx, it)) }
+        if (e.allDay) {
+            parts += lastDay(e, t)?.let { c.getString(R.string.until_day, pattern(ctx, if (Lang.isGerman(ctx)) "EEE, d. MMM" else "EEE, MMM d").format(it)) }
+                ?: c.getString(R.string.photo_all_day)
+        }
+        return parts.joinToString(" · ")
+    }
+
+    /**
+     * How long until it starts, for "Up next": "in 45 Min.", "in 1 Std. 30 Min.", "in 5 Std.", "Morgen", "in 4 Tagen",
+     * "Jetzt" while it is going on; for a whole day "Heute", "Morgen", "in 4 Tagen".
+     */
+    fun countdown(ctx: Context, e: Entry, start: Long, now: Long): String {
+        val c = Lang.context(ctx)
+        val days = ChronoUnit.DAYS.between(zoned(now).toLocalDate(), zoned(start).toLocalDate())
+        fun inDays() = c.resources.getQuantityString(R.plurals.countdown_days, days.toInt(), days.toInt())
+        if (e.allDay) {
+            return when {
+                days <= 0L -> c.getString(R.string.due_today)
+                days == 1L -> c.getString(R.string.due_tomorrow)
+                else -> inDays()
+            }
+        }
+        val minutes = (start - now) / 60_000L
+        return when {
+            minutes <= 0L -> c.getString(R.string.countdown_now)
+            minutes < 60L -> c.getString(R.string.countdown_minutes, minutes.toInt())
+            // Close by to the minute ("in 1 Std. 30 Min."), later in whole hours.
+            minutes < 3 * 60L && minutes % 60 != 0L -> c.getString(R.string.countdown_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
+            minutes < 24 * 60L -> c.getString(R.string.countdown_hours, ((minutes + 30) / 60).toInt())
+            days == 1L -> c.getString(R.string.due_tomorrow)
+            else -> inDays()
+        }
+    }
+
+    /** What the built-in rules read from [p] so far: "Morgen, 10:00 Uhr · jede Woche". */
+    fun understood(ctx: Context, p: de.silvertax.merks.parse.Parsed, now: Long): String? {
+        val at = p.start ?: return null
+        val zone = java.time.ZoneId.systemDefault()
+        val start = at.atZone(zone).toInstant().toEpochMilli()
+        val e = Entry(0, p.kind, p.title, "", start, p.end?.atZone(zone)?.toInstant()?.toEpochMilli(), p.allDay, null, now, repeat = p.repeat)
+        val day = compactDay(ctx, e, start, now)
+        // "10:00 Uhr" kept together on a narrow card.
+        val text = if (p.allDay) day else day + ", " + clock(ctx, e, zoned(start)).replace(' ', '\u00A0')
+        return if (p.repeat != null) text + " · " + repeatText(ctx, p.repeat) else text
+    }
+
+    /** "Gleichzeitig: „Zahnarzt“ um 10:00 Uhr", for the first of [overlaps] (see Plan.overlaps). */
+    fun overlap(ctx: Context, overlaps: List<Pair<Entry, Long>>): String? {
+        val (other, at) = overlaps.firstOrNull() ?: return null
+        return Lang.context(ctx).getString(R.string.overlap, other.title, time(ctx, zoned(at)).replace(' ', '\u00A0'))
+    }
+
     /** "13.11.26" / "11/13/26", as usual in the language and region. */
     private fun shortDate(ctx: Context, t: ZonedDateTime): String =
         DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Lang.locale(ctx)).format(t)

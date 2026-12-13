@@ -5,7 +5,7 @@ A simple calendar you talk to. Tap once, say it, done: Merks is an Android app f
 A home screen widget starts listening right away. What you say becomes an appointment, a reminder or a note, and Merks reminds you in time. A letter or an appointment card can simply be photographed. Merks fills your phone's calendar, or it is your calendar itself: then appointments stay in Merks only, and you choose when it reminds you of them. Merks speaks English and German.
 
 <p>
-  <img src="docs/screenshots/en-main-dark.png" width="200" alt="List of entries: what is coming up, soonest first, then the notes">
+  <img src="docs/screenshots/en-main-dark.png" width="200" alt="Main screen: today's date, what comes next with how long until it, then what is coming up, soonest first">
   <img src="docs/screenshots/en-speaking.png" width="200" alt="Home screen with the All in one widget and the Speak, Photo and Up next widgets, speaking via the widget">
   <img src="docs/screenshots/en-photo.png" width="200" alt="A weekly plan read from a photo: each appointment with its own title and room, the marked ones ticked, to check before they are saved">
   <img src="docs/screenshots/en-settings-dark.png" width="200" alt="Settings: Merks as the calendar, and when it reminds you">
@@ -17,19 +17,25 @@ Download `merks.apk` from the [latest release](https://github.com/Silvertax/merk
 
 ## How it works
 
-1. Tap the widget or the "Speak" button in the app.
-2. Say what you want to remember, for example "Tomorrow at 10 dentist" or "Remind me in 20 minutes to take the laundry out".
+1. Tap the widget, the "Speak" button in the app, or the "Speak" tile in the quick settings.
+2. Say what you want to remember, for example "Tomorrow at 10 dentist" or "Remind me in 20 minutes to take the laundry out". While you speak, Merks shows the day and time it understood so far.
 3. A notification shows what was saved. "Undo" removes it again.
+
+More ways in: a long press on the Merks icon offers Speak, Photo, Type and File. The quick settings tile is added under Settings → Speak from the quick settings.
 
 Take your time: a pause to think does not end the recording, and nothing on the screen changes during it. Merks keeps listening and saves after about three seconds of silence, or when you tap "Done speaking". How long it waits is up to you: in the settings, Pauses while speaking is a slider from half a second up to 20 seconds. All the way left it is off: then only "Done speaking" ends the recording.
 
-Something goes with an appointment, like what to bring? Tap "Add note" on the confirmation, or tap the entry and then "Add a note by voice", and say it. The note shows below the appointment, in the calendar and in the reminder. A note you already spoke on its own can join an appointment too: tap it and choose "Add to an appointment".
+Tapping an entry opens its details from below, with big buttons: "New time", "Note", "Edit", "Share" and "Delete", and "Done" to tick it off.
 
-Forgot the date, or said the wrong time? Tap "Change" on the confirmation, or tap the entry in the app and then "Change date or time", and just say the new one, for example "Friday at 10". The title stays; the calendar entry and the reminders move along. A note that gets a date becomes an appointment.
+Something goes with an appointment, like what to bring? Tap "Add note" on the confirmation, or tap the entry and then "Note", and say it. The note shows below the appointment, in the calendar and in the reminder. A note you already spoke on its own can join an appointment too: tap it and choose "Attach".
 
-Prefer typing? "Type" in the app writes a new entry: what it is, and when. Pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"): Merks reads it like speech and shows the day and time it understood while you type. Without a day it becomes a note.
+Forgot the date, or said the wrong time? Tap "Change" on the confirmation, or tap the entry in the app and then "New time", and just say the new one, for example "Friday at 10". The title stays; the calendar entry and the reminders move along. A note that gets a date becomes an appointment.
 
-A word was understood wrongly? Tap the entry and then "Edit by typing": there you correct the text and the note, and pick the day and time.
+Prefer typing? "Type" in the app writes a new entry: what it is, and when. Pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"): Merks reads it like speech, marks the words it read as day and time while you type, and saves the title without them. Meant as text ("Monday meeting notes")? "Keep as text" leaves them in. Without a day it becomes a note.
+
+A word was understood wrongly? Tap the entry and then "Edit": there you correct the text and the note, and pick the day and time.
+
+Two appointments at the same time? Merks says so: on the confirmation, while typing or moving an appointment, and in its details ("At the same time: “Dentist” at 10:00 AM"). An appointment without an end counts as an hour long.
 
 ## Appointments from a photo
 
@@ -74,7 +80,7 @@ Repeating things work too: "Every Monday take out the trash", "Every weekday at 
 
 Time spans and several days work as well: "Tomorrow from 10 to 12 handyman", "December 20 to 23 grandma visits".
 
-The list shows only what is current: what is going on or still to come at the top, soonest first (a series by its next date), then your notes, with headings such as "Tomorrow" and "Next week" where each part begins. Appointments and reminders whose time is over leave the app by themselves; appointments stay in your calendar, unless Merks is the calendar. Everything with a date shows the weekday, day and month up front, so you find a date at a glance. The share button at the top passes on everything that is coming up as plain text, for example to a family chat; a single entry can be shared from its details. If you like, a quiet notification shows it on the lock screen too (Settings → Always show what's next).
+The main screen starts with today's day and date. The list shows only what is current: what comes next first, a little bigger and with how long until it ("in 2 hr", "Tomorrow"), then what else is going on or still to come, soonest first (a series by its next date), then your notes, with headings such as "Tomorrow" and "Next week" where each part begins. The time stands big on the right of each card. Appointments and reminders whose time is over leave the app by themselves; appointments stay in your calendar, unless Merks is the calendar. Everything with a date shows the weekday, day and month up front, so you find a date at a glance. The share button at the top passes on everything that is coming up as plain text, for example to a family chat; a single entry can be shared from its details. If you like, a quiet notification shows it on the lock screen too (Settings → Always show what's next).
 
 Settings → Backup puts all entries and settings into one file, and restores them from it, e.g. on a new phone. The AI key is left out of that file.
 
