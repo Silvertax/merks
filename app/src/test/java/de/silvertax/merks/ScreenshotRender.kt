@@ -102,11 +102,11 @@ class ScreenshotRender {
     private fun next(hour: Int, minute: Int = 0): LocalDateTime =
         LocalDate.now().atTime(hour, minute).let { if (it.isAfter(LocalDateTime.now().plusMinutes(30))) it else it.plusDays(1) }
 
-    private fun sampleEntries() {
+    private fun sampleEntries(laundry: LocalDateTime = next(18)) {
         val today = LocalDate.now()
         val dentist = Store.save(app, Parsed(Kind.APPOINTMENT, t("Zahnarzt bei Neupert", "Dentist, Dr. Miller"), today.plusDays(1).atTime(10, 0), null, false), "x")
         Store.addNote(app, dentist, t("Versichertenkarte mitnehmen", "Bring the insurance card"))
-        Store.save(app, Parsed(Kind.REMINDER, t("Wäsche aufhängen", "Hang up the laundry"), next(18), null, false), "x")
+        Store.save(app, Parsed(Kind.REMINDER, t("Wäsche aufhängen", "Hang up the laundry"), laundry, null, false), "x")
         val series = t("Jeden Montag Mülltonne rausstellen", "Every Monday take out the trash")
         Store.save(app, Store.sort(app, series), series)
         Store.save(app, Parsed(Kind.APPOINTMENT, t("Geburtstag von Oma", "Grandma's birthday"), today.plusDays(9).atStartOfDay(), null, true), "x")
@@ -441,6 +441,68 @@ class ScreenshotRender {
         save(bmp, "28_shortcut_icons")
     }
 
+    // ---------- For the store listing and the README (MERKS_SCREENSHOTS_LANG=en) ----------
+
+    /** What comes next a few whole hours away, so its countdown reads "in 3 hr" rather than to the minute. */
+    private fun storeLaundry(): LocalDateTime = LocalDateTime.now().plusHours(4).withMinute(0).withSecond(0).withNano(0)
+
+    private fun storeMain(nightMode: Boolean, name: String) {
+        night(nightMode)
+        sampleEntries(storeLaundry())
+        shotActivity(Robolectric.buildActivity(MainActivity::class.java).setup().get(), name)
+    }
+
+    @Test fun storeMainLight() = storeMain(false, "store_main_light")
+    @Test fun storeMainDark() = storeMain(true, "store_main_dark")
+
+    /**
+     * The details of an appointment over the list, dimmed as on the phone, with another appointment at
+     * the same time pointed out.
+     */
+    private fun storeDetails(nightMode: Boolean, name: String) {
+        night(nightMode)
+        sampleEntries(storeLaundry())
+        val tomorrow = LocalDate.now().plusDays(1)
+        val hair = Store.save(app, Parsed(Kind.APPOINTMENT, t("Friseur Haarscharf", "Hairdresser"), tomorrow.atTime(10, 30), null, false), t("Morgen um halb 11 Friseur Haarscharf", "Tomorrow at 10:30 hairdresser"))
+        Store.addNote(app, hair, t("Bild vom Schnitt zeigen", "Show the picture of the cut"))
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle(400)
+        val list = main.findViewById<android.widget.ListView>(R.id.list)
+        (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
+            .first { it.findViewById<android.widget.TextView>(R.id.title).text.toString() == hair.title }
+            .findViewById<View>(R.id.card).performClick()
+        idle(400)
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        val screen = main.window.decorView
+        val bmp = Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        screen.draw(canvas)
+        // The dim behind a sheet.
+        canvas.drawColor(Color.argb(if (nightMode) 120 else 82, 0, 0, 0))
+        sheet.draw(canvas)
+        save(bmp, name)
+    }
+
+    @Test fun storeHome() = homeScreen("store_home", storeLaundry())
+
+    /** The settings from "Speaking" on: the pause, Merks as the calendar, and the reminders. */
+    @Test fun storeSettingsDark() {
+        night(true)
+        Prefs.setApiKey(app, "sk-ant-api03-••••••••")
+        Prefs.setAiStatus(app, true, null)
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        idle(400)
+        val root = activity.findViewById<android.view.ViewGroup>(R.id.settings_root)
+        var card = activity.findViewById<View>(R.id.row_pause)
+        while (card.parent !== root) card = card.parent as View
+        val label = root.getChildAt(root.indexOfChild(card) - 1)
+        (root.parent as android.widget.ScrollView).scrollTo(0, label.top - (8 * app.resources.displayMetrics.density).toInt())
+        shotActivity(activity, "store_settings_dark")
+    }
+
+    @Test fun storeDetailsLight() = storeDetails(false, "store_details_light")
+    @Test fun storeDetailsDark() = storeDetails(true, "store_details_dark")
+
     /** Two appointments at the same time: the details sheet says so. */
     @Test fun sheetOverlap() {
         night(false)
@@ -529,9 +591,9 @@ class ScreenshotRender {
      * The home screen for the store and the README: "All in one" on top, below it "Speak", "Photo"
      * and "Up next" on their own, and Merks listening at the bottom after a tap on "Speak".
      */
-    private fun homeScreen(name: String) {
+    private fun homeScreen(name: String, laundry: LocalDateTime = next(18)) {
         night(true)
-        sampleEntries()
+        sampleEntries(laundry)
         val density = app.resources.displayMetrics.density
         fun px(dp: Int) = (dp * density).toInt()
         val bmp = Bitmap.createBitmap(px(411), px(891), Bitmap.Config.ARGB_8888)
