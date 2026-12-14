@@ -279,6 +279,123 @@ class PlanReaderTest {
         assertTrue(PlanReader.withMarks(listed, plain).all { it.chosen })
     }
 
+    /**
+     * Paper the colour of a cream sheet under a warm lamp, darker and warmer to the right, with the grain
+     * of a phone photo. [faint] is a yellow highlighter that hardly shows on it, [strong] a green one;
+     * each colour is given as it looks over the paper at that place.
+     */
+    private fun lamplight(sheet: PlanSheet, faint: List<List<OcrWord>>, strong: List<List<OcrWord>>): Pixels {
+        val w = 800
+        val h = 300
+        fun paper(x: Int): Triple<Int, Int, Int> {
+            val f = x.toFloat() / w
+            return Triple((189 - 22 * f).toInt(), (171 - 25 * f).toInt(), (91 - 24 * f).toInt())
+        }
+        fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        val argb = IntArray(w * h) { i -> paper(i % w).let { (r, g, b) -> rgb(r, g, b) } }
+        fun mark(words: List<OcrWord>, colour: (Int) -> Int) {
+            for (y in (words.minOf { it.top } - 3) / 3..(words.maxOf { it.bottom } + 3) / 3) {
+                for (x in (words.minOf { it.left } - 4) / 3..(words.maxOf { it.right } + 4) / 3) argb[y * w + x] = colour(x)
+            }
+        }
+        faint.forEach { words -> mark(words) { x -> paper(x).let { (r, g, b) -> rgb(r - 14, g - 5, b - 18) } } }
+        strong.forEach { words -> mark(words) { rgb(93, 129, 81) } }
+        for (word in sheet.words) {
+            val y = (word.top + word.bottom) / 6
+            for (x in word.left / 3 until word.right / 3 step 2) argb[y * w + x] = ink
+        }
+        // The grain: each channel a little off, the same way on every run.
+        val grain = java.util.Random(51)
+        for (i in argb.indices) {
+            val p = argb[i]
+            fun off(c: Int) = (c + grain.nextInt(25) - 12).coerceIn(0, 255)
+            argb[i] = rgb(off(p shr 16 and 0xff), off(p shr 8 and 0xff), off(p and 0xff))
+        }
+        return Pixels(w, h, argb, 3f)
+    }
+
+    /** A yellow highlighter on yellowish paper hardly shows, and the light changes over the sheet: still told apart. */
+    @Test fun aFaintHighlighterOnTintedPaperUnderALampIsSeen() {
+        val sheet = PlanSheet.courses()
+        val pixels = lamplight(
+            sheet,
+            faint = listOf(sheet.at(0, "Töpfern"), sheet.at(4, "Lesecafé")),
+            strong = listOf(sheet.at(2, "Malkurs"), sheet.at(3, "Offene Werkstatt")),
+        )
+        val find = PlanReader.read(sheet.words, mondayMorning, pixels)!!
+        assertEquals(
+            listOf("2026-11-16 Töpfern", "2026-11-18 Malkurs", "2026-11-19 Offene Werkstatt", "2026-11-20 Lesecafé"),
+            find.dates.filter { it.chosen }.map { "${it.day} ${it.title}" },
+        )
+    }
+
+    /** A marked cell without a time is for its whole day; an unmarked one is left out. */
+    @Test fun aMarkedCellWithoutATimeIsForTheWholeDay() {
+        val sheet = PlanSheet().above("KW 47", 1700)
+            .column(0, "Montag", "Töpfern", "09:00 – 10:30", "Werkraum")
+            .column(1, "Dienstag", "Chor", "14:00 – 15:00")
+            .column(2, "Mittwoch", "Malkurs", "10:00 – 11:30", "", "BITTE ANMELDUNG", "BIS FREITAG")
+            .column(3, "Donnerstag", "Hausversammlung", "(Bitte Ausweis mitbringen", "", "Spieleabend", "18:00 Uhr")
+            .column(4, "Freitag", "Bücherflohmarkt", "", "Lesecafé", "15.30 bis 16.30 Uhr")
+        val pixels = paper(
+            sheet,
+            listOf(
+                sheet.at(0, "Töpfern") to teal,
+                sheet.at(2, "BITTE ANMELDUNG") + sheet.at(2, "BIS FREITAG") to yellow,
+                sheet.at(3, "Hausversammlung") + sheet.at(3, "(Bitte Ausweis mitbringen") to teal,
+            ),
+        )
+        val find = PlanReader.read(sheet.words, mondayMorning, pixels)!!
+        assertEquals(
+            listOf(
+                "x 2026-11-16 09:00-10:30 Töpfern | Werkraum",
+                "- 2026-11-17 14:00-15:00 Chor | null",
+                "x 2026-11-18 null-null BITTE ANMELDUNG BIS FREITAG | null",
+                "- 2026-11-18 10:00-11:30 Malkurs | null",
+                "x 2026-11-19 null-null Hausversammlung | Bitte Ausweis mitbringen",
+                "- 2026-11-19 18:00-null Spieleabend | null",
+                "- 2026-11-20 15:30-16:30 Lesecafé | null",
+            ),
+            find.dates.map { (if (it.chosen) "x " else "- ") + "${it.day} ${it.time}-${it.end} ${it.title} | ${it.detail}" },
+        )
+        // Without anything marked there is nothing to tell such a cell from a heading or a remark: left out.
+        assertTrue(PlanReader.read(sheet.words, mondayMorning, paper(sheet, emptyList()))!!.dates.all { it.time != null })
+    }
+
+    // ---------- Misreadings mended ----------
+
+    @Test fun theWeekReadWithALetterTooOrAsLettersStillCounts() {
+        assertEquals("2026-11-23", PlanReader.read(PlanSheet.courses(week = "KWS48").words, wednesdayNoon)!!.dates.first().day.toString())
+        // Only in the reading as a page, the digits read as letters: week 50.
+        val find = PlanReader.read(PlanSheet.courses(week = null).words, wednesdayNoon, seen = "Kursplan Kw5O\nMontag Dienstag")!!
+        assertEquals("2026-12-07", find.dates.first().day.toString())
+    }
+
+    /** "09:15-10:30" read unsurely as "09:15-16:30": the reading as a page has it right. */
+    @Test fun anEndReadUnsurelyTakesWhatThePageReadingHas() {
+        fun sheet(end: String, confidence: Float) = small("Töpfern").apply { line("09:15-$end", centre(0), 332, confidence = confidence) }
+        val page = "Kursplan KW 47\nTöpfern Chor Malkurs\n09:15-10:30 14:00 - 15:00 10:00 - 11:30"
+        fun end(s: PlanSheet) = PlanReader.read(s.words, mondayMorning, seen = page)!!.dates.first().end.toString()
+        assertEquals("10:30", end(sheet("16:30", 30f)))
+        // Read surely and of a usual length: it stays, whatever another reading says.
+        assertEquals("10:45", end(sheet("10:45", 92f)))
+        // Read surely, but far longer than the plan's appointments last: a digit was misread all the same.
+        assertEquals("10:30", end(sheet("16:30", 92f)))
+        // Without the page reading to go by, the end stays as read.
+        assertEquals("16:30", PlanReader.read(sheet("16:30", 30f).words, mondayMorning)!!.dates.first().end.toString())
+    }
+
+    @Test fun lostSpacesAndLettersAreMended() {
+        val find = PlanReader.read(
+            small("Töpfern", "09:00 – 10:30", "2i.: 7").column(3, "Donnerstag", "Yoga", "18:00 Uhr", "HalleB3").words,
+            mondayMorning,
+        )!!
+        assertEquals(listOf("Zi.: 7", null, null, "Halle B3"), find.dates.map { it.detail })
+        // A 0 read as 6 in the hour of an early time.
+        val early = PlanReader.read(small("67:30 Frühsport").words, mondayMorning)!!
+        assertEquals("07:30 Frühsport", early.dates.first().let { "${it.time} ${it.title}" })
+    }
+
     // ---------- No plan ----------
 
     @Test fun aLetterIsNoPlan() {
@@ -312,6 +429,12 @@ class PlanReaderTest {
         assertTrue(PlanReader.looksLikePlan("Mortag Dienstag Mittwcch Donnerstag"))
         // Two headings read and many times: worth a closer look.
         assertTrue(PlanReader.looksLikePlan("Dienstag Freitag\n07:45 08:30 09:00 10:30 11:00 12:30 13:00 14:30 15:30"))
+        // Read as a page, a table on a photo often loses its headings: one weekday and very many times.
+        val times = (7..18).joinToString(" ") { "%02d:30".format(it) }
+        assertTrue(PlanReader.looksLikePlan("Kursplan\n; Montag\n$times"))
+        // The week with its digits read as letters counts as a week.
+        assertTrue(PlanReader.looksLikePlan("Kursplan Kw5O\nMontag\n07:45 08:30 09:00 10:30 11:00 12:30 13:00 14:30"))
+        assertFalse(PlanReader.looksLikePlan("Kursplan\nMontag\n07:45 08:30 09:00 10:30 11:00 12:30 13:00 14:30"))
         assertFalse(PlanReader.looksLikePlan("Ihr Termin am Montag, 23.11. um 10:30 Uhr. Bitte bis Freitag absagen."))
         assertFalse(PlanReader.looksLikePlan("Sprechzeiten: Montag bis Freitag 8:00 - 12:00 Uhr und 14:00 - 18:00 Uhr"))
         assertFalse(PlanReader.looksLikePlan("So sind wir am Do und Fr erreichbar."))

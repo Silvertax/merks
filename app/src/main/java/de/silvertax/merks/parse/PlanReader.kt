@@ -37,15 +37,20 @@ class Pixels(val width: Int, val height: Int, val argb: IntArray, val scale: Flo
  * line with a time is an appointment; its title is the line above it (or the rest of its own line),
  * and a room or a remark around it ("Raum 12", "(bring shoes)") goes with it. Recognition mistakes
  * are evened out where the plan helps: a course read as "Werkstatl" once and "Werkstatt" four times
- * is "Werkstatt". What is marked with a highlighter is ticked; when nothing is, all is.
+ * is "Werkstatt". What is marked with a highlighter is ticked; when nothing is, all is. A marked cell
+ * without a time ("Hausversammlung, bitte Ausweis mitbringen") is listed for its whole day.
  * Pure Kotlin, for tests on the JVM.
  */
 object PlanReader {
-    /** A highlighter on at least this share of a title's background marks it. */
-    private const val MARKED = 0.35f
+    /**
+     * How far a highlighter moves the colour behind a title from the colour of the paper around it.
+     * Unmarked titles stay within a hundredth or two of it, even on tinted paper in yellowish light;
+     * a faint yellow highlighter on yellowish paper moves it some 0.08, a strong one 0.3 and more.
+     */
+    private const val MARKED = 0.04f
 
-    /** How far a pixel's colour may be from the paper's and still be paper. */
-    private const val PAPER = 0.08f
+    /** Paper whose own colour is at least this strong: a highlighter makes it more so, or turns it. */
+    private const val TINTED = 0.15f
 
     private val fullDays = listOf(
         listOf("montag", "monday"),
@@ -66,7 +71,11 @@ object PlanReader {
         listOf("so", "sun"),
     )
 
-    private val WEEK = Regex("(?<!\\p{L})(?:KW|Kw|Kalenderwoche|Woche|[Ww]eek|[Ww]k)\\.?\\s*(\\d{1,2})(?!\\d)")
+    // "Kw5O" is week 50 with its 0 read as a letter, not week 5: a letter right after the number is no end of it.
+    private val WEEK = Regex("(?<!\\p{L})(?:KW|Kw|Kalenderwoche|Woche|[Ww]eek|[Ww]k)\\.?\\s*(\\d{1,2})(?![\\d\\p{L}])")
+
+    /** "KWS48", "Kw5O": the week's number with a letter read too, or read as letters. */
+    private val WEEK_MISREAD = Regex("(?<!\\p{L})(?:KW|Kw|kw)[.:]?\\s*([0-9OoSsIilı|BZz]{1,3})(?![\\p{L}\\d])")
     private val SHORT = Regex("(?<!\\p{L})(Mo|Di|Mi|Do|Fr|Sa|So|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\\.?(?!\\p{L})")
     private val DATE = Regex("(?<![\\d.])(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4}|\\d{2})?(?![\\d])")
 
@@ -74,15 +83,18 @@ object PlanReader {
 
     /**
      * Whether the text read on a picture looks like a weekly plan: three weekdays or more, four short
-     * ones ("Mo Di Mi Do"), or two with a calendar week or with many times. The recognition often
-     * misses a heading or two, so this asks for little; [read] then looks properly.
+     * ones ("Mo Di Mi Do"), or two with a calendar week or with many times. Read as a page, a table on
+     * a photo often loses its row of headings: then a weekday or a week with very many times will do,
+     * and so do very many times alone. This asks for little; [read] then looks properly, word by word.
      */
     fun looksLikePlan(text: String): Boolean {
         val full = text.split(Regex("[^\\p{L}]+")).filter { it.length >= 5 }.mapNotNull { dayOf(it, short = false) }.toSet()
         val short = SHORT.findAll(text).mapNotNull { dayOf(it.value, short = true) }.toSet()
-        val week = WEEK.containsMatchIn(text)
+        val week = WEEK.containsMatchIn(text) || text.lines().any { misreadWeek(it) != null }
         val times = CLOCK.findAll(text).count()
-        return full.size >= 3 || short.size >= 4 || ((week || times >= 8) && (full.size >= 2 || short.size >= 2))
+        val days = full.size + short.size
+        return full.size >= 3 || short.size >= 4 || ((week || times >= 8) && (full.size >= 2 || short.size >= 2)) ||
+            (week && times >= 8 && days >= 1) || (times >= 12 && (days >= 1 || week)) || times >= 16
     }
 
     /** The weekday a word names, 0 for Monday. A letter misread is all right in a full name. */
@@ -148,14 +160,39 @@ object PlanReader {
         val open: Boolean = clocks.size == 1 && after.replace(UHR, " ").isNotBlank() && RANGE.matches(after.replace(UHR, " "))
     }
 
-    private class Entry(val column: Int, val start: LocalTime, var end: LocalTime?, var title: String, val titleWords: List<OcrWord>, var open: Boolean) {
+    /** What can be marked with a highlighter: the words of its title, in its column. */
+    private interface Markable {
+        val column: Int
+        val titleWords: List<OcrWord>
+        var mark: Float
+    }
+
+    private class Entry(override val column: Int, val start: LocalTime, var end: LocalTime?, var title: String, override val titleWords: List<OcrWord>, var open: Boolean) : Markable {
         val detail = mutableListOf<String>()
         val rows = mutableListOf<Row>()
 
         /** Rooms and remarks on the lines after its time; more may follow. */
         var trailing = 0
         var sureness = 0f
-        var mark = 0f
+
+        /** How sure the reading of its time was. */
+        var timeSureness = 100f
+        override var mark = 0f
+    }
+
+    /** Lines in a cell without a time: kept only when marked, as something for the whole day. */
+    private class Untimed(override val column: Int, val rows: List<Row>) : Markable {
+        override val titleWords: List<OcrWord> = rows.flatMap { it.words }
+        override var mark = 0f
+
+        /** How surely its first line was read: a scrap the recognition made of a stroke is read unsurely. */
+        val sureness: Float = rows[0].words.map { it.confidence }.average().toFloat()
+
+        /** One word on the first line is a name, what follows says more ("Hausversammlung" / "Ausweis mitbringen"). */
+        private val named = rows.size > 1 && rows[0].outside.isNotEmpty() && ' ' !in rows[0].outside
+        private fun said(r: Row) = clean(r.outside + " " + unbracketed(r.inside))
+        val title: String = if (named) rows[0].outside else clean(rows.joinToString(" ") { said(it) })
+        val detail: String? = if (named) clean(rows.drop(1).joinToString(" ") { said(it) }).ifEmpty { null } else null
     }
 
     private class Clock(val time: LocalTime, val start: Int, val end: Int)
@@ -182,9 +219,9 @@ object PlanReader {
 
     private fun clock(hour: String, minute: String, unit: String): LocalTime? {
         var h = hour.toInt()
-        // A digit too many where a split time was joined, and an 0 read as 8: "88:30".
+        // A digit too many where a split time was joined, and an 0 read as 8, 6 or 9: "88:30", "67:30".
         if (hour.length == 3) h = hour.takeLast(2).toInt()
-        if (h in 24..99 && hour.length == 2 && hour[0] == '8') h = hour[1].digitToInt()
+        if (h in 24..99 && hour.length == 2 && hour[0] in "869") h = hour[1].digitToInt()
         val m = when {
             minute.length == 2 -> minute.toInt()
             // "9:0": the last 0 was lost.
@@ -417,14 +454,22 @@ object PlanReader {
         val gaps = rowsOf.values.flatMap { rs -> rs.zipWithNext { p, q -> q.y - p.y }.filter { it > 0.5f * h } }
         val step = if (gaps.isEmpty()) 1.6f * h else median(gaps)
 
-        val listed = columns.flatMap { col -> entries(col, rowsOf[col].orEmpty(), step, h) }
+        val untimed = mutableListOf<Untimed>()
+        val listed = columns.flatMap { col -> entries(col, rowsOf[col].orEmpty(), step, h, untimed) }
         // A single appointment in the small hours among many by day: a digit was misread.
         val night = listed.filter { it.start.hour < 5 }
         val entries = if (night.size * 8 <= listed.size) listed - night.toSet() else listed
         if (entries.isEmpty()) return null
 
+        // An end read unsurely, or far longer than the plan's appointments last, that the page reading
+        // has with one digit otherwise: "09:15-16:30" is "09:15-10:30".
+        val pageRanges = ranges(seen)
+        val lengths = entries.mapNotNull { e -> e.end?.takeIf { it.isAfter(e.start) }?.let { ChronoUnit.MINUTES.between(e.start, it).toFloat() } }
+        val usual = if (lengths.isEmpty()) 60f else median(lengths)
+        entries.forEach { e -> e.end = checkedEnd(e, pageRanges, usual) }
+
         // A title or a room read slightly otherwise in one place is the spelling the plan has more often.
-        val texts = lines.map { key(text(it)) }
+        val texts = lines.map { key(text(it)) } + seen.lines().map { key(it) }.filter { it.isNotEmpty() }
         val titles = fixed(entries.map { it.title }, entries.map { it.sureness }, texts)
         entries.forEachIndexed { i, e -> e.title = titles[i] }
         val details = entries.flatMap { e -> e.detail.map { unbracketed(it) }.filter { d -> d.count { it.isLetterOrDigit() } >= 2 } }
@@ -434,17 +479,17 @@ object PlanReader {
             e.detail.clear()
             kept.forEach { _ -> e.detail += betterDetails.next() }
         }
-        if (pixels != null) marks(entries, clean, pixels, centre, pitch)
+        if (pixels != null) marks(entries + untimed, clean, pixels, centre, pitch)
 
         val today = now.toLocalDate()
         val byTop = lines.sortedBy { l -> l.minOf { it.top } }.map { text(it) }
         val text = byTop.joinToString("\n")
-        val monday = week(byTop + seen.lines(), heads.values, above, today)
-        val dates = entries.mapNotNull { e ->
-            // Without a week on the plan, each weekday is the next one to come.
-            val day = monday?.plusDays(e.column.toLong()) ?: today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(e.column + 1))).let {
-                if (it == today && e.start <= now.toLocalTime()) it.plusWeeks(1) else it
-            }
+        val monday = week(byTop + chain(again, h).map { text(it) } + seen.lines(), heads.values, above, today)
+        // Without a week on the plan, each weekday is the next one to come.
+        fun dayOf(column: Int, at: LocalTime?): LocalDate = monday?.plusDays(column.toLong())
+            ?: today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(column + 1))).let { if (it == today && at != null && at <= now.toLocalTime()) it.plusWeeks(1) else it }
+        val timed = entries.mapNotNull { e ->
+            val day = dayOf(e.column, e.start)
             if (day.atTime(e.start).isBefore(now)) return@mapNotNull null
             PhotoDate(
                 day,
@@ -452,10 +497,18 @@ object PlanReader {
                 e.end?.takeIf { it.isAfter(e.start) },
                 source = e.rows.joinToString(" ") { it.raw }.take(100),
                 chosen = e.mark >= MARKED,
-                title = e.title.take(80),
-                detail = e.detail.distinct().joinToString(", ").take(100).ifEmpty { null },
+                title = tidy(e.title).take(80),
+                detail = e.detail.distinct().joinToString(", ").let { tidy(it) }.take(100).ifEmpty { null },
             )
         }
+        // A marked cell without a time is something for that day: "Hausversammlung, Ausweis mitbringen".
+        // With a time in it, it is an appointment whose time could not be made out, and no whole day.
+        val wholeDays = untimed.filter { u -> u.mark >= MARKED && u.title.count { it.isLetter() } >= 5 && u.sureness >= 60f && !CLOCK.containsMatchIn(u.title) }.mapNotNull { u ->
+            val day = dayOf(u.column, null)
+            if (day.isBefore(today)) return@mapNotNull null
+            PhotoDate(day, source = u.rows.joinToString(" ") { it.raw }.take(100), chosen = true, title = tidy(u.title).take(80), detail = u.detail?.let { tidy(it) }?.take(100))
+        }
+        val dates = (timed + wholeDays)
             .distinctBy { Triple(it.day, it.time, key(it.title.orEmpty())) }
             .sortedWith(compareBy({ it.day }, { it.time }))
             .take(PhotoReader.MAX_LISTED)
@@ -500,10 +553,14 @@ object PlanReader {
         return listed.mapIndexed { i, d -> match[i]?.let { d.copy(chosen = it.chosen) } ?: d }
     }
 
-    /** The appointments in one column, from its lines top to bottom. */
-    private fun entries(column: Int, rows: List<Row>, step: Float, h: Float): List<Entry> {
+    /**
+     * The appointments in one column, from its lines top to bottom. Lines with words that go with no
+     * time are put in [untimed], a block of lines together for each cell.
+     */
+    private fun entries(column: Int, rows: List<Row>, step: Float, h: Float, untimed: MutableList<Untimed>): List<Entry> {
         val out = mutableListOf<Entry>()
         val pending = mutableListOf<Row>()
+        val unused = mutableListOf<Row>()
         var last: Entry? = null
         var lastRow: Row? = null
         fun takeTrailing() {
@@ -541,6 +598,7 @@ object PlanReader {
             if (row.outside.isNotEmpty() && own == null) detail += row.outside
             if (row.inside.isNotEmpty()) detail += row.inside
             val titleRows = mutableListOf<Row>()
+            val usedRows = mutableListOf<Row>()
             val title = mutableListOf<String>()
             if (own != null) {
                 title += own
@@ -565,7 +623,10 @@ object PlanReader {
                 }
                 val between = pending.filter { p -> titleRows.isNotEmpty() && p.y > titleRows.last().y && p.place }
                 detail.addAll(0, between.map { it.rest })
+                usedRows += titleRows
+                usedRows += between
             }
+            unused += pending.filter { it !in usedRows }
             pending.clear()
             val name = clean(title.joinToString(" "))
             // Only the end of "11:00 – 11:40" was read: a dash before it, or it stands to the right of the
@@ -585,19 +646,85 @@ object PlanReader {
             e.rows += titleRows
             e.rows += row
             e.sureness = words.map { it.confidence }.average().toFloat()
+            e.timeSureness = row.words.filter { w -> w.text.any { it.isDigit() } }.minOfOrNull { it.confidence } ?: 100f
             out += e
             last = e
             lastRow = row
         }
         takeTrailing()
+        unused += pending
+        // Lines close together are one cell; one with a title of its own may say what is on that day.
+        val blocks = mutableListOf<MutableList<Row>>()
+        for (r in unused.filter { it.titled || it.place }.sortedBy { it.y }) {
+            val block = blocks.lastOrNull()
+            if (block != null && r.y - block.last().y <= 1.6f * step) block += r else if (r.titled) blocks += mutableListOf(r)
+        }
+        blocks.forEach { untimed += Untimed(column, it) }
         return out
     }
 
     /** The Monday of the plan's week: from its calendar week, else a date over a column or above. */
     private fun week(lines: List<String>, heads: Collection<Head>, above: List<OcrWord>, today: LocalDate): LocalDate? {
-        lines.firstNotNullOfOrNull { WEEK.find(it)?.groupValues?.get(1)?.toInt() }?.let { kw -> weekStart(kw, today)?.let { return it } }
+        val kw = lines.firstNotNullOfOrNull { WEEK.find(it)?.groupValues?.get(1)?.toInt() } ?: lines.firstNotNullOfOrNull { misreadWeek(it) }
+        kw?.let { weekStart(it, today)?.let { monday -> return monday } }
         heads.forEach { head -> date(head.date, today)?.let { return it.minusDays(head.day.toLong()).with(DayOfWeek.MONDAY) } }
         return date(above.sortedBy { it.top }.joinToString(" ") { it.text }, today)?.with(DayOfWeek.MONDAY)
+    }
+
+    /** The calendar week in "KWS48" or "Kw5O": the recognition read a letter too, or the digits as letters. */
+    private fun misreadWeek(s: String): Int? {
+        val found = WEEK_MISREAD.find(s)?.groupValues?.get(1) ?: return null
+        val digits = found.filter { it.isDigit() }
+        val number = if (digits.length in 1..2 && found.endsWith(digits)) digits else found.map { digitFor(it) }.joinToString("")
+        return number.toIntOrNull()?.takeIf { it in 1..53 }
+    }
+
+    private fun digitFor(c: Char): Char = when (c) {
+        'O', 'o' -> '0'
+        'S', 's' -> '5'
+        'I', 'i', 'l', 'ı', '|' -> '1'
+        'B' -> '8'
+        'Z', 'z' -> '2'
+        else -> c
+    }
+
+    /** The times from-to in a text read as a page, line by line. */
+    private fun ranges(text: String): Set<Pair<LocalTime, LocalTime>> = text.lines().flatMap { line ->
+        val clocks = clocksIn(line)
+        clocks.zipWithNext().filter { (a, b) -> RANGE.matches(line.substring(a.end, b.start).replace(UHR, " ")) }.map { (a, b) -> a.time to b.time }
+    }.toSet()
+
+    /**
+     * The end of [e], or the end the page reading has for the same start where only one digit differs:
+     * when this reading was unsure of the time, or the appointment would last far longer than [usual]
+     * minutes. A wrong end is worse than none, so this only fixes what the page reading clearly has.
+     */
+    private fun checkedEnd(e: Entry, page: Set<Pair<LocalTime, LocalTime>>, usual: Float): LocalTime? {
+        val end = e.end ?: return null
+        if (!end.isAfter(e.start) || (e.start to end) in page) return end
+        val minutes = ChronoUnit.MINUTES.between(e.start, end)
+        if (e.timeSureness >= 60f && minutes <= max(180f, 3 * usual)) return end
+        val other = page.filter { it.first == e.start && it.second != end && it.second.isAfter(e.start) }.map { it.second }.distinct().singleOrNull() ?: return end
+        val a = "%02d%02d".format(end.hour, end.minute)
+        val b = "%02d%02d".format(other.hour, other.minute)
+        return if (a.indices.count { a[it] != b[it] } == 1) other else end
+    }
+
+    private val CAMEL = Regex("(?<=\\p{Ll})(?=\\p{Lu}\\d)")
+    private val ABBREVIATION = Regex("(?<![\\p{L}\\d])([2580])([a-zäöü]{1,2})(?=[.:])")
+    private val ABBREVIATIONS = mapOf("zi" to "Zi", "og" to "OG", "eg" to "EG", "ug" to "UG")
+
+    /** Spaces and letters the recognition lost: "RaumB12" is "Raum B12", "2i.: 12" is "Zi.: 12". */
+    private fun tidy(s: String): String = s.replace(CAMEL, " ").replace(ABBREVIATION) { m ->
+        ABBREVIATIONS[(digitLetter(m.groupValues[1][0]) + m.groupValues[2]).lowercase()] ?: m.value
+    }
+
+    private fun digitLetter(c: Char): Char = when (c) {
+        '2' -> 'z'
+        '5' -> 's'
+        '8' -> 'b'
+        '0' -> 'o'
+        else -> c
     }
 
     /** The Monday of calendar week [kw] in the year that puts it nearest to [today]. */
@@ -645,7 +772,16 @@ object PlanReader {
             idx.groupBy { values[it] }.entries.maxWith(compareBy({ it.value.size }, { e -> e.value.maxOf { sureness[it] } })).key
         }
         val order = compareBy<Triple<Int, Int, Float>>({ it.first }, { it.second }, { it.third })
-        val score = groups.mapValues { (k, idx) -> Triple(idx.size, lines.count { k in it }, idx.maxOf { sureness[it] }) }
+        fun occurrences(line: String, k: String): Int {
+            var n = 0
+            var i = line.indexOf(k)
+            while (i >= 0) {
+                n++
+                i = line.indexOf(k, i + k.length)
+            }
+            return n
+        }
+        val score = groups.mapValues { (k, idx) -> Triple(idx.size, lines.sumOf { occurrences(it, k) }, idx.maxOf { sureness[it] }) }
         val numbers = spelling.mapValues { numbers(it.value) }
         val target = groups.keys.associateWith { k ->
             groups.keys
@@ -659,83 +795,102 @@ object PlanReader {
     }
 
     /**
-     * How much of each entry's title is on a highlighter: the share of its background that is clearly
-     * not the colour of the paper around it. The paper is taken near the entry, between the words,
-     * because light falls unevenly on a photo.
+     * How strongly each title is marked with a highlighter: how far the colour behind its words is from
+     * the colour of the paper around it. The paper is taken near the title, in its column and well away
+     * from any word, because light falls unevenly on a photo and a highlighter only goes over words.
+     * Colours are compared without their brightness, so shade and glare do not count. On tinted paper,
+     * only a colour stronger than the paper's or another one counts: a title on paper that is a little
+     * paler than the paper nearby is not marked.
      */
-    private fun marks(entries: List<Entry>, words: List<OcrWord>, pixels: Pixels, centre: Map<Int, Float>, pitch: Float) {
+    private fun marks(items: List<Markable>, words: List<OcrWord>, pixels: Pixels, centre: Map<Int, Float>, pitch: Float) {
         val w = pixels.width
         val ht = pixels.height
         if (w < 4 || ht < 4 || pixels.argb.size < w * ht) return
         val s = pixels.scale
-        val nearWord = BooleanArray(w * ht)
+        val nearText = BooleanArray(w * ht)
         for (word in words) {
             val pad = word.height
-            val l = ((word.left - 0.4f * pad) / s).toInt().coerceIn(0, w - 1)
-            val r = ((word.right + 0.4f * pad) / s).toInt().coerceIn(0, w - 1)
-            val t = ((word.top - 0.6f * pad) / s).toInt().coerceIn(0, ht - 1)
-            val b = ((word.bottom + 0.6f * pad) / s).toInt().coerceIn(0, ht - 1)
-            for (y in t..b) java.util.Arrays.fill(nearWord, y * w + l, y * w + r + 1, true)
+            val l = ((word.left - pad) / s).toInt().coerceIn(0, w - 1)
+            val r = ((word.right + pad) / s).toInt().coerceIn(0, w - 1)
+            val t = ((word.top - 0.8f * pad) / s).toInt().coerceIn(0, ht - 1)
+            val b = ((word.bottom + 0.8f * pad) / s).toInt().coerceIn(0, ht - 1)
+            for (y in t..b) java.util.Arrays.fill(nearText, y * w + l, y * w + r + 1, true)
         }
-        for (e in entries) {
-            if (e.titleWords.isEmpty()) continue
-            val l = (e.titleWords.minOf { it.left } / s).toInt().coerceIn(0, w - 1)
-            val r = (e.titleWords.maxOf { it.right } / s).toInt().coerceIn(0, w - 1)
-            val t = (e.titleWords.minOf { it.top } / s).toInt().coerceIn(0, ht - 1)
-            val b = (e.titleWords.maxOf { it.bottom } / s).toInt().coerceIn(0, ht - 1)
-            if (r <= l || b <= t) continue
-            val size = max(1, b - t)
-            val x0 = ((centre.getValue(e.column) - pitch / 2) / s).toInt().coerceIn(0, w - 1)
-            val x1 = ((centre.getValue(e.column) + pitch / 2) / s).toInt().coerceIn(0, w - 1)
-            val y0 = max(0, t - 4 * size)
-            val y1 = min(ht - 1, b + 4 * size)
-            val room = (y1 - y0 + 1) * (x1 - x0 + 1)
-            val values = IntArray(room)
-            val reds = FloatArray(room)
-            val yellows = FloatArray(room)
-            var n = 0
-            for (y in y0..y1) {
-                for (x in x0..x1) {
-                    if (nearWord[y * w + x]) continue
-                    val p = pixels.argb[y * w + x]
-                    values[n] = value(p)
-                    reds[n] = redness(p)
-                    yellows[n] = yellowness(p)
-                    n++
+        for (item in items) {
+            val tw = item.titleWords
+            if (tw.isEmpty()) continue
+            val col = centre[item.column] ?: continue
+            val line = max(1, (median(tw.map { it.height.toFloat() }) / s).roundToInt())
+            val top = (tw.minOf { it.top } / s).toInt().coerceIn(0, ht - 1)
+            val bottom = (tw.maxOf { it.bottom } / s).toInt().coerceIn(0, ht - 1)
+            val x0 = ((col - pitch / 2) / s).toInt().coerceIn(0, w - 1)
+            val x1 = ((col + pitch / 2) / s).toInt().coerceIn(0, w - 1)
+            val paper = paperAround(pixels, nearText, x0, x1, top - 6 * line, bottom + 6 * line)
+                ?: paperAround(pixels, nearText, x0, x1, top - 14 * line, bottom + 14 * line)
+                ?: continue
+            // Behind the words: what is not ink.
+            val reds = ArrayList<Float>()
+            val yellows = ArrayList<Float>()
+            for (word in tw) {
+                val l = (word.left / s).toInt().coerceIn(0, w - 1)
+                val r = (word.right / s).toInt().coerceIn(0, w - 1)
+                val t = (word.top / s).toInt().coerceIn(0, ht - 1)
+                val b = (word.bottom / s).toInt().coerceIn(0, ht - 1)
+                for (y in t..b) {
+                    for (x in l..r) {
+                        val p = pixels.argb[y * w + x]
+                        if (value(p) < 0.5f * paper.value) continue
+                        reds += redness(p)
+                        yellows += yellowness(p)
+                    }
                 }
             }
-            if (n < 30) continue
-            val sorted = values.copyOf(n).apply { sort() }
-            val cut = sorted[n / 2]
-            val paperValue = sorted[n * 3 / 4]
-            if (paperValue < 60) continue
-            // The paper is the brighter half of what lies between the words.
-            var m = 0
-            for (i in 0 until n) {
-                if (values[i] < cut) continue
-                reds[m] = reds[i]
-                yellows[m] = yellows[i]
-                m++
+            if (reds.size < 12) continue
+            val dr = median(reds) - paper.red
+            val dy = median(yellows) - paper.yellow
+            val strength = sqrt(paper.red * paper.red + paper.yellow * paper.yellow)
+            item.mark = if (strength < TINTED) {
+                sqrt(dr * dr + dy * dy)
+            } else {
+                // Along the paper's own colour only what is stronger counts; across it, all.
+                val ur = paper.red / strength
+                val uy = paper.yellow / strength
+                val along = dr * ur + dy * uy
+                val acrossR = dr - along * ur
+                val acrossY = dy - along * uy
+                max(0f, along) + sqrt(acrossR * acrossR + acrossY * acrossY)
             }
-            val paperRed = middle(reds, m)
-            val paperYellow = middle(yellows, m)
-            var background = 0
-            var far = 0
-            for (y in t..b) {
-                for (x in l..r) {
-                    val p = pixels.argb[y * w + x]
-                    if (value(p) < 0.55f * paperValue) continue
-                    background++
-                    val dr = redness(p) - paperRed
-                    val dy = yellowness(p) - paperYellow
-                    if (sqrt(dr * dr + dy * dy) > PAPER) far++
-                }
-            }
-            if (background > 0) e.mark = far.toFloat() / background
         }
     }
 
-    private fun middle(a: FloatArray, n: Int): Float = a.copyOf(n).apply { sort() }[n / 2]
+    private class Paper(val red: Float, val yellow: Float, val value: Int)
+
+    /** The colour of the paper in a part of the picture: its brighter pixels away from any word; null with too few. */
+    private fun paperAround(pixels: Pixels, nearText: BooleanArray, x0: Int, x1: Int, top: Int, bottom: Int): Paper? {
+        val w = pixels.width
+        val y0 = top.coerceIn(0, pixels.height - 1)
+        val y1 = bottom.coerceIn(0, pixels.height - 1)
+        val values = ArrayList<Int>()
+        for (y in y0..y1) for (x in x0..x1) if (!nearText[y * w + x]) values += value(pixels.argb[y * w + x])
+        if (values.size < 40) return null
+        val sorted = values.sorted()
+        val bright = sorted[sorted.size * 3 / 5]
+        if (bright < 60) return null
+        val reds = ArrayList<Float>()
+        val yellows = ArrayList<Float>()
+        for (y in y0..y1) {
+            for (x in x0..x1) {
+                if (nearText[y * w + x]) continue
+                val p = pixels.argb[y * w + x]
+                // Table lines and shadows are darker than the paper.
+                if (value(p) < 0.8f * bright) continue
+                reds += redness(p)
+                yellows += yellowness(p)
+            }
+        }
+        if (reds.size < 30) return null
+        return Paper(median(reds), median(yellows), bright)
+    }
 
     private fun value(p: Int) = max(p shr 16 and 0xff, max(p shr 8 and 0xff, p and 0xff))
     private fun brightness(p: Int) = ((p shr 16 and 0xff) + (p shr 8 and 0xff) + (p and 0xff)) / 3f + 1

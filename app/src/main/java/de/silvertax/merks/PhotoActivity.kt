@@ -386,7 +386,15 @@ class PhotoActivity : MerksActivity() {
         sourceHint.visibility = if (sourceHint.text.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.review_show_text).visibility = if (f.text.isBlank()) View.GONE else View.VISIBLE
         rows.removeAllViews()
-        for ((i, d) in model.dates.withIndex()) if (!folded || f.dates[i].chosen) rows.addView(row(i, d))
+        fun wasMarked(i: Int) = f.dates.getOrNull(i)?.chosen ?: true
+        if (marked && !folded) {
+            // All shown: the marked ones stay on top, the others follow under a heading of their own.
+            model.dates.indices.filter { wasMarked(it) }.forEach { rows.addView(row(it, model.dates[it])) }
+            rows.addView(layoutInflater.inflate(R.layout.item_photo_section, rows, false).also { androidx.core.view.ViewCompat.setAccessibilityHeading(it, true) })
+            model.dates.indices.filterNot { wasMarked(it) }.forEach { rows.addView(row(it, model.dates[it])) }
+        } else {
+            for ((i, d) in model.dates.withIndex()) if (!folded || wasMarked(i)) rows.addView(row(i, d))
+        }
     }
 
     private fun row(i: Int, d: PhotoDate): View {

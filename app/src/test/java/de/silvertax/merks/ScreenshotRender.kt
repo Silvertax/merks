@@ -555,8 +555,11 @@ class ScreenshotRender {
     @Test fun photoReviewLight() = photoReview(false, "14_photo_review_light")
     @Test fun photoReviewDark() = photoReview(true, "14_photo_review_dark")
 
-    /** The check before saving for a weekly plan: each appointment with its own title, the marked ones ticked. */
-    private fun planReview(nightMode: Boolean, name: String) {
+    /**
+     * The check before saving for a weekly plan: each appointment with its own title, the marked ones
+     * ticked, a marked cell without a time for its whole day; with [all], the others shown below them.
+     */
+    private fun planReview(nightMode: Boolean, name: String, all: Boolean = false) {
         night(nightMode)
         val monday = LocalDate.now().plusWeeks(1).with(java.time.DayOfWeek.MONDAY)
         val dates = listOf(
@@ -565,18 +568,27 @@ class ScreenshotRender {
             PhotoDate(monday, LocalTime.of(14, 0), LocalTime.of(15, 0), title = t("Chor", "Choir"), detail = t("Noten mitbringen", "Bring your sheet music")),
             PhotoDate(monday.plusDays(1), LocalTime.of(8, 30), LocalTime.of(10, 0), title = t("Offene Werkstatt", "Open workshop"), chosen = false),
             PhotoDate(monday.plusDays(2), LocalTime.of(10, 0), LocalTime.of(11, 30), title = t("Malkurs", "Painting"), detail = t("Raum 12", "Room 12")),
+            PhotoDate(monday.plusDays(3), null, title = t("Hausversammlung", "House meeting"), detail = t("Bitte Ausweis mitbringen", "Bring your ID")),
         )
         val model = PhotoModel().apply {
             stage = PhotoModel.Stage.REVIEW
             find = PhotoFind(t("Kursplan Familienzentrum", "Course plan"), null, dates, text = "…")
             this.dates += dates
+            showAll = all
         }
         val state = Bundle().also { model.save(it) }
-        shotActivity(Robolectric.buildActivity(PhotoActivity::class.java).setup(state).get(), name)
+        val activity = Robolectric.buildActivity(PhotoActivity::class.java).setup(state).get()
+        if (!all) return shotActivity(activity, name)
+        // The whole list, the others under their heading at the end.
+        idle(400)
+        val typed = activity.theme.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
+        shot(activity.findViewById(R.id.dates), name, typed.getColor(0, Color.WHITE))
+        typed.recycle()
     }
 
     @Test fun planReviewLight() = planReview(false, "18_plan_review_light")
     @Test fun planReviewDark() = planReview(true, "18_plan_review_dark")
+    @Test fun planReviewAll() = planReview(false, "18b_plan_review_all_light", all = true)
 
     @Test fun photoWidget() {
         val density = app.resources.displayMetrics.density

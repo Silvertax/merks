@@ -43,7 +43,7 @@ Got a letter or an appointment card? Tap "Photo" in the app or the "Photo" widge
 
 The photo is not kept: it is deleted as soon as it has been read, and it never lands in your gallery from Merks. Only the line the date came from stays with the entry, so you can see later where it was read.
 
-Without an AI key, the phone reads the photo itself (Tesseract, built in). That works well for printed text; handwriting it can hardly read. With an AI key, the AI reads the photo, handwriting included; without internet, the phone reads it itself.
+Without an AI key, the phone reads the photo itself (Tesseract, built in). That works well for printed text; handwriting it can hardly read. A photo taken flat over a table that was saved lying on its side or upside down is turned and read again. With an AI key, the AI reads the photo, handwriting included; without internet, the phone reads it itself.
 
 ## Appointments from a picture, a file or a message
 
@@ -52,7 +52,7 @@ Someone sent you the appointment as a picture, a PDF or a message? In that app t
 - **Pictures and PDFs** are read like photos; of a PDF, the first three pages, together.
 - **Calendar files** (.ics), as booking pages and invitations send them, are taken over exactly: title, place, start and end, a series as a series. Tapping such a file in a mail can open it in Merks too.
 - **Messages** are searched for dates like a letter; a short one like "tomorrow at 10 dentist" is understood like something said.
-- **Weekly plans** with a column for each day, as for courses, groups or treatments, become all their appointments, each with its own title and the room in its note. What is marked with a highlighter is ticked. The phone reads the columns itself; with an AI key the AI reads the plan, also one written by hand.
+- **Weekly plans** with a column for each day, as for courses, groups or treatments, become all their appointments, each with its own title and the room in its note. What is marked with a highlighter is ticked and listed first; the rest follows unticked under "Other dates, not marked". Any colour of highlighter counts, also a pale yellow one on yellowish paper under a lamp. A marked cell without a time ("House meeting, bring your ID") becomes an all-day entry on its day. The phone reads the columns itself, even when the photo lost the row of weekdays or misread the week ("KW 5l"); with an AI key the AI reads the plan, also one written by hand.
 
 Merks reads a copy and deletes it afterwards; the original stays where it is. The entry notes that it was taken from a file or message.
 

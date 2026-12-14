@@ -48,6 +48,7 @@ object PhotoScan {
     /** So many appointments with titles of their own are a plan. */
     private const val PLAN_SIZE = 6
 
+
     /** A message or a text file; longer is no message about an appointment. */
     const val MAX_TEXT = 20_000
 
@@ -186,11 +187,44 @@ object PhotoScan {
         if (first.dates.isNotEmpty()) return first
         // Read once more the other way: columns kept apart, another threshold for the light.
         val second = PhotoReader.read(readAll(2), now)
-        return when {
+        val upright = when {
             second.dates.isNotEmpty() -> second
             second.text.length > first.text.length -> second
             else -> first
         }
+        if (upright.dates.isNotEmpty() || pictures.size != 1 || plainWords(text)) return upright
+        return turned(ctx, pictures[0], open, done, german, now) ?: upright
+    }
+
+    /**
+     * Whether a text read is plainly words, as from an upright photo: most of its pieces are words. From
+     * a photo lying on its side come mostly scraps. Too little to tell counts as words.
+     */
+    private fun plainWords(text: String): Boolean {
+        val pieces = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (pieces.size < 6) return true
+        val words = pieces.count { p -> p.count { it.isLetter() }.let { letters -> letters >= 3 && letters >= 0.7f * p.length } }
+        return words >= 0.6f * pieces.size
+    }
+
+    /**
+     * A photo taken flat over a table is often saved lying on its side or upside down: then only scraps
+     * are read, and no date. Turned a quarter each way and then half, it is read as the upright photo
+     * was, until a turn shows a date. Null when none does.
+     */
+    private fun turned(ctx: Context, file: File, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, german: Boolean, now: LocalDateTime): PhotoFind? {
+        for (degrees in listOf(90f, 270f, 180f)) {
+            fun openTurned(f: File): Bitmap? = open(f)?.let { b ->
+                val t = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(degrees) }, true)
+                if (t !== b) done(b)
+                t
+            }
+            val text = openTurned(file)?.let { b -> parts.text(ctx, b, german, 1).also { done(b) } } ?: return null
+            val plan = if (PlanReader.looksLikePlan(text)) plan(ctx, file, text, ::openTurned, done, german, now) else null
+            val found = plan?.copy(text = text) ?: PhotoReader.read(text, now)
+            if (found.dates.isNotEmpty()) return found
+        }
+        return null
     }
 
     /**

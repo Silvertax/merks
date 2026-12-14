@@ -409,4 +409,5 @@
     <string name="tile_how_title">Add the tile</string>
     <string name="tile_how">Swipe down from the top of the screen twice, tap the pencil and drag “Speak” (Merks) up into the tiles.</string>
     <string name="countdown_hours_minutes">in %1$d hr %2$d min</string>
+    <string name="photo_other_dates">Other dates, not marked</string>
 </resources>

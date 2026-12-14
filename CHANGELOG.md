@@ -2,6 +2,22 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.19.0
+
+### Changed
+
+- **Weekly plans with highlighter marks, read without an AI key:** the phone now tells marked from unmarked by how the colour behind a title differs from the paper right around it, instead of counting coloured pixels. So a pale yellow highlighter on yellowish paper under a lamp counts, a green one as well, and unmarked courses in warm light are no longer ticked by mistake.
+- **The others under a heading of their own:** shown with "Show more", the unmarked dates of a plan follow the marked ones under "Other dates, not marked", without ticks, instead of mixed in by date.
+- **Marked cells without a time** ("House meeting, bring your ID") become an all-day entry on their day. Unmarked ones are left out as before.
+
+### Fixes
+
+- **A plan whose row of weekdays was lost** when read as a page was taken for a letter and its dates were missing. Very many times, or a weekday with many times, now lead to the plan reading, word by word, which finds the weekdays itself.
+- **The calendar week misread** ("KWS48", "Kw5O") is still the week, so early appointments that are already over are left out instead of moved to next week.
+- **An end with a digit misread** ("09:15-16:30" for 09:15-10:30), read unsurely or far longer than the plan's other appointments, takes what the reading as a page has. An hour with its 0 misread ("67:30") is 07:30.
+- **Rooms and remarks tidied:** a lost space ("RaumB12") is put back, "2i." is "Zi.", and a room read once with an S and once with a 5 takes the spelling the plan has more often.
+- **Photos lying on their side:** a photo taken flat over a table that was saved sideways or upside down gave only scraps without an AI key. When nothing but scraps is read, it is turned a quarter each way and then half, and read again.
+
 ## 0.18.0
 
 ### What's new

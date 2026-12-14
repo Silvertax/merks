@@ -1,0 +1,5 @@
+• Wochenpläne ohne KI: Markierungen werden zuverlässiger erkannt, auch blassgelb auf gelblichem Papier unter Lampenlicht und in mehreren Farben.
+• Nicht markierte Termine stehen unter „Sonstiges, nicht markiert“ ohne Haken.
+• Markierte Felder ohne Uhrzeit werden ganztägige Termine.
+• Pläne mit schlecht lesbarer Kopfzeile oder Kalenderwoche werden trotzdem erkannt.
+• Seitlich gespeicherte Fotos werden gedreht und gelesen.

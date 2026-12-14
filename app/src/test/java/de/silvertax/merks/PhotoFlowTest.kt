@@ -86,6 +86,8 @@ class PhotoFlowTest {
         var pdfPages: List<String> = emptyList(),
         /** The words with their places, as read word by word. */
         var words: List<OcrWord> = emptyList(),
+        /** What the photo says once it is turned upright, when it was saved lying on its side. */
+        var sideways: String? = null,
     ) : PhotoScan.Parts {
         val passes = mutableListOf<Int>()
         var wordReads = 0
@@ -104,6 +106,7 @@ class PhotoFlowTest {
             passes += pass
             val page = opened[picture]?.name?.let { Regex("page(\\d+)\\.png").matchEntire(it) }?.groupValues?.get(1)?.toInt()
             if (page != null) return pdfPages[page - 1]
+            if (sideways != null && picture.width < picture.height) return sideways!!
             return if (pass == 1) first else second
         }
 
@@ -275,6 +278,23 @@ class PhotoFlowTest {
         activity.findViewById<View>(R.id.save).performClick()
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
         assertTrue(Db(app).all().isEmpty())
+    }
+
+    /** Taken flat over the table, the photo was saved lying on its side: only scraps upright, so it is turned. */
+    @Test fun aPhotoLyingOnItsSideIsTurnedAndRead() {
+        fakeCalendar()
+        val scraps = "| ; ~ ii ,. 1 -\n=: E 3 n) Se\n© F 5 ; za"
+        val parts = Parts(first = scraps, second = scraps, sideways = card)
+        val activity = photograph(parts)
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertEquals(day, model(activity).dates.single().day)
+        assertEquals("Zahnarztpraxis Dr. Anna Neupert", activity.findViewById<EditText>(R.id.photo_title).text.toString())
+        // Upright as a page and in columns, then turned a quarter: there it is.
+        assertEquals(listOf(1, 2, 1), parts.passes)
+        // Words without a date upright are not turned: the photo stands right, there is just no date.
+        val plain = Parts(first = "Friseur Haarscharf\nWaschen, Schneiden, Föhnen\nPreise ab sofort gültig", sideways = card)
+        photograph(plain)
+        assertEquals(listOf(1, 2), plain.passes)
     }
 
     @Test fun withoutADateTheDateCanBeChosenByHand() {
@@ -493,9 +513,17 @@ class PhotoFlowTest {
         assertEquals("1 weiteren Termin zeigen", more.text.toString())
         more.performClick()
         assertEquals(View.GONE, more.visibility)
-        assertEquals(3, rows(activity).childCount)
-        assertFalse(row(activity, 1).findViewById<CheckBox>(R.id.date_pick).isChecked)
-        assertEquals(View.GONE, row(activity, 2).findViewById<View>(R.id.date_detail).visibility)
+        // The marked ones stay on top; the other one follows under a heading of its own, without a tick.
+        assertEquals(4, rows(activity).childCount)
+        assertEquals(listOf("Frühsport", "Chor"), (0..1).map { row(activity, it).findViewById<TextView>(R.id.date_title).text.toString() })
+        assertEquals("Sonstiges, nicht markiert", (row(activity, 2) as TextView).text.toString())
+        assertEquals("Töpfern", row(activity, 3).findViewById<TextView>(R.id.date_title).text.toString())
+        assertFalse(row(activity, 3).findViewById<CheckBox>(R.id.date_pick).isChecked)
+        assertEquals(View.GONE, row(activity, 1).findViewById<View>(R.id.date_detail).visibility)
+        // Ticked after all, it stays where it is.
+        row(activity, 3).findViewById<CheckBox>(R.id.date_pick).isChecked = true
+        assertTrue(model(activity).dates[1].chosen)
+        row(activity, 3).findViewById<CheckBox>(R.id.date_pick).isChecked = false
         // Why one is not ticked: it was not marked on the plan.
         assertEquals(
             "3 Termine gefunden. Angehakt ist, was auf dem Plan markiert ist. Eingetragen wird, was angehakt ist:",

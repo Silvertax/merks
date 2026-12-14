@@ -401,4 +401,5 @@
     <string name="tile_how_title">Kachel hinzufügen</string>
     <string name="tile_how">Zweimal vom oberen Bildschirmrand nach unten wischen, auf den Stift tippen und „Sprechen“ (Merks) nach oben zu den Kacheln ziehen.</string>
     <string name="countdown_hours_minutes">in %1$d Std. %2$d Min.</string>
+    <string name="photo_other_dates">Sonstiges, nicht markiert</string>
 </resources>

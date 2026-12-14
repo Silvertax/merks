@@ -1,0 +1,5 @@
+• Weekly plans without AI: highlighter marks are told apart more reliably, also pale yellow on yellowish paper under a lamp, in any colour.
+• Unmarked dates come under "Other dates, not marked", without ticks.
+• Marked cells without a time become all-day entries.
+• Plans whose weekday row or week was misread are still recognised.
+• Photos saved sideways are turned and read.
