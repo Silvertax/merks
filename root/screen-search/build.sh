@@ -37,5 +37,5 @@ cp -R "$HERE/module/." "$WORK/module/"
 mkdir -p "$WORK/module/system/product/overlay"
 cp "$WORK/MerksScreenSearch.apk" "$WORK/module/system/product/overlay/MerksScreenSearch.apk"
 rm -f "$OUT"
-(cd "$WORK/module" && zip -q -r -X "$OUT" META-INF module.prop customize.sh service.sh action.sh uninstall.sh system)
+(cd "$WORK/module" && zip -q -r -X "$OUT" META-INF module.prop common.sh customize.sh service.sh action.sh uninstall.sh system)
 echo "$OUT"

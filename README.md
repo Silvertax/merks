@@ -71,11 +71,10 @@ Without root, two of Android's own gestures can read the screen straight away. S
 
 On a rooted phone with Android 15 or newer, pressing and holding the bar at the bottom (with buttons: Home) can read the screen straight away, instead of starting Circle to Search. Which app that long press starts, Android takes from a setting inside the system, so a small module changes it:
 
-1. Download `merks-screen-search.zip` from the [latest release](https://github.com/Silvertax/merks/releases/latest) and install it in KernelSU or Magisk.
-2. Restart the phone.
-3. Press and hold the bar at the bottom: Merks opens, reads what was on the screen and shows the appointments to check.
+1. Download `merks-screen-search.zip` from the [latest release](https://github.com/Silvertax/merks/releases/latest) and install it in KernelSU or Magisk. It takes effect right away; should it not, restart the phone.
+2. Press and hold the bar at the bottom: Merks opens, reads what was on the screen and shows the appointments to check.
 
-The module switches the long press on, should it have been switched off for Circle to Search. Its "Action" button in the root manager switches it off and on again and shows whether it reaches Merks; if not yet, restarting once more helps. Removing the module gives the long press back to Circle to Search as it was. A screen that keeps itself out of screenshots, as banking apps do, cannot be read. Settings → Appointments from the screen shows whether the long press is set up. What the module does is in [root/screen-search](root/screen-search).
+The module switches the long press on, should it have been switched off for Circle to Search. Its "Action" button in the root manager sets everything up again and shows what is in place: which app the long press starts, whether it is switched on, and the launcher's last words on it, when it does not hand the long press on. Removing the module gives the long press back to Circle to Search as it was. A screen that keeps itself out of screenshots, as banking apps do, cannot be read. Settings → Appointments from the screen shows whether the long press is set up. What the module does is in [root/screen-search](root/screen-search).
 
 ## Calendar and reminders
 

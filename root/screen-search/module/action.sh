@@ -1,19 +1,13 @@
 #!/system/bin/sh
-# The module's "Action" button: switches the long press on or off, and shows whether it reaches Merks.
-PKG=de.silvertax.merks.screensearch
-if [ "$(settings get secure search_all_entrypoints_enabled)" = "0" ]; then
-  settings put secure search_all_entrypoints_enabled 1
-  echo "Long press on the bar: ON  (Langer Druck auf die Leiste: AN)"
-else
-  settings put secure search_all_entrypoints_enabled 0
-  echo "Long press on the bar: OFF  (Langer Druck auf die Leiste: AUS)"
+# The module's "Action" button: switches the long press on, sets everything up again, and shows what is
+# in place, with the launcher's last words on the long press. Switched off by turning off the module.
+MODDIR=${0%/*}
+. "$MODDIR/common.sh"
+merks_switch_on
+if merks_ensure; then
+  merks_restart_launcher
+  echo "Set up again, launcher restarted. / Neu eingerichtet."
 fi
-echo
-app=$(cmd overlay lookup --user 0 android android:string/config_defaultContextualSearchPackageName 2>/dev/null)
-echo "It starts (startet): ${app:-?}"
-cmd overlay list --user 0 android 2>/dev/null | grep "$PKG"
-if [ "$app" != "de.silvertax.merks" ]; then
-  echo
-  echo "Not Merks yet: restart the phone once more."
-  echo "Noch nicht Merks: das Handy noch einmal neu starten."
-fi
+echo "Merks: read the screen $(sed -n 's/^version=//p' "$MODDIR/module.prop")"
+[ -f "$MODDIR/boot.log" ] && echo "Start: $(tail -n 1 "$MODDIR/boot.log")"
+merks_status

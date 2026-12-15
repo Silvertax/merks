@@ -1,14 +1,18 @@
 #!/system/bin/sh
-# At every start: the overlay switched on and put above any other that names the app for the long
-# press. The launcher reads that app once when it starts, so it is restarted when something changed.
-PKG=de.silvertax.merks.screensearch
+# At every start: Merks set as the app for the long press, above any other; the launcher restarted when
+# that changed. After the first start the long press is switched on, should installing have missed it.
+MODDIR=${0%/*}
 until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
 sleep 3
-before=$(cmd overlay list --user 0 android 2>/dev/null)
-cmd overlay enable --user 0 "$PKG" >/dev/null 2>&1
-cmd overlay set-priority --user 0 "$PKG" highest >/dev/null 2>&1
-after=$(cmd overlay list --user 0 android 2>/dev/null)
-if [ "$before" != "$after" ]; then
-  home=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n 1 | cut -d/ -f1)
-  case "$home" in ""|android) ;; *) am force-stop "$home" ;; esac
+. "$MODDIR/common.sh"
+if [ ! -f "$MODDIR/switched_on" ]; then
+  merks_switch_on
+  touch "$MODDIR/switched_on"
 fi
+if merks_ensure; then
+  merks_restart_launcher
+  echo "$(date '+%F %T') set up, launcher restarted" >> "$MODDIR/boot.log"
+else
+  echo "$(date '+%F %T') already set up" >> "$MODDIR/boot.log"
+fi
+tail -n 20 "$MODDIR/boot.log" > "$MODDIR/boot.log.new" && mv "$MODDIR/boot.log.new" "$MODDIR/boot.log"
