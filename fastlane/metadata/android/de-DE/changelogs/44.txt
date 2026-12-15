@@ -1,0 +1,1 @@
+• Gerootete Handys: Der lange Druck auf die Leiste unten öffnet jetzt wirklich Merks zum Lesen des Bildschirms. Dafür das Modul merks-screen-search.zip v4 aus dem Release installieren; seine Updates erscheinen dann im Root-Manager.

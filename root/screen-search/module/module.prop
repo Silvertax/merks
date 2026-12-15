@@ -1,6 +1,7 @@
 id=merks_screen_search
 name=Merks: read the screen
-version=v3
-versionCode=3
+version=v4
+versionCode=4
 author=Silvertax
 description=Press and hold the bar at the bottom, and Merks reads the appointments on the screen. Lange auf die Leiste unten drücken, und Merks liest die Termine auf dem Bildschirm.
+updateJson=https://github.com/Silvertax/merks/releases/latest/download/merks-screen-search.json

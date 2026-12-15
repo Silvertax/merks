@@ -74,6 +74,8 @@ jobs:
           MERKS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          # For a release also merks-screen-search.json, which the root managers ask for updates.
+          case "$GITHUB_REF" in refs/tags/*) export MERKS_RELEASE_TAG="$GITHUB_REF_NAME" ;; esac
           sh root/screen-search/build.sh "$ANDROID_HOME/platforms/android-36/android.jar" "$tools" merks-screen-search.zip
 
       # A release must carry the real key, otherwise it does not install over the app people have.
@@ -116,7 +118,7 @@ jobs:
         run: |
           bash .github/release-notes.sh "$GITHUB_REF_NAME" > notes.md
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" merks.apk merks-play.aab merks-screen-search.zip --clobber
+            gh release upload "$GITHUB_REF_NAME" merks.apk merks-play.aab merks-screen-search.zip merks-screen-search.json --clobber
             # Fill in title and description when they were left empty in the GitHub UI.
             name=$(gh release view "$GITHUB_REF_NAME" --json name --jq .name)
             if [ -z "$name" ] || [ "$name" = "$GITHUB_REF_NAME" ]; then
@@ -127,5 +129,5 @@ jobs:
               gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
             fi
           else
-            gh release create "$GITHUB_REF_NAME" merks.apk merks-play.aab merks-screen-search.zip --title "Merks ${GITHUB_REF_NAME#v}" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" merks.apk merks-play.aab merks-screen-search.zip merks-screen-search.json --title "Merks ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi

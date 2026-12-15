@@ -1,0 +1,1 @@
+• Rooted phones: the long press on the bar at the bottom now really opens Merks to read the screen. Install the module merks-screen-search.zip v4 from the release; its updates then show up in the root manager.

@@ -2,6 +2,13 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.21.1
+
+### Fixed
+
+- **The long press on the bar at the bottom now opens Merks** (rooted phones, module `merks-screen-search.zip` v4): the module of 0.20.0 only reached the launcher, while the system went on opening Circle to Search. Now the system itself starts Merks. It works right after installing the module; restart the phone once to keep it. The module's "Action" button shows what is in place.
+- Updates of the module now show up in the root manager (KernelSU, Magisk).
+
 ## 0.21.0
 
 ### New

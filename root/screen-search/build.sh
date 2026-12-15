@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds the module: the overlay as an APK, signed, inside a zip for KernelSU or Magisk.
 #   build.sh ANDROID_JAR BUILD_TOOLS_DIR OUT_ZIP
+# With MERKS_RELEASE_TAG set (a release), also writes merks-screen-search.json next to the zip: what the
+# root managers ask for updates (module.prop's updateJson), pointing at the zip of that release.
 # Signed with the keystore in MERKS_KEYSTORE (passwords in MERKS_KEYSTORE_PASSWORD, MERKS_KEY_ALIAS,
 # MERKS_KEY_PASSWORD) when it is set, else with a key made for this build only.
 set -eu
@@ -39,3 +41,16 @@ cp "$WORK/MerksScreenSearch.apk" "$WORK/module/system/system_ext/overlay/MerksSc
 rm -f "$OUT"
 (cd "$WORK/module" && zip -q -r -X "$OUT" META-INF module.prop common.sh customize.sh service.sh action.sh uninstall.sh system)
 echo "$OUT"
+
+if [ -n "${MERKS_RELEASE_TAG:-}" ]; then
+  JSON=$(dirname "$OUT")/merks-screen-search.json
+  cat > "$JSON" <<JSON
+{
+  "version": "$VERSION",
+  "versionCode": $VERSION_CODE,
+  "zipUrl": "https://github.com/Silvertax/merks/releases/download/$MERKS_RELEASE_TAG/merks-screen-search.zip",
+  "changelog": "https://raw.githubusercontent.com/Silvertax/merks/$MERKS_RELEASE_TAG/root/screen-search/changelog.md"
+}
+JSON
+  echo "$JSON"
+fi
