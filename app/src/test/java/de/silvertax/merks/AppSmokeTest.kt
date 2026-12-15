@@ -595,6 +595,21 @@ class AppSmokeTest {
         assertEquals(5, chooser.findViewById<android.view.ViewGroup>(R.id.widget_choices)!!.childCount)
     }
 
+    /** Appointments from the screen: a shared screenshot works on every phone, the long press with the module. */
+    @Test fun settingsExplainHowToReadTheScreen() {
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        assertEquals(
+            "Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.",
+            settings.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString(),
+        )
+        settings.findViewById<View>(R.id.row_screen).performClick()
+        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertTrue(dialog.isShowing)
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(ScreenSearch.GUIDE_URL, shadowOf(settings).nextStartedActivity.dataString)
+    }
+
     /** A home screen that adds the button: nothing to explain. */
     @Test fun widgetButtonStaysQuietWhenThePhoneAddsIt() {
         Prefs.setAskedPermissions(app)

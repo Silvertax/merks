@@ -1,0 +1,3 @@
+• Termine vom Bildschirm: Ein Bildschirmfoto von Chat, Mail oder Webseite mit Merks teilen, und Merks liest die Termine darauf, auch im dunklen Design. Uhrzeiten neben Chatnachrichten werden übergangen, „Freitag um 3“ wird verstanden.
+• Gerootete Handys mit Android 15+: Mit dem Modul aus dem Release liest ein langer Druck auf die Leiste unten den Bildschirm, statt Circle to Search zu starten.
+• Ein Wochentag allein wird nicht mehr zum Titel eines Briefs.

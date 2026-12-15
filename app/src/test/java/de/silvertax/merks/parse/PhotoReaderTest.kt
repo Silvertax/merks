@@ -26,6 +26,13 @@ class PhotoReaderTest {
     private fun t(h: Int, m: Int = 0) = LocalTime.of(h, m)
 
     @Test
+    fun aWeekdayIsNoTitle() {
+        val f = read("Freitag, 20.11.2026, 10:30 Uhr")
+        assertEquals("", f.title)
+        assertEquals(listOf(at(2026, 11, 20)), f.dates.map { it.day })
+    }
+
+    @Test
     fun appointmentCard() {
         val f = read(photo("de_card"))
         assertEquals(1, f.dates.size)

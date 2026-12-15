@@ -402,4 +402,16 @@
     <string name="tile_how">Zweimal vom oberen Bildschirmrand nach unten wischen, auf den Stift tippen und „Sprechen“ (Merks) nach oben zu den Kacheln ziehen.</string>
     <string name="countdown_hours_minutes">in %1$d Std. %2$d Min.</string>
     <string name="photo_other_dates">Sonstiges, nicht markiert</string>
+    <string name="photo_title_screen">Termin vom Bildschirm</string>
+    <string name="photo_reading_screen">Ich lese den Bildschirm …</string>
+    <string name="photo_tip_screen">Merks liest, was beim Drücken auf dem Bildschirm stand. War der Termin nicht ganz zu sehen, scrolle hin und drücke noch einmal lange auf die Leiste.</string>
+    <string name="photo_text_title_screen">Text auf dem Bildschirm</string>
+    <string name="screen_unreadable">Der Bildschirm ließ sich nicht lesen. Manche Apps, etwa die der Bank, lassen keine Bilder von ihrem Bildschirm zu.</string>
+    <string name="read_from_screen">Vom Bildschirm gelesen: „%1$s“</string>
+    <string name="settings_screen">Termine vom Bildschirm</string>
+    <string name="settings_screen_share">Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.</string>
+    <string name="settings_screen_on">Lange auf die Leiste unten drücken, und Merks liest die Termine auf dem Bildschirm.</string>
+    <string name="settings_screen_off">Fast fertig: Der lange Druck auf die Leiste ist noch ausgeschaltet. Im Root-Manager beim Merks-Modul auf „Aktion“ tippen.</string>
+    <string name="settings_screen_how">Zwei Wege:\n\n• Ein Bildschirmfoto machen und mit Merks teilen. Das geht auf jedem Handy.\n\n• Lange auf die Leiste unten drücken (bei Tasten: Home), wo sonst „Circle to Search“ startet. Dafür braucht es Android 15 oder neuer, Root und das Modul „Merks: Bildschirm lesen“ für KernelSU oder Magisk. Die Anleitung erklärt es.</string>
+    <string name="settings_screen_guide">Anleitung</string>
 </resources>

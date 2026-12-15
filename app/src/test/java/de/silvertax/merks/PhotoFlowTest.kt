@@ -88,22 +88,31 @@ class PhotoFlowTest {
         var words: List<OcrWord> = emptyList(),
         /** What the photo says once it is turned upright, when it was saved lying on its side. */
         var sideways: String? = null,
+        /** The bars of the screen, for a picture as large as the screen. */
+        var bars: Pair<Float, Float>? = null,
+        /** The colour of the whole picture. */
+        var colour: Int? = null,
     ) : PhotoScan.Parts {
         val passes = mutableListOf<Int>()
         var wordReads = 0
         var asked = 0
 
-        /** How many pictures the AI got, and the text it was asked about. */
+        /** How many pictures the AI got, whether it was told they show the screen, and the text it was asked about. */
         var pictures = 0
+        var askedScreen = false
         var askedText: String? = null
+
+        /** The size and the first pixel of each picture read. */
+        val read = mutableListOf<Triple<Int, Int, Int>>()
         private val opened = java.util.IdentityHashMap<Bitmap, File>()
 
         override fun load(file: File, maxSide: Int, minSide: Int): Bitmap? =
-            if (opens) Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).also { opened[it] = file } else null
+            if (opens) Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).also { b -> colour?.let { b.eraseColor(it) }; opened[b] = file } else null
 
         override fun text(ctx: Context, picture: Bitmap, german: Boolean, pass: Int): String {
             if (!reads) throw UnsatisfiedLinkError("no tesseract here")
             passes += pass
+            read += Triple(picture.width, picture.height, picture.getPixel(0, 0))
             val page = opened[picture]?.name?.let { Regex("page(\\d+)\\.png").matchEntire(it) }?.groupValues?.get(1)?.toInt()
             if (page != null) return pdfPages[page - 1]
             if (sideways != null && picture.width < picture.height) return sideways!!
@@ -116,9 +125,10 @@ class PhotoFlowTest {
             return if (pass == 1) words else emptyList()
         }
 
-        override fun ai(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId): AiPhotoResult {
+        override fun ai(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId, screen: Boolean): AiPhotoResult {
             asked++
             pictures = jpegs.size
+            askedScreen = screen
             return ai ?: AiPhotoResult(null, AiError(AiProblem.NO_CONNECTION, detail = "offline"))
         }
 
@@ -130,6 +140,8 @@ class PhotoFlowTest {
 
         override fun pages(file: File, dir: File, maxSide: Int, max: Int): List<File> =
             pdfPages.take(max).indices.map { i -> File(dir, "page${i + 1}.png").apply { writeBytes(byteArrayOf(1, 2, 3)) } }
+
+        override fun screenBars(ctx: Context, file: File): Pair<Float, Float>? = bars
     }
 
     private val day = LocalDate.now().plusDays(5)
@@ -748,5 +760,118 @@ class PhotoFlowTest {
         val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         val text = dialog.findViewById<TextView>(R.id.entry_about)!!.text.toString() + "\n\n" + dialog.findViewById<TextView>(R.id.entry_source)!!.text.toString()
         assertTrue(text, text.endsWith("Aus Datei oder Nachricht übernommen: „Zahnarzt Dr. Neupert“"))
+    }
+
+    /** What a chat on the screen says, with the times the messages were sent. */
+    private val chat get() =
+        """
+        Anna
+        Heute
+        Sehen wir uns am ${day.format(dotted)} um 18:30 im Café? 13:46
+        Gern! 13:50
+        Nachricht
+        """.trimIndent()
+
+    private fun longPress(picture: Bitmap?): Intent =
+        Intent(PhotoActivity.ACTION_SCREEN_SEARCH).setClass(app, PhotoActivity::class.java)
+            .apply { if (picture != null) putExtra(PhotoActivity.EXTRA_SCREENSHOT, picture) }
+
+    /** The phone hands the long press on the bar to Merks when it is set up so: the photo screen takes it. */
+    @Test fun theLongPressOnTheBarCanReachMerks() {
+        val found = app.packageManager.queryIntentActivities(
+            Intent(PhotoActivity.ACTION_SCREEN_SEARCH).setPackage(app.packageName),
+            android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
+        )
+        assertEquals(listOf(PhotoActivity::class.java.name), found.map { it.activityInfo.name })
+    }
+
+    @Test fun theScreenOfALongPressBecomesAnAppointment() {
+        fakeCalendar()
+        // Dark mode: turned light before it is read.
+        val parts = Parts(first = chat, colour = 0xff0b141a.toInt())
+        val activity = passOn(longPress(Bitmap.createBitmap(108, 240, Bitmap.Config.ARGB_8888)), parts)
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertEquals("Termin vom Bildschirm", toolbarTitle(activity))
+        assertEquals(listOf(1), parts.passes)
+        assertEquals(0xfff4ebe5.toInt(), parts.read.single().third)
+        // Whose chat it is; the time the message was sent is no time to meet.
+        assertEquals("Anna", activity.findViewById<EditText>(R.id.photo_title).text.toString())
+        assertEquals(1, rows(activity).childCount)
+        assertEquals("18:30 Uhr", row(activity, 0).findViewById<TextView>(R.id.date_time).text.toString())
+        // A screen cannot be taken again; the picture is gone once read.
+        assertFalse(visible(activity, R.id.review_retake))
+        assertEquals(emptyList<String>(), File(app.cacheDir, PhotoActivity.PHOTO_DIR).list().orEmpty().toList())
+
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        val e = Db(app).all().single()
+        assertEquals("Anna", e.title)
+        assertEquals(day.atTime(18, 30).atZone(zone).toInstant().toEpochMilli(), e.start)
+        assertEquals("📱 Sehen wir uns am ${day.format(dotted)} um 18:30 im Café?", e.raw)
+
+        // The list says where it came from.
+        Prefs.setAskedPermissions(app)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = main.findViewById<android.widget.ListView>(R.id.list)
+        list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
+        val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
+        val source = dialog.findViewById<TextView>(R.id.entry_source)!!.text.toString()
+        assertEquals("Vom Bildschirm gelesen: „Sehen wir uns am ${day.format(dotted)} um 18:30 im Café?“", source)
+    }
+
+    /** A banking app keeps its screen out of pictures: the phone passes on none, and Merks says so. */
+    @Test fun aScreenWithoutAPictureSaysWhy() {
+        val parts = Parts(first = chat)
+        val activity = passOn(longPress(null), parts)
+        assertEquals(PhotoModel.Stage.FAILED, model(activity).stage)
+        assertTrue(status(activity), status(activity).startsWith("Der Bildschirm ließ sich nicht lesen."))
+        assertEquals(emptyList<Int>(), parts.passes)
+        // Nothing to take again: only closing.
+        assertTrue(visible(activity, R.id.done))
+        assertFalse(visible(activity, R.id.retake))
+    }
+
+    /** With an AI key the AI is told it sees a screen, not paper. */
+    @Test fun theAiKnowsItSeesTheScreen() {
+        Prefs.setApiKey(app, "sk-ant-test")
+        val parts = Parts(first = chat, ai = AiPhotoResult(PhotoFind("Café mit Anna", null, listOf(PhotoDate(day, LocalTime.of(18, 30)))), null))
+        val activity = passOn(longPress(Bitmap.createBitmap(108, 240, Bitmap.Config.ARGB_8888)), parts)
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertEquals(1, parts.asked)
+        assertTrue(parts.askedScreen)
+        assertEquals("Café mit Anna", activity.findViewById<EditText>(R.id.photo_title).text.toString())
+    }
+
+    /** A screenshot shared from the gallery is read as the screen: without its bars, and by the rules for chats. */
+    @Test fun aScreenshotSharedIsReadAsTheScreen() {
+        val weekday = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMAN)
+        // Said as one speaks: the rules for photos alone find no date in it.
+        val parts = Parts(first = "Tom\nHast du am $weekday um 15 Uhr Zeit? 13:46\nKlar 13:47", bars = 0.1f to 0.05f)
+        val uri = offer("Screenshot_20261215-135800.png", jpegBytes)
+        val activity = passOn(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri), parts)
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        // 30 pixels high: 3 of the status bar and 1 of the navigation bar are cut off.
+        assertEquals(40 to 26, parts.read.first().let { it.first to it.second })
+        assertEquals("Tom", activity.findViewById<EditText>(R.id.photo_title).text.toString())
+        assertEquals("15:00 Uhr", row(activity, 0).findViewById<TextView>(R.id.date_time).text.toString())
+        assertEquals(Format.dayText(activity, day), row(activity, 0).findViewById<TextView>(R.id.date_day).text.toString())
+        // A photo as large as the screen: read as a photo.
+        val photo = passOn(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, offer("IMG-1.png", jpegBytes)), Parts(first = parts.first))
+        assertEquals(PhotoModel.Stage.NOTHING, model(photo).stage)
+    }
+
+    @Test fun aPictureOfTheScreenLosesItsBarsAndTurnsLight() {
+        val dark = Bitmap.createBitmap(20, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(0xff101418.toInt()) }
+        for (y in 0 until 10) for (x in 0 until 20) dark.setPixel(x, y, 0xff000000.toInt())
+        dark.setPixel(5, 50, 0xffffffff.toInt())
+        val ready = PhotoScan.screenReady(dark, 0.1f to 0.05f)
+        assertEquals(20 to 85, ready.width to ready.height)
+        assertEquals(0xffefebe7.toInt(), ready.getPixel(0, 0))
+        assertEquals(0xff000000.toInt(), ready.getPixel(5, 40))
+        // Light stays light, and without bars nothing is cut.
+        val light = Bitmap.createBitmap(20, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(0xfff0f0f0.toInt()) }
+        val same = PhotoScan.screenReady(light, null)
+        assertTrue(same === light)
+        assertEquals(0xfff0f0f0.toInt(), same.getPixel(3, 3))
     }
 }

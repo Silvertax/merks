@@ -1,0 +1,3 @@
+• Appointments from the screen: share a screenshot of a chat, a mail or a web page with Merks, and it reads the appointments on it, also in dark mode. Times beside chat messages are left out, and "Friday at 3" is understood.
+• Rooted phones with Android 15+: with the module from the release, a long press on the bar at the bottom reads the screen instead of starting Circle to Search.
+• A weekday alone is no longer taken for a letter's title.

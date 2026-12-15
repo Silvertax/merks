@@ -151,6 +151,7 @@ object PhotoReader {
     private val placeAndDate = re("^\\W*(\\p{L}[\\p{L} .'-]{1,40}?),$S*(?:den$S+)?$")
 
     private val weekdayEnd = re("($WEEKDAY)\\.?,?$S*(?:den$S+|the$S+)?$")
+    private val weekdayAlone = re("^($WEEKDAY)\\.?$")
 
     // What a time on the next line may start with to belong to a date at the end of this one.
     private val timeLead = re("^\\W*(?:um|ab|von|gegen|beginn|uhrzeit|zeit|time|at|from)?\\W*$")
@@ -500,8 +501,9 @@ object PhotoReader {
         if (letters < 4 || letters < visible * 0.7 || part.length > 50) return false
         if (part.split(' ').none { w -> w.count(Char::isLetter) >= 3 }) return false
         val telling = part.split(' ').filter { w -> w.count(Char::isLetter) > 2 && !genericWord.matches(w.trim { !it.isLetter() }) }
+        // "Donnerstag, 08.01.2027, 10:30 Uhr" leaves "Donnerstag": the day, not who or what.
         return telling.isNotEmpty() && !skipLine.containsMatchIn(part) && !greeting.containsMatchIn(part) &&
-            !instruction.containsMatchIn(part) && !hasDateOrTime(part)
+            !instruction.containsMatchIn(part) && !hasDateOrTime(part) && !weekdayAlone.matches(part)
     }
 
     private fun hasDateOrTime(s: String): Boolean =

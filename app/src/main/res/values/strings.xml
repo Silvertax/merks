@@ -410,4 +410,16 @@
     <string name="tile_how">Swipe down from the top of the screen twice, tap the pencil and drag “Speak” (Merks) up into the tiles.</string>
     <string name="countdown_hours_minutes">in %1$d hr %2$d min</string>
     <string name="photo_other_dates">Other dates, not marked</string>
+    <string name="photo_title_screen">From the screen</string>
+    <string name="photo_reading_screen">Reading the screen …</string>
+    <string name="photo_tip_screen">Merks reads what was on the screen when you pressed. If the appointment was not all there, scroll to it and press and hold the bar again.</string>
+    <string name="photo_text_title_screen">Text on the screen</string>
+    <string name="screen_unreadable">The screen could not be read. Some apps, such as banking apps, keep their screen out of pictures.</string>
+    <string name="read_from_screen">Read from the screen: “%1$s”</string>
+    <string name="settings_screen">Appointments from the screen</string>
+    <string name="settings_screen_share">Share a screenshot with Merks, and it reads the appointments on it.</string>
+    <string name="settings_screen_on">Press and hold the bar at the bottom, and Merks reads the appointments on the screen.</string>
+    <string name="settings_screen_off">Almost done: the long press on the bar is still switched off. Tap “Action” on the Merks module in your root manager.</string>
+    <string name="settings_screen_how">Two ways:\n\n• Take a screenshot and share it with Merks. This works on every phone.\n\n• Press and hold the bar at the bottom (with buttons: Home), where “Circle to Search” would start. This needs Android 15 or newer, root and the module “Merks: read the screen” for KernelSU or Magisk. The guide says how.</string>
+    <string name="settings_screen_guide">Guide</string>
 </resources>

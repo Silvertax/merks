@@ -333,6 +333,9 @@ object Store {
     /** The same for a picture, a file or a text that came from another app. */
     const val FILE_MARK = "📄 "
 
+    /** The same for what was on the screen, read on a long press on the bar at the bottom. */
+    const val SCREEN_MARK = "📱 "
+
     /** The same for what was typed by hand. */
     const val TYPED_MARK = "✏️ "
 

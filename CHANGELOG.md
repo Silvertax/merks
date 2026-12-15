@@ -2,6 +2,18 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.20.0
+
+### New
+
+- **Appointments from the screen:** share a screenshot of a chat, a mail or a web page with Merks, and it reads the appointments on it. The status bar and the navigation bar are left out, dark mode is turned light for reading, and the time beside each chat message is not taken for an appointment. A message such as "Can you make it Friday at 3?" is understood like something said. The title is whose chat it is or who sent the mail, and each entry keeps the message its date came from.
+- **Read the screen with a long press on the bar at the bottom** (rooted phones with Android 15 or newer): with the module `merks-screen-search.zip` from the release, for KernelSU or Magisk, the long press that starts Circle to Search starts Merks instead, with a picture of the screen. Settings → Appointments from the screen shows whether it is set up; the README says how.
+
+### Changed
+
+- With an AI key, the AI is told when it sees a screenshot, so it leaves out when messages were sent and names who an appointment is with.
+- A weekday alone ("Friday, …") is no longer taken for the title of a letter or card.
+
 ## 0.19.0
 
 ### Changed

@@ -71,6 +71,14 @@
                 <data android:mimeType="text/calendar" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!--
+                A long press on the bar at the bottom, where the phone sends that to Merks instead of its
+                screen search: with a picture of the screen. Only a rooted phone can be set up so (README).
+            -->
+            <intent-filter>
+                <action android:name="android.app.contextualsearch.action.LAUNCH_CONTEXTUAL_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />

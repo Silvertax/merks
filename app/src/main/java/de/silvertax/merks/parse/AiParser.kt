@@ -93,7 +93,7 @@ object AiParser {
      * of a letter, and finds the appointments on them. [jpegs] are the pictures; they go to the API
      * and nowhere else.
      */
-    fun readPhoto(apiKey: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId): AiPhotoResult {
+    fun readPhoto(apiKey: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId, screen: Boolean = false): AiPhotoResult {
         if (!isPlausibleModelName(model)) return AiPhotoResult(null, AiError(AiProblem.BAD_MODEL_NAME), modelUnknown = true)
         val content = JSONArray()
         for (jpeg in jpegs) {
@@ -105,9 +105,18 @@ object AiParser {
                 ),
             )
         }
-        val question = if (jpegs.size > 1) "Which appointments are on these pictures? They belong together, e.g. the pages of one letter." else "Which appointments are on this photo?"
+        val question = when {
+            screen -> "Which appointments are on this screenshot?"
+            jpegs.size > 1 -> "Which appointments are on these pictures? They belong together, e.g. the pages of one letter."
+            else -> "Which appointments are on this photo?"
+        }
         content.put(JSONObject().put("type", "text").put("text", question))
-        return findAppointments(apiKey, model, system("a photo of an appointment card, a letter, a weekly plan, a poster or a handwritten note", "photo", now, zone), content, now)
+        val system = if (screen) {
+            system("a screenshot of a phone's screen: a chat, an e-mail, a web page or an app", "screenshot", now, zone, SCREEN_RULES)
+        } else {
+            system("a photo of an appointment card, a letter, a weekly plan, a poster or a handwritten note", "photo", now, zone)
+        }
+        return findAppointments(apiKey, model, system, content, now)
     }
 
     /** Finds the appointments in a text: a message, an e-mail, a letter. It goes to the API and nowhere else. */
@@ -117,7 +126,12 @@ object AiParser {
         return findAppointments(apiKey, model, system("a text (a message, an e-mail or a letter)", "text", now, zone), content, now)
     }
 
-    private fun system(what: String, it: String, now: LocalDateTime, zone: ZoneId): String {
+    /** What to know about a screenshot that a photo does not show. */
+    private const val SCREEN_RULES =
+        "- On a screenshot, the time beside a chat message is when it was sent and the date beside a mail is when it came: " +
+            "neither is an appointment. In a chat, take what is agreed or proposed; its title says what and with whom, e.g. \"Kino mit Anna\"."
+
+    private fun system(what: String, it: String, now: LocalDateTime, zone: ZoneId, extra: String = ""): String {
         val weekday = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
         return """
             You read $what and find the appointments in it, for a calendar.
@@ -135,7 +149,7 @@ object AiParser {
             - note: what to bring or to know for all of them, e.g. to come fasting, in the language of the $it, at most two short lines; null if there is nothing.
             - source: the words in the $it the date was read from, as written, at most 60 characters. Leave it out for an appointment with its own title.
             - If nothing is readable or there is no appointment in it, reply with an empty list.
-        """.trimIndent()
+        """.trimIndent() + if (extra.isEmpty()) "" else "\n$extra"
     }
 
     private fun findAppointments(apiKey: String, model: String, system: String, content: JSONArray, now: LocalDateTime): AiPhotoResult {

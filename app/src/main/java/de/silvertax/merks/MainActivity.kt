@@ -251,6 +251,7 @@ class MainActivity : MerksActivity() {
             text = when {
                 e.raw.startsWith(Store.PHOTO_MARK) -> getString(R.string.read_from_photo, e.raw.removePrefix(Store.PHOTO_MARK))
                 e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
+                e.raw.startsWith(Store.SCREEN_MARK) -> getString(R.string.read_from_screen, e.raw.removePrefix(Store.SCREEN_MARK))
                 e.raw.startsWith(Store.TYPED_MARK) -> getString(R.string.written, e.raw.removePrefix(Store.TYPED_MARK))
                 else -> getString(R.string.said, e.raw)
             }

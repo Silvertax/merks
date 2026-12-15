@@ -65,6 +65,17 @@ jobs:
           cp app/build/outputs/apk/github/release/app-github-release.apk merks.apk
           cp app/build/outputs/bundle/playRelease/app-play-release.aab merks-play.aab
 
+      # merks-screen-search.zip: the module for rooted phones that hands the long press on the bar at the
+      # bottom to Merks. Its overlay is signed with the same key, or a throwaway one without the secrets.
+      - name: Build root module
+        env:
+          MERKS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          MERKS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          MERKS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          sh root/screen-search/build.sh "$ANDROID_HOME/platforms/android-36/android.jar" "$tools" merks-screen-search.zip
+
       # A release must carry the real key, otherwise it does not install over the app people have.
       - name: Check release signature
         if: startsWith(github.ref, 'refs/tags/')
@@ -92,6 +103,11 @@ jobs:
           name: merks-play
           path: merks-play.aab
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: merks-screen-search
+          path: merks-screen-search.zip
+
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         env:
@@ -100,7 +116,7 @@ jobs:
         run: |
           bash .github/release-notes.sh "$GITHUB_REF_NAME" > notes.md
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" merks.apk merks-play.aab --clobber
+            gh release upload "$GITHUB_REF_NAME" merks.apk merks-play.aab merks-screen-search.zip --clobber
             # Fill in title and description when they were left empty in the GitHub UI.
             name=$(gh release view "$GITHUB_REF_NAME" --json name --jq .name)
             if [ -z "$name" ] || [ "$name" = "$GITHUB_REF_NAME" ]; then
@@ -111,5 +127,5 @@ jobs:
               gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
             fi
           else
-            gh release create "$GITHUB_REF_NAME" merks.apk merks-play.aab --title "Merks ${GITHUB_REF_NAME#v}" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" merks.apk merks-play.aab merks-screen-search.zip --title "Merks ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi

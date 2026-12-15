@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Overlays the system's own resources ("android"): which app the long press on the bar at the bottom
+    starts. Changeable (not static), so that the module can put it above the overlay that names the
+    Google app, and switch it off again.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="de.silvertax.merks.screensearch">
+
+    <application
+        android:hasCode="false"
+        android:label="Merks: read the screen" />
+
+    <overlay android:targetPackage="android" />
+</manifest>

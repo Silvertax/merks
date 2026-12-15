@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -137,8 +138,9 @@ class PhotoActivity : MerksActivity() {
             // The app was ended while reading or saving: read again if the photo is still there.
             PhotoModel.Stage.READING -> if (!model.busy) {
                 when {
-                    model.source != PhotoModel.Source.CAMERA -> model.readShared(this, model.uris, model.shared)
+                    model.source == PhotoModel.Source.FILE || model.source == PhotoModel.Source.TEXT -> model.readShared(this, model.uris, model.shared)
                     shot.length() > 0 -> model.read(this, shot)
+                    model.source == PhotoModel.Source.SCREEN -> model.fail(R.string.screen_unreadable)
                     else -> openCamera()
                 }
             }
@@ -164,6 +166,7 @@ class PhotoActivity : MerksActivity() {
         val (uris, text) = passedOn(intent)
         val shared = intent.action in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         when {
+            intent.action == ACTION_SCREEN_SEARCH -> readScreen()
             uris.isNotEmpty() || text != null -> {
                 model.source = if (uris.isEmpty()) PhotoModel.Source.TEXT else PhotoModel.Source.FILE
                 model.uris = uris
@@ -180,6 +183,22 @@ class PhotoActivity : MerksActivity() {
             }
             else -> openCamera()
         }
+    }
+
+    /**
+     * A long press on the bar at the bottom, where the phone is set up to hand that to Merks instead of
+     * its own screen search: the phone passes on a picture of the screen as it was, which is read.
+     */
+    private fun readScreen() {
+        model.source = PhotoModel.Source.SCREEN
+        val picture = IntentCompat.getParcelableExtra(intent, EXTRA_SCREENSHOT, Bitmap::class.java)
+        if (picture == null) {
+            // A screen that keeps itself out of screenshots, as banking apps do, comes without a picture.
+            model.fail(R.string.screen_unreadable)
+            return
+        }
+        File(cacheDir, PHOTO_DIR).apply { mkdirs() }.listFiles()?.forEach { it.delete() }
+        model.readScreen(this, picture, shot)
     }
 
     /** The files and the text another app passed on, as "Share" and "Open with" do. */
@@ -271,18 +290,28 @@ class PhotoActivity : MerksActivity() {
         message.visibility = if (stage == PhotoModel.Stage.REVIEW) View.GONE else View.VISIBLE
         progress.visibility = if (stage == PhotoModel.Stage.READING || stage == PhotoModel.Stage.SAVING) View.VISIBLE else View.GONE
         val camera = model.source == PhotoModel.Source.CAMERA
-        icon.setImageResource(if (stage == PhotoModel.Stage.SAVED) R.drawable.ic_check else if (camera) R.drawable.ic_camera else R.drawable.ic_attach)
+        icon.setImageResource(
+            when {
+                stage == PhotoModel.Stage.SAVED -> R.drawable.ic_check
+                camera -> R.drawable.ic_camera
+                model.source == PhotoModel.Source.SCREEN -> R.drawable.ic_screen
+                else -> R.drawable.ic_attach
+            },
+        )
+        // Nothing to take again from a screen or a text: they were as they were.
+        val again = model.source == PhotoModel.Source.CAMERA || model.source == PhotoModel.Source.FILE
         findViewById<MaterialToolbar>(R.id.toolbar).setTitle(
             when (model.source) {
                 PhotoModel.Source.CAMERA -> R.string.photo_title
                 PhotoModel.Source.FILE -> R.string.photo_title_file
                 PhotoModel.Source.TEXT -> R.string.photo_title_text
+                PhotoModel.Source.SCREEN -> R.string.photo_title_screen
             },
         )
         retake.setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
         findViewById<Button>(R.id.review_retake).apply {
             setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
-            visibility = if (model.source == PhotoModel.Source.TEXT) View.GONE else View.VISIBLE
+            visibility = if (again) View.VISIBLE else View.GONE
         }
         handler.removeCallbacks(close)
         when (stage) {
@@ -297,6 +326,7 @@ class PhotoActivity : MerksActivity() {
                         PhotoModel.Source.CAMERA -> R.string.photo_reading
                         PhotoModel.Source.FILE -> R.string.photo_reading_file
                         PhotoModel.Source.TEXT -> R.string.photo_reading_text
+                        PhotoModel.Source.SCREEN -> R.string.photo_reading_screen
                     },
                 )
                 detail.text = if (Prefs.apiKey(this).isNotEmpty()) getString(R.string.photo_reading_ai) else ""
@@ -317,8 +347,9 @@ class PhotoActivity : MerksActivity() {
                     ).joinToString("\n\n")
                     PhotoModel.Source.FILE -> getString(R.string.photo_tip_file)
                     PhotoModel.Source.TEXT -> ""
+                    PhotoModel.Source.SCREEN -> getString(R.string.photo_tip_screen)
                 }
-                val tryAgain = if (model.source == PhotoModel.Source.TEXT) null else retake
+                val tryAgain = if (again) retake else null
                 if (find != null && find.text.isNotBlank()) only(*listOfNotNull(tryAgain, byHand, showText).toTypedArray()) else only(*listOfNotNull(tryAgain, byHand).toTypedArray())
             }
             PhotoModel.Stage.SAVED -> {
@@ -336,7 +367,7 @@ class PhotoActivity : MerksActivity() {
                 detail.text = ""
                 when {
                     model.failure == R.string.photo_no_camera || model.failure == R.string.photo_no_picker -> only(done)
-                    model.source == PhotoModel.Source.TEXT -> only(done)
+                    !again -> only(done)
                     else -> only(retake, done)
                 }
             }
@@ -519,7 +550,13 @@ class PhotoActivity : MerksActivity() {
 
     private fun showRead() {
         MaterialAlertDialogBuilder(this)
-            .setTitle(if (model.source == PhotoModel.Source.CAMERA) R.string.photo_text_title else R.string.photo_text_title_file)
+            .setTitle(
+                when (model.source) {
+                    PhotoModel.Source.CAMERA -> R.string.photo_text_title
+                    PhotoModel.Source.SCREEN -> R.string.photo_text_title_screen
+                    else -> R.string.photo_text_title_file
+                },
+            )
             .setMessage(model.find?.text.orEmpty().trim())
             .setPositiveButton(R.string.close, null)
             .show()
@@ -542,6 +579,14 @@ class PhotoActivity : MerksActivity() {
             Intent(ctx, PhotoActivity::class.java).setAction(ACTION_PICK).putExtra(EXTRA_PICK, true)
 
         private const val ACTION_PICK = "de.silvertax.merks.action.PICK_FILE"
+
+        /**
+         * What the phone sends its screen search ("Circle to Search") on a long press on the bar at the
+         * bottom, and the picture of the screen with it. Merks gets it where the phone is set up to send
+         * it to Merks, which takes a module on a rooted phone (see the README).
+         */
+        const val ACTION_SCREEN_SEARCH = "android.app.contextualsearch.action.LAUNCH_CONTEXTUAL_SEARCH"
+        const val EXTRA_SCREENSHOT = "android.app.contextualsearch.extra.SCREENSHOT"
         private const val DAY = "photo_day"
         private const val TIME = "photo_time"
         private const val CLOSE_AFTER_MS = 10_000L
@@ -552,8 +597,8 @@ class PhotoActivity : MerksActivity() {
 class PhotoModel : ViewModel() {
     enum class Stage { START, CAMERA, PICKING, READING, REVIEW, NOTHING, SAVING, SAVED, FAILED }
 
-    /** Where it came from: the camera, a file, or a text another app passed on. */
-    enum class Source { CAMERA, FILE, TEXT }
+    /** Where it came from: the camera, a file, a text another app passed on, or the screen. */
+    enum class Source { CAMERA, FILE, TEXT, SCREEN }
 
     var stage = Stage.START
     var source = Source.CAMERA
@@ -597,8 +642,22 @@ class PhotoModel : ViewModel() {
         stage = Stage.FAILED
     }
 
-    /** Reads the photo in [file] in the background and deletes it afterwards, whatever happens. */
-    fun read(ctx: Context, file: File) = work(R.string.photo_unreadable, { file.delete() }) { PhotoScan.read(ctx.applicationContext, file) }
+    /** Reads the photo in [file] (or the picture of the screen) in the background and deletes it afterwards, whatever happens. */
+    fun read(ctx: Context, file: File) = work(R.string.photo_unreadable, { file.delete() }) {
+        if (source == Source.SCREEN) PhotoScan.readScreen(ctx.applicationContext, file) else PhotoScan.read(ctx.applicationContext, file)
+    }
+
+    /**
+     * Reads a picture of the screen in the background. It is written to [file] first, to be read like a
+     * photo (and once more, should Android end the app meanwhile), and deleted afterwards.
+     */
+    fun readScreen(ctx: Context, picture: Bitmap, file: File) = work(R.string.screen_unreadable, { file.delete() }) {
+        file.parentFile?.mkdirs()
+        // A picture straight from the graphics memory is copied first; compressing reads its pixels.
+        val plain = if (picture.config == Bitmap.Config.HARDWARE) picture.copy(Bitmap.Config.ARGB_8888, false) else picture
+        file.outputStream().use { plain.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        PhotoScan.readScreen(ctx.applicationContext, file)
+    }
 
     /**
      * Reads what another app passed on or what was picked: [uris] are copied into the cache first,
@@ -679,7 +738,11 @@ class PhotoModel : ViewModel() {
     fun store(ctx: Context, title: String, note: String) {
         val app = ctx.applicationContext
         val picked = dates.filter { it.chosen }
-        val mark = if (source == Source.CAMERA) Store.PHOTO_MARK else Store.FILE_MARK
+        val mark = when (source) {
+            Source.CAMERA -> Store.PHOTO_MARK
+            Source.SCREEN -> Store.SCREEN_MARK
+            else -> Store.FILE_MARK
+        }
         stage = Stage.SAVING
         busy = true
         Thread {

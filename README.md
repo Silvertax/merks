@@ -56,6 +56,20 @@ Someone sent you the appointment as a picture, a PDF or a message? In that app t
 
 Merks reads a copy and deletes it afterwards; the original stays where it is. The entry notes that it was taken from a file or message.
 
+## Appointments from the screen
+
+Something on the screen should go into the calendar: a chat message, a mail, a web page? Take a screenshot and share it with Merks. A screenshot is read as the screen it shows: without the status bar and the navigation bar, dark mode turned light for reading, and the time beside each chat message left out, as it is when the message was sent. A message such as "Can you make it Friday at 3?" is understood like something said. The title is whose chat it is, or who sent the mail, and each entry keeps the message its date came from.
+
+### Read the screen with a long press
+
+On a rooted phone with Android 15 or newer, pressing and holding the bar at the bottom (with buttons: Home) can read the screen straight away, instead of starting Circle to Search. Which app that long press starts, Android takes from a setting inside the system, so a small module changes it:
+
+1. Download `merks-screen-search.zip` from the [latest release](https://github.com/Silvertax/merks/releases/latest) and install it in KernelSU or Magisk.
+2. Restart the phone.
+3. Press and hold the bar at the bottom: Merks opens, reads what was on the screen and shows the appointments to check.
+
+The module switches the long press on, should it have been switched off for Circle to Search. Its "Action" button in the root manager switches it off and on again and shows whether it reaches Merks; if not yet, restarting once more helps. Removing the module gives the long press back to Circle to Search as it was. A screen that keeps itself out of screenshots, as banking apps do, cannot be read. Settings → Appointments from the screen shows whether the long press is set up. What the module does is in [root/screen-search](root/screen-search).
+
 ## Calendar and reminders
 
 Appointments go into your phone's calendar, so you see them there too. For anyone who keeps their appointments in Merks and never opens the phone's calendar: switch on Settings → Merks as the calendar. Appointments then stay in Merks only, and Merks reminds you of them. The appointments already in the phone's calendar can be taken out of it in the same step, so the calendar app does not remind you as well. Switched off again, the appointments that are only in Merks can go into the calendar.
@@ -101,7 +115,7 @@ No ads, no tracking, no account. Your entries stay on your phone and in your cal
 
 - Speech recognition is done by the recognizer installed on your phone.
 - When you open the app (unless switched off in the settings) or tap "Check for updates now", it asks GitHub for the latest version; only on "Update now" it downloads that version from the GitHub release. No personal data is sent.
-- Photos, and copies of pictures, files and messages passed on to Merks, are read on the phone and deleted right after. Only if you enter an AI key, the spoken text, the photo or what was passed on is sent to Anthropic to be sorted and read; calendar files never are.
+- Photos, pictures of the screen, and copies of pictures, files and messages passed on to Merks, are read on the phone and deleted right after. Only if you enter an AI key, the spoken text, the photo, the picture of the screen or what was passed on is sent to Anthropic to be sorted and read; calendar files never are.
 
 The full [privacy policy](PRIVACY.md), in English and German.
 

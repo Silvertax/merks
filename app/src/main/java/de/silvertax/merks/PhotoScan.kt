@@ -6,8 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Point
 import android.graphics.pdf.PdfRenderer
+import android.hardware.display.DisplayManager
 import android.os.ParcelFileDescriptor
+import android.view.Display
 import androidx.annotation.VisibleForTesting
 import com.googlecode.tesseract.android.TessBaseAPI
 import de.silvertax.merks.parse.AiParser
@@ -20,6 +23,7 @@ import de.silvertax.merks.parse.PhotoFind
 import de.silvertax.merks.parse.PhotoReader
 import de.silvertax.merks.parse.Pixels
 import de.silvertax.merks.parse.PlanReader
+import de.silvertax.merks.parse.ScreenReader
 import de.silvertax.merks.parse.RuleParser
 import de.silvertax.merks.parse.RuleParserEn
 import java.io.ByteArrayOutputStream
@@ -66,12 +70,20 @@ object PhotoScan {
          */
         fun words(ctx: Context, picture: Bitmap, german: Boolean, pass: Int): List<OcrWord>
 
-        fun ai(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId): AiPhotoResult
+        /** The AI's reading of the pictures; [screen] when they show the phone's screen, not paper. */
+        fun ai(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId, screen: Boolean): AiPhotoResult
 
         fun aiText(key: String, model: String, text: String, now: LocalDateTime, zone: ZoneId): AiPhotoResult
 
         /** The first [max] pages of the PDF in [file] as pictures in [dir]; empty when it cannot be opened. */
         fun pages(file: File, dir: File, maxSide: Int, max: Int): List<File>
+
+        /**
+         * When the picture in [file] is as large as this phone's screen, so a picture of the screen,
+         * the parts of its height the status bar at the top and the navigation bar at the bottom take;
+         * otherwise null.
+         */
+        fun screenBars(ctx: Context, file: File): Pair<Float, Float>? = null
     }
 
     @VisibleForTesting
@@ -137,12 +149,16 @@ object PhotoScan {
     /** Reads the photo in [file]. */
     fun read(ctx: Context, file: File): PhotoFind = read(ctx, listOf(file))
 
+    /** Reads the picture of the screen in [file], as the phone passes it on a long press on the bar at the bottom. */
+    fun readScreen(ctx: Context, file: File): PhotoFind = read(ctx, listOf(file), screen = true)
+
     /**
      * Reads the pictures in [files]: photos and the pages of PDFs. Throws [Unreadable] when nothing
      * can be opened or the phone cannot read text; otherwise returns what was found, possibly
-     * without any date.
+     * without any date. A picture of the screen ([screen], or a screenshot passed on) is read without
+     * the bars at its top and bottom, and by the rules for what screens show.
      */
-    fun read(ctx: Context, files: List<File>): PhotoFind {
+    fun read(ctx: Context, files: List<File>, screen: Boolean = false): PhotoFind {
         val pictures = files.flatMap { f ->
             if (runCatching { contentOf(f) }.getOrNull() == Content.PDF) {
                 parts.pages(f, File(f.parentFile, f.name + "-pages").apply { mkdirs() }, READ_SIDE, MAX_PAGES)
@@ -151,8 +167,14 @@ object PhotoScan {
             }
         }.take(MAX_PICTURES)
         if (pictures.isEmpty()) throw Unreadable(R.string.photo_file_unreadable)
+        val bars = pictures.singleOrNull()?.let { runCatching { parts.screenBars(ctx, it) }.getOrNull() }
+        val asScreen = screen || bars != null
         // One picture is opened once for both readings; several one after the other, to spare memory.
-        val single = if (pictures.size == 1) parts.load(pictures[0], READ_SIDE, READ_SIDE_MIN) ?: throw Unreadable(R.string.photo_unreadable) else null
+        val single = if (pictures.size == 1) {
+            parts.load(pictures[0], READ_SIDE, READ_SIDE_MIN)?.let { if (asScreen) screenReady(it, bars) else it } ?: throw Unreadable(R.string.photo_unreadable)
+        } else {
+            null
+        }
         fun open(f: File): Bitmap? = single ?: parts.load(f, READ_SIDE, READ_SIDE_MIN)
         fun done(b: Bitmap) {
             if (b !== single) b.recycle()
@@ -160,11 +182,11 @@ object PhotoScan {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
         val small = lazy { pictures.mapNotNull { f -> open(f)?.let { b -> jpeg(b, AI_SIDE).also { done(b) } } } }
-        val ai = Store.askAi(ctx) { key, model -> parts.ai(key, model, small.value, now, zone) }?.find
+        val ai = Store.askAi(ctx) { key, model -> parts.ai(key, model, small.value, now, zone, asScreen) }?.find
         if (ai != null && ai.dates.isNotEmpty()) return marked(ctx, ai, pictures, ::open, ::done, now)
         // The AI saw no date (or could not be asked): the phone has a look of its own.
         val offline = try {
-            offline(ctx, pictures, ::open, ::done, now)
+            offline(ctx, pictures, ::open, ::done, now, asScreen)
         } catch (e: Throwable) {
             // Native code that does not load on this phone, or recognition data that cannot be unpacked.
             if (ai != null) return ai
@@ -173,26 +195,30 @@ object PhotoScan {
         return if (offline.dates.isEmpty() && ai != null) ai else offline
     }
 
-    private fun offline(ctx: Context, pictures: List<File>, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, now: LocalDateTime): PhotoFind {
+    private fun offline(ctx: Context, pictures: List<File>, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, now: LocalDateTime, screen: Boolean): PhotoFind {
         val german = Lang.isGerman(ctx)
         fun read(f: File, pass: Int) = open(f)?.let { b -> parts.text(ctx, b, german, pass).also { done(b) } }
         fun readAll(pass: Int) = pictures.mapNotNull { read(it, pass) }.joinToString("\n\n")
+        fun found(t: String) = if (screen) ScreenReader.read(t, now, german) else PhotoReader.read(t, now)
         val texts = pictures.map { read(it, 1) }
         val text = texts.filterNotNull().joinToString("\n\n")
         // A weekly plan is a table: read as one text, its columns get mixed. So it is read once more,
-        // word by word with their places, and put back together column by column.
-        val plans = pictures.zip(texts).mapNotNull { (f, t) -> if (t != null && PlanReader.looksLikePlan(t)) plan(ctx, f, t, open, done, german, now) else null }
+        // word by word with their places, and put back together column by column. A chat with the
+        // time beside each message is none.
+        fun isPlan(t: String) = PlanReader.looksLikePlan(if (screen) ScreenReader.withoutSentTimes(t) else t)
+        val plans = pictures.zip(texts).mapNotNull { (f, t) -> if (t != null && isPlan(t)) plan(ctx, f, t, open, done, german, now) else null }
         if (plans.isNotEmpty()) return merged(plans).copy(text = text)
-        val first = PhotoReader.read(text, now)
+        val first = found(text)
         if (first.dates.isNotEmpty()) return first
         // Read once more the other way: columns kept apart, another threshold for the light.
-        val second = PhotoReader.read(readAll(2), now)
+        val second = found(readAll(2))
         val upright = when {
             second.dates.isNotEmpty() -> second
             second.text.length > first.text.length -> second
             else -> first
         }
-        if (upright.dates.isNotEmpty() || pictures.size != 1 || plainWords(text)) return upright
+        // A screen is always upright.
+        if (upright.dates.isNotEmpty() || pictures.size != 1 || screen || plainWords(text)) return upright
         return turned(ctx, pictures[0], open, done, german, now) ?: upright
     }
 
@@ -262,6 +288,51 @@ object PhotoScan {
         } finally {
             done(picture)
         }
+    }
+
+    /**
+     * A picture of the screen made ready for reading: without the status bar and the navigation bar
+     * ([bars], parts of its height), whose clock and icons are read as scraps, and dark mode turned
+     * light, as dark letters on light ground read far better. [picture] is recycled when a new one is made.
+     */
+    @VisibleForTesting
+    fun screenReady(picture: Bitmap, bars: Pair<Float, Float>?): Bitmap {
+        var out = picture
+        if (bars != null) {
+            val top = (picture.height * bars.first).toInt().coerceAtLeast(0)
+            val bottom = (picture.height * bars.second).toInt().coerceAtLeast(0)
+            if (top + bottom in 1 until picture.height / 2) out = Bitmap.createBitmap(picture, 0, top, picture.width, picture.height - top - bottom)
+        }
+        if (dark(out)) {
+            val light = inverted(out)
+            if (out !== picture) out.recycle()
+            out = light
+        }
+        if (out !== picture) picture.recycle()
+        return out
+    }
+
+    /** Whether most of [picture] is dark, as a screen in dark mode is: every eighth pixel of every eighth row. */
+    private fun dark(picture: Bitmap): Boolean {
+        val row = IntArray(picture.width)
+        var dark = 0
+        var all = 0
+        for (y in 0 until picture.height step 8) {
+            picture.getPixels(row, 0, picture.width, 0, y, picture.width, 1)
+            for (x in row.indices step 8) {
+                val c = row[x]
+                if (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114 < 128_000) dark++
+                all++
+            }
+        }
+        return dark * 2 > all
+    }
+
+    private fun inverted(picture: Bitmap): Bitmap {
+        val px = IntArray(picture.width * picture.height)
+        picture.getPixels(px, 0, picture.width, 0, 0, picture.width, picture.height)
+        for (i in px.indices) px[i] = px[i] xor 0x00ffffff
+        return Bitmap.createBitmap(px, picture.width, picture.height, Bitmap.Config.ARGB_8888)
     }
 
     /** The picture a third of its size, as pixels: enough to see the colour of a highlighter. */
@@ -404,11 +475,31 @@ object PhotoScan {
             }
         }
 
-        override fun ai(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId): AiPhotoResult =
-            AiParser.readPhoto(key, model, jpegs, now, zone)
+        override fun ai(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId, screen: Boolean): AiPhotoResult =
+            AiParser.readPhoto(key, model, jpegs, now, zone, screen)
 
         override fun aiText(key: String, model: String, text: String, now: LocalDateTime, zone: ZoneId): AiPhotoResult =
             AiParser.readText(key, model, text, now, zone)
+
+        // The heights of the bars are none of Android's public resources: found by their names.
+        @SuppressLint("DiscouragedApi")
+        override fun screenBars(ctx: Context, file: File): Pair<Float, Float>? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, bounds)
+            val w = bounds.outWidth
+            val h = bounds.outHeight
+            if (w <= 0 || h <= 0) return null
+            val display = ctx.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY) ?: return null
+            // The whole screen, bars included, as a screenshot holds it.
+            @Suppress("DEPRECATION")
+            val size = Point().also { display.getRealSize(it) }
+            if (!((w == size.x && h == size.y) || (w == size.y && h == size.x))) return null
+            fun bar(name: String): Int {
+                val id = ctx.resources.getIdentifier(name, "dimen", "android")
+                return if (id == 0) 0 else ctx.resources.getDimensionPixelSize(id)
+            }
+            return bar("status_bar_height").toFloat() / h to bar("navigation_bar_height").toFloat() / h
+        }
 
         /** Each page drawn on white, its longer side [maxSide] pixels: sharp print, which reads well. */
         override fun pages(file: File, dir: File, maxSide: Int, max: Int): List<File> {
