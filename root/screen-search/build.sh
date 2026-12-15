@@ -32,10 +32,10 @@ fi
 
 mkdir -p "$WORK/module"
 cp -R "$HERE/module/." "$WORK/module/"
-# Overlays are only looked for on /product, /vendor and the like, not on /system itself. The managers
-# put what is under system/product onto /product, wherever the phone keeps it.
-mkdir -p "$WORK/module/system/product/overlay"
-cp "$WORK/MerksScreenSearch.apk" "$WORK/module/system/product/overlay/MerksScreenSearch.apk"
+# Overlays are only looked for on /product, /system_ext, /vendor and the like, not on /system itself;
+# /system_ext comes last, so its overlays win. The managers put system/system_ext onto /system_ext.
+mkdir -p "$WORK/module/system/system_ext/overlay"
+cp "$WORK/MerksScreenSearch.apk" "$WORK/module/system/system_ext/overlay/MerksScreenSearch.apk"
 rm -f "$OUT"
 (cd "$WORK/module" && zip -q -r -X "$OUT" META-INF module.prop common.sh customize.sh service.sh action.sh uninstall.sh system)
 echo "$OUT"

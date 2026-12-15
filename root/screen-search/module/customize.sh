@@ -17,9 +17,7 @@ else
 fi
 merks_switch_on
 if merks_ensure; then merks_restart_launcher; fi
-if [ "$(cmd overlay lookup --user 0 android "$RES" 2>/dev/null)" = "$MERKS" ]; then
-  ui_print "- Ready: hold the bar at the bottom. Bereit: lange auf die Leiste unten drücken."
-else
-  ui_print "- Restart the phone, then hold the bar at the bottom."
-  ui_print "- Handy neu starten, dann lange auf die Leiste unten drücken."
-fi
+# The system takes the overlay only after a restart; until then it is told directly, for two minutes.
+merks_tell_system
+ui_print "- Try it now: hold the bar at the bottom. To keep it, restart the phone."
+ui_print "- Gleich ausprobieren: lange auf die Leiste unten drücken. Damit es bleibt, Handy neu starten."

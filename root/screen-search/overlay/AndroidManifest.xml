@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Overlays the system's own resources ("android"): which app the long press on the bar at the bottom
-    starts. Changeable (not static), so that the module can put it above the overlay that names the
-    Google app, and switch it off again.
+    starts. Static, so that it is in place from the start of the phone: the system reads that setting
+    from the resources the start sets up, which an overlay switched on later does not reach. Placed on
+    /system_ext, the last partition, and with a high priority, it comes above the overlay that names
+    the Google app.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="de.silvertax.merks.screensearch">
@@ -11,5 +13,8 @@
         android:hasCode="false"
         android:label="Merks: read the screen" />
 
-    <overlay android:targetPackage="android" />
+    <overlay
+        android:isStatic="true"
+        android:priority="1000000"
+        android:targetPackage="android" />
 </manifest>
