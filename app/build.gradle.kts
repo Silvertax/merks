@@ -33,8 +33,8 @@ android {
         applicationId = "de.silvertax.merks"
         minSdk = 26
         targetSdk = 36
-        versionCode = 42
-        versionName = "0.20.0"
+        versionCode = 43
+        versionName = "0.21.0"
         // Reading photos is native code. Phones need only these two; x86 devices run them translated.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -53,7 +53,7 @@ android {
 
     sourceSets {
         getByName("play") {
-            manifest.srcFile("src/store/AndroidManifest.xml")
+            manifest.srcFile("src/play/AndroidManifest.xml")
             res.srcDir("src/store/res")
         }
         if (fdroid) {

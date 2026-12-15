@@ -595,19 +595,54 @@ class AppSmokeTest {
         assertEquals(5, chooser.findViewById<android.view.ViewGroup>(R.id.widget_choices)!!.childCount)
     }
 
-    /** Appointments from the screen: a shared screenshot works on every phone, the long press with the module. */
-    @Test fun settingsExplainHowToReadTheScreen() {
+    /** Appointments from the screen: every way there is, whether it is set up, and where to set it up. */
+    @Test fun settingsShowTheWaysToReadTheScreen() {
         val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        assertEquals(
-            "Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.",
-            settings.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString(),
-        )
-        settings.findViewById<View>(R.id.row_screen).performClick()
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        assertTrue(dialog.isShowing)
-        dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        fun hint() = settings.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString()
+        assertEquals("Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.", hint())
+
+        fun ways(): android.view.ViewGroup {
+            settings.findViewById<View>(R.id.row_screen).performClick()
+            val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            assertTrue(dialog.isShowing)
+            return dialog.findViewById(R.id.screen_ways)!!
+        }
+        fun text(row: View) = row.findViewById<android.widget.TextView>(R.id.choice_title).text.toString() + " | " +
+            row.findViewById<android.widget.TextView>(R.id.choice_text).text.toString()
+        val rows = ways()
+        assertEquals(4, rows.childCount)
+        assertTrue(text(rows.getChildAt(0)), text(rows.getChildAt(0)).startsWith("Bildschirmfoto teilen | "))
+        assertTrue(text(rows.getChildAt(1)), text(rows.getChildAt(1)).startsWith("Ein-Taste gedrückt halten | "))
+        assertTrue(text(rows.getChildAt(1)), text(rows.getChildAt(1)).endsWith("Tippen, um es einzurichten."))
+        assertTrue(text(rows.getChildAt(2)), text(rows.getChildAt(2)).startsWith("Beide Lautstärketasten gedrückt halten | "))
+        assertTrue(text(rows.getChildAt(3)), text(rows.getChildAt(3)).startsWith("Lange auf die Leiste unten drücken | "))
+
+        // Each opens the page of the system where it is set up.
+        rows.getChildAt(1).performClick()
+        assertEquals(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS, shadowOf(settings).nextStartedActivity.action)
+        ways().getChildAt(2).performClick()
+        val access = shadowOf(settings).nextStartedActivity
+        assertEquals("android.settings.ACCESSIBILITY_DETAILS_SETTINGS", access.action)
+        assertEquals("de.silvertax.merks/de.silvertax.merks.ScreenAccess", access.getStringExtra(android.content.Intent.EXTRA_COMPONENT_NAME))
+        ways().getChildAt(3).performClick()
         assertEquals(ScreenSearch.GUIDE_URL, shadowOf(settings).nextStartedActivity.dataString)
+
+        // Set up in the system's settings: said so, on coming back.
+        shadowOf(app.getSystemService(android.app.role.RoleManager::class.java)).addHeldRole(android.app.role.RoleManager.ROLE_ASSISTANT)
+        android.provider.Settings.Secure.putString(
+            app.contentResolver,
+            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            "com.example.other/.Service:de.silvertax.merks/de.silvertax.merks.ScreenAccess",
+        )
+        Robolectric.buildActivity(SettingsActivity::class.java).setup().get().let { again ->
+            assertEquals(
+                "Eingerichtet: Ein-Taste, Lautstärketasten. Ein Bildschirmfoto teilen geht auch.",
+                again.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString(),
+            )
+        }
+        val set = ways()
+        assertTrue(text(set.getChildAt(1)), text(set.getChildAt(1)).endsWith("Eingerichtet."))
+        assertTrue(text(set.getChildAt(2)), text(set.getChildAt(2)).endsWith("Eingerichtet."))
     }
 
     /** A home screen that adds the button: nothing to explain. */

@@ -418,8 +418,23 @@
     <string name="read_from_screen">Read from the screen: “%1$s”</string>
     <string name="settings_screen">Appointments from the screen</string>
     <string name="settings_screen_share">Share a screenshot with Merks, and it reads the appointments on it.</string>
-    <string name="settings_screen_on">Press and hold the bar at the bottom, and Merks reads the appointments on the screen.</string>
     <string name="settings_screen_off">Almost done: the long press on the bar is still switched off. Tap “Action” on the Merks module in your root manager.</string>
-    <string name="settings_screen_how">Two ways:\n\n• Take a screenshot and share it with Merks. This works on every phone.\n\n• Press and hold the bar at the bottom (with buttons: Home), where “Circle to Search” would start. This needs Android 15 or newer, root and the module “Merks: read the screen” for KernelSU or Magisk. The guide says how.</string>
-    <string name="settings_screen_guide">Guide</string>
+    <string name="screen_unreadable_assistant">The screen could not be read. Is “Use screenshot” on in the digital assistant’s settings? Some apps, such as banking apps, keep their screen out of pictures.</string>
+    <string name="screen_access_label">Merks: read the screen</string>
+    <string name="screen_access_description">With its shortcut, such as holding both volume keys or the accessibility button, Merks takes a picture of the screen and reads the appointments on it. Otherwise Merks sees nothing of the screen. The picture is read on the phone and deleted right after; only with an AI key of your own is it sent to Anthropic to be read.</string>
+    <string name="screen_ways_intro">Merks reads what is on the screen and turns it into appointments to check. These are the ways:</string>
+    <string name="screen_way_share">Share a screenshot</string>
+    <string name="screen_way_share_text">Take a screenshot and share it with Merks. Works on every phone.</string>
+    <string name="screen_way_assistant">Hold the power button</string>
+    <string name="screen_way_assistant_text">Or swipe up from a bottom corner, or hold Home with buttons: however the phone starts its assistant. For this, choose Merks as the digital assistant; Google Assistant or Gemini are then no longer there.</string>
+    <string name="screen_way_shortcut">Hold both volume keys</string>
+    <string name="screen_way_shortcut_text">Or tap the accessibility button. For this, switch on “Merks: read the screen” and its shortcut in the accessibility settings. The assistant stays as it is.</string>
+    <string name="screen_way_bar">Press and hold the bar at the bottom</string>
+    <string name="screen_way_bar_text">Instead of Circle to Search. Needs root and the Merks module; the guide explains it.</string>
+    <string name="screen_way_ready">Set up.</string>
+    <string name="screen_way_set_up">Tap to set it up.</string>
+    <string name="screen_way_name_assistant">power button</string>
+    <string name="screen_way_name_shortcut">volume keys</string>
+    <string name="screen_way_name_bar">bar at the bottom</string>
+    <string name="settings_screen_ready">Set up: %1$s. Sharing a screenshot works as well.</string>
 </resources>

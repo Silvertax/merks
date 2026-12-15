@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Google Play version and the F-Droid build (see app/build.gradle.kts): the store brings the
-     updates, so the app may not install any itself. -->
+<!-- The F-Droid build (see app/build.gradle.kts): the store brings the updates, so the app may not
+     install any itself. The Google Play version has its own (src/play). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

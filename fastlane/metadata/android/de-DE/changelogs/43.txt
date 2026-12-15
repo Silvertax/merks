@@ -1,0 +1,2 @@
+• Bildschirm lesen mit einer Geste, ohne Root: Mit Merks als digitalem Assistenten die Ein-Taste gedrückt halten oder von einer unteren Ecke wischen. Außerhalb von Google Play auch mit dem Kurzbefehl der Bedienungshilfen: beide Lautstärketasten gedrückt halten.
+• Einstellungen → Termine vom Bildschirm zeigt alle Wege, ob sie eingerichtet sind, und öffnet die passende Systemseite.

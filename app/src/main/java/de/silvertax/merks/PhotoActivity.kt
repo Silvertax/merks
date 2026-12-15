@@ -166,7 +166,7 @@ class PhotoActivity : MerksActivity() {
         val (uris, text) = passedOn(intent)
         val shared = intent.action in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         when {
-            intent.action == ACTION_SCREEN_SEARCH -> readScreen()
+            intent.action == ACTION_SCREEN_SEARCH || intent.action == ACTION_READ_SCREEN -> readScreen()
             uris.isNotEmpty() || text != null -> {
                 model.source = if (uris.isEmpty()) PhotoModel.Source.TEXT else PhotoModel.Source.FILE
                 model.uris = uris
@@ -186,15 +186,23 @@ class PhotoActivity : MerksActivity() {
     }
 
     /**
-     * A long press on the bar at the bottom, where the phone is set up to hand that to Merks instead of
-     * its own screen search: the phone passes on a picture of the screen as it was, which is read.
+     * A picture of the screen as it was, to be read: from the long press on the bar at the bottom,
+     * where the phone is set up to hand that to Merks instead of its own screen search, or from Merks
+     * as the assistant or from its accessibility shortcut ([readScreenIntent]).
      */
     private fun readScreen() {
         model.source = PhotoModel.Source.SCREEN
-        val picture = IntentCompat.getParcelableExtra(intent, EXTRA_SCREENSHOT, Bitmap::class.java)
+        val bar = intent.action == ACTION_SCREEN_SEARCH
+        val picture = if (bar) {
+            IntentCompat.getParcelableExtra(intent, EXTRA_SCREENSHOT, Bitmap::class.java)
+        } else {
+            ScreenSearch.take(intent.getLongExtra(EXTRA_SCREEN_KEY, 0L))
+        }
         if (picture == null) {
-            // A screen that keeps itself out of screenshots, as banking apps do, comes without a picture.
-            model.fail(R.string.screen_unreadable)
+            // A screen that keeps itself out of screenshots, as banking apps do, comes without a picture;
+            // the assistant gets none also when "Use screenshot" is off.
+            val assistant = !bar && intent.getStringExtra(EXTRA_SCREEN_WAY) == ScreenSearch.Way.ASSISTANT.name
+            model.fail(if (assistant) R.string.screen_unreadable_assistant else R.string.screen_unreadable)
             return
         }
         File(cacheDir, PHOTO_DIR).apply { mkdirs() }.listFiles()?.forEach { it.delete() }
@@ -587,6 +595,17 @@ class PhotoActivity : MerksActivity() {
          */
         const val ACTION_SCREEN_SEARCH = "android.app.contextualsearch.action.LAUNCH_CONTEXTUAL_SEARCH"
         const val EXTRA_SCREENSHOT = "android.app.contextualsearch.extra.SCREENSHOT"
+
+        /** A picture of the screen from Merks as the assistant or from its accessibility shortcut. */
+        const val ACTION_READ_SCREEN = "de.silvertax.merks.action.READ_SCREEN"
+        private const val EXTRA_SCREEN_KEY = "screen_key"
+        private const val EXTRA_SCREEN_WAY = "screen_way"
+
+        /** Opens the photo screen to read [picture], taken on the [way] it came; null when none came. */
+        fun readScreenIntent(ctx: Context, picture: Bitmap?, way: ScreenSearch.Way): Intent =
+            Intent(ctx, PhotoActivity::class.java).setAction(ACTION_READ_SCREEN)
+                .putExtra(EXTRA_SCREEN_KEY, picture?.let { ScreenSearch.handOver(it) } ?: 0L)
+                .putExtra(EXTRA_SCREEN_WAY, way.name)
         private const val DAY = "photo_day"
         private const val TIME = "photo_time"
         private const val CLOSE_AFTER_MS = 10_000L

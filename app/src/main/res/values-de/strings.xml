@@ -410,8 +410,23 @@
     <string name="read_from_screen">Vom Bildschirm gelesen: „%1$s“</string>
     <string name="settings_screen">Termine vom Bildschirm</string>
     <string name="settings_screen_share">Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.</string>
-    <string name="settings_screen_on">Lange auf die Leiste unten drücken, und Merks liest die Termine auf dem Bildschirm.</string>
     <string name="settings_screen_off">Fast fertig: Der lange Druck auf die Leiste ist noch ausgeschaltet. Im Root-Manager beim Merks-Modul auf „Aktion“ tippen.</string>
-    <string name="settings_screen_how">Zwei Wege:\n\n• Ein Bildschirmfoto machen und mit Merks teilen. Das geht auf jedem Handy.\n\n• Lange auf die Leiste unten drücken (bei Tasten: Home), wo sonst „Circle to Search“ startet. Dafür braucht es Android 15 oder neuer, Root und das Modul „Merks: Bildschirm lesen“ für KernelSU oder Magisk. Die Anleitung erklärt es.</string>
-    <string name="settings_screen_guide">Anleitung</string>
+    <string name="screen_unreadable_assistant">Der Bildschirm ließ sich nicht lesen. Ist beim digitalen Assistenten „Screenshot verwenden“ eingeschaltet? Manche Apps, etwa die der Bank, lassen keine Bilder von ihrem Bildschirm zu.</string>
+    <string name="screen_access_label">Merks: Bildschirm lesen</string>
+    <string name="screen_access_description">Mit dem Kurzbefehl, etwa beide Lautstärketasten gedrückt halten oder die Bedienungshilfen-Taste, macht Merks ein Bild vom Bildschirm und liest die Termine darauf. Sonst sieht Merks nichts vom Bildschirm. Das Bild wird auf dem Handy gelesen und gleich gelöscht; nur mit einem eigenen KI-Schlüssel geht es zum Lesen an Anthropic.</string>
+    <string name="screen_ways_intro">Merks liest, was auf dem Bildschirm steht, und macht Termine zum Prüfen daraus. Diese Wege gibt es:</string>
+    <string name="screen_way_share">Bildschirmfoto teilen</string>
+    <string name="screen_way_share_text">Ein Bildschirmfoto machen und mit Merks teilen. Geht auf jedem Handy.</string>
+    <string name="screen_way_assistant">Ein-Taste gedrückt halten</string>
+    <string name="screen_way_assistant_text">Oder von einer unteren Ecke nach oben wischen, bei Tasten Home gedrückt halten: je nachdem, wie das Handy seinen Assistenten startet. Dafür Merks als digitalen Assistenten wählen; Google Assistant oder Gemini sind dann nicht mehr da.</string>
+    <string name="screen_way_shortcut">Beide Lautstärketasten gedrückt halten</string>
+    <string name="screen_way_shortcut_text">Oder auf die Bedienungshilfen-Taste tippen. Dafür in den Bedienungshilfen „Merks: Bildschirm lesen“ und seinen Kurzbefehl einschalten. Der Assistent bleibt, wie er ist.</string>
+    <string name="screen_way_bar">Lange auf die Leiste unten drücken</string>
+    <string name="screen_way_bar_text">Statt Circle to Search. Braucht Root und das Merks-Modul; die Anleitung erklärt es.</string>
+    <string name="screen_way_ready">Eingerichtet.</string>
+    <string name="screen_way_set_up">Tippen, um es einzurichten.</string>
+    <string name="screen_way_name_assistant">Ein-Taste</string>
+    <string name="screen_way_name_shortcut">Lautstärketasten</string>
+    <string name="screen_way_name_bar">Leiste unten</string>
+    <string name="settings_screen_ready">Eingerichtet: %1$s. Ein Bildschirmfoto teilen geht auch.</string>
 </resources>

@@ -60,6 +60,13 @@ Merks reads a copy and deletes it afterwards; the original stays where it is. Th
 
 Something on the screen should go into the calendar: a chat message, a mail, a web page? Take a screenshot and share it with Merks. A screenshot is read as the screen it shows: without the status bar and the navigation bar, dark mode turned light for reading, and the time beside each chat message left out, as it is when the message was sent. A message such as "Can you make it Friday at 3?" is understood like something said. The title is whose chat it is, or who sent the mail, and each entry keeps the message its date came from.
 
+### Read the screen with a gesture
+
+Without root, two of Android's own gestures can read the screen straight away. Settings → Appointments from the screen lists them, shows whether they are set up and opens the page of the system where they are switched on.
+
+- **As the digital assistant** (Android 12 or newer): choose Merks as the digital assistant app (Settings → Apps → Default apps). Then however the phone starts its assistant reads the screen: holding the power button, swiping up from a bottom corner, or holding Home with buttons. Merks neither listens nor answers, and Google Assistant or Gemini are not there while Merks is chosen. If nothing is read, check that "Use screenshot" is on in the assistant's settings.
+- **With the accessibility shortcut** (Android 11 or newer, not in the Google Play version): switch on "Merks: read the screen" in the accessibility settings, and its shortcut: holding both volume keys, or the accessibility button on the screen. The assistant stays as it is. Merks gets no accessibility events and sees nothing of the screen but the picture it takes when the shortcut is used. On Android 13 and newer, an app installed from a downloaded file may first have to be allowed: App info → ⋮ → Allow restricted settings.
+
 ### Read the screen with a long press
 
 On a rooted phone with Android 15 or newer, pressing and holding the bar at the bottom (with buttons: Home) can read the screen straight away, instead of starting Circle to Search. Which app that long press starts, Android takes from a setting inside the system, so a small module changes it:
@@ -115,7 +122,7 @@ No ads, no tracking, no account. Your entries stay on your phone and in your cal
 
 - Speech recognition is done by the recognizer installed on your phone.
 - When you open the app (unless switched off in the settings) or tap "Check for updates now", it asks GitHub for the latest version; only on "Update now" it downloads that version from the GitHub release. No personal data is sent.
-- Photos, pictures of the screen, and copies of pictures, files and messages passed on to Merks, are read on the phone and deleted right after. Only if you enter an AI key, the spoken text, the photo, the picture of the screen or what was passed on is sent to Anthropic to be sorted and read; calendar files never are.
+- Photos, pictures of the screen (shared, from the assistant gesture, the accessibility shortcut or the long press), and copies of pictures, files and messages passed on to Merks, are read on the phone and deleted right after. Only if you enter an AI key, the spoken text, the photo, the picture of the screen or what was passed on is sent to Anthropic to be sorted and read; calendar files never are.
 
 The full [privacy policy](PRIVACY.md), in English and German.
 

@@ -68,7 +68,7 @@ class SettingsActivity : MerksActivity() {
         widgets = WidgetPicker(this)
         findViewById<View>(R.id.row_widgets).setOnClickListener { widgets.show() }
         findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
-        findViewById<View>(R.id.row_screen).setOnClickListener { explainScreen() }
+        findViewById<View>(R.id.row_screen).setOnClickListener { ScreenWays(this).show() }
         switchRow(R.id.row_mascot_widget, R.id.mascot_widget, Prefs.mascotInWidgets(this)) { on ->
             Prefs.setMascotInWidgets(this, on)
             ButtonWidget.updateAll(this)
@@ -331,14 +331,24 @@ class SettingsActivity : MerksActivity() {
     /** Back from the page with the permission, or restarted because of it: carry on with the installation. */
     override fun onResume() {
         super.onResume()
-        // Set up with the module meanwhile, or switched on: shown as it is now.
-        findViewById<TextView>(R.id.screen_hint).setText(
-            when {
-                !ScreenSearch.routedHere(this) -> R.string.settings_screen_share
-                ScreenSearch.switchedOn(this) == false -> R.string.settings_screen_off
-                else -> R.string.settings_screen_on
-            },
-        )
+        // Set up meanwhile, in the system's settings or with the module: shown as it is now.
+        val ready = ScreenSearch.ready(this)
+        findViewById<TextView>(R.id.screen_hint).text = when {
+            ready.isNotEmpty() -> getString(
+                R.string.settings_screen_ready,
+                ready.joinToString(", ") {
+                    getString(
+                        when (it) {
+                            ScreenSearch.Way.ASSISTANT -> R.string.screen_way_name_assistant
+                            ScreenSearch.Way.SHORTCUT -> R.string.screen_way_name_shortcut
+                            ScreenSearch.Way.BAR -> R.string.screen_way_name_bar
+                        },
+                    )
+                },
+            )
+            ScreenSearch.routedHere(this) -> getString(R.string.settings_screen_off)
+            else -> getString(R.string.settings_screen_share)
+        }
         val tag = Prefs.pendingUpdate(this) ?: return
         // The explanation is still on the screen; its buttons decide.
         if (allowDialog?.isShowing == true) return
@@ -438,19 +448,6 @@ class SettingsActivity : MerksActivity() {
                 SpeakTileService.Result.FAILED -> explainTile()
             }
         }
-    }
-
-    /** The two ways to appointments from the screen, and the guide for the one that needs root. */
-    private fun explainScreen() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.settings_screen)
-            .setMessage(R.string.settings_screen_how)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNeutralButton(R.string.settings_screen_guide) { _, _ ->
-                // Fails only without any browser.
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ScreenSearch.GUIDE_URL))) }
-            }
-            .show()
     }
 
     private fun explainTile() {

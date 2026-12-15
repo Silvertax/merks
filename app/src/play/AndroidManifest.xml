@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Google Play version: Play brings the updates, so the app may not install any itself; and its
+     rules keep accessibility services for aids, so the shortcut that reads the screen is left out. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+
+    <application>
+        <service
+            android:name="de.silvertax.merks.ScreenAccess"
+            tools:node="remove" />
+    </application>
+</manifest>

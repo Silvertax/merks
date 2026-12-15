@@ -34,4 +34,15 @@ class PlayBuildTest {
         val asks = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
         assertFalse("android.permission.REQUEST_INSTALL_PACKAGES" in asks)
     }
+
+    /** Play's rules keep accessibility services for aids: no shortcut that reads the screen, the assistant stays. */
+    @Test fun noAccessibilityShortcut() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        assertFalse(ScreenSearch.shortcutAvailable(app))
+        assertTrue(ScreenSearch.assistantAvailable(app))
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        settings.findViewById<View>(R.id.row_screen).performClick()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertEquals(3, dialog.findViewById<android.view.ViewGroup>(R.id.screen_ways)!!.childCount)
+    }
 }

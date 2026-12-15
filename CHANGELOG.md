@@ -2,6 +2,15 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.21.0
+
+### New
+
+- **Read the screen with a gesture, without root:**
+  - **as the digital assistant** (Android 12 or newer): with Merks chosen as the digital assistant app, holding the power button, swiping up from a bottom corner or holding Home reads the screen. Merks neither listens nor answers; the phone's speech recognition stays its own.
+  - **with the accessibility shortcut** (Android 11 or newer, not in the Google Play version): holding both volume keys or tapping the accessibility button reads the screen, and the assistant stays as it is. Merks takes a picture of the screen only then and gets nothing else.
+- **Settings → Appointments from the screen** lists every way there is on the phone, shows which are set up and opens the page of the system where each is switched on.
+
 ## 0.20.0
 
 ### New

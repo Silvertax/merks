@@ -874,4 +874,96 @@ class PhotoFlowTest {
         assertTrue(same === light)
         assertEquals(0xfff0f0f0.toInt(), same.getPixel(3, 3))
     }
+
+    private fun screenPicture() = Bitmap.createBitmap(108, 240, Bitmap.Config.ARGB_8888)
+
+    /** Merks as the assistant: the picture the system gives it goes to the photo screen and is read. */
+    @Test fun theAssistantsPictureIsRead() {
+        val parts = Parts(first = chat)
+        PhotoScan.parts = parts
+        val session = ScreenAssistantSession(app)
+        session.onHandleScreenshot(screenPicture())
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(PhotoActivity.ACTION_READ_SCREEN, started.action)
+        assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        val activity = passOn(started, parts)
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertEquals("Termin vom Bildschirm", toolbarTitle(activity))
+        assertEquals("Anna", activity.findViewById<EditText>(R.id.photo_title).text.toString())
+        // Handed over once: a second time there is nothing.
+        assertEquals(PhotoModel.Stage.FAILED, model(passOn(started, Parts(first = chat))).stage)
+    }
+
+    /** Without a picture ("Use screenshot" off, or nothing came in time) the assistant says what to switch on. */
+    @Test fun withoutAPictureTheAssistantSaysWhatToSwitchOn() {
+        val session = ScreenAssistantSession(app)
+        session.onPrepareShow(null, 0)
+        session.onShow(null, 0)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5))
+        val activity = passOn(shadowOf(app).nextStartedActivity, Parts(first = chat))
+        assertEquals(PhotoModel.Stage.FAILED, model(activity).stage)
+        assertTrue(status(activity), status(activity).contains("„Screenshot verwenden“"))
+        // Once only, also when the picture still comes.
+        session.onHandleScreenshot(screenPicture())
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    /** The accessibility shortcut opens the photo screen with its picture, or says there is none. */
+    @Test fun theShortcutsPictureIsRead() {
+        val parts = Parts(first = chat)
+        ScreenAccess.open(app, screenPicture())
+        val activity = passOn(shadowOf(app).nextStartedActivity, parts)
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        ScreenAccess.open(app, null)
+        val none = passOn(shadowOf(app).nextStartedActivity, parts)
+        assertEquals(PhotoModel.Stage.FAILED, model(none).stage)
+        assertTrue(status(none), status(none).startsWith("Der Bildschirm ließ sich nicht lesen."))
+        assertFalse(status(none).contains("Screenshot verwenden"))
+    }
+
+    /** Another app cannot make Merks show a picture meant for the photo screen: it needs the key. */
+    @Test fun aPictureIsHandedOverOnlyWithItsKey() {
+        val picture = screenPicture()
+        val key = ScreenSearch.handOver(picture)
+        assertNull(ScreenSearch.take(0L))
+        assertNull(ScreenSearch.take(key + 1))
+        assertTrue(ScreenSearch.take(key) === picture)
+        assertNull(ScreenSearch.take(key))
+        val stray = passOn(Intent(PhotoActivity.ACTION_READ_SCREEN).setClass(app, PhotoActivity::class.java).putExtra("screen_key", 42L), Parts(first = chat))
+        assertEquals(PhotoModel.Stage.FAILED, model(stray).stage)
+    }
+
+    /** Merks offers itself as the assistant, with a session to read the screen and a recognition nobody uses. */
+    @Test fun merksCanBeTheAssistant() {
+        val pm = app.packageManager
+        val service = pm.queryIntentServices(
+            Intent(android.service.voice.VoiceInteractionService.SERVICE_INTERFACE).setPackage(app.packageName),
+            android.content.pm.PackageManager.GET_META_DATA,
+        ).single().serviceInfo
+        assertEquals(ScreenAssistant::class.java.name, service.name)
+        assertEquals(android.Manifest.permission.BIND_VOICE_INTERACTION, service.permission)
+        val xml = app.resources.getXml(service.metaData.getInt("android.voice_interaction"))
+        val attrs = mutableMapOf<String, String>()
+        while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            if (xml.eventType == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "voice-interaction-service") {
+                for (i in 0 until xml.attributeCount) attrs[xml.getAttributeName(i)] = xml.getAttributeValue(i)
+            }
+        }
+        assertEquals("true", attrs["supportsAssist"])
+        // The classes it names are there, and both services only the system may bind.
+        for (name in listOf("sessionService", "recognitionService")) {
+            val cls = Class.forName(attrs.getValue(name))
+            val info = pm.getServiceInfo(android.content.ComponentName(app, cls), 0)
+            assertFalse(name, info.exported)
+        }
+        assertEquals(
+            android.Manifest.permission.BIND_VOICE_INTERACTION,
+            pm.getServiceInfo(android.content.ComponentName(app, ScreenAssistantSessions::class.java), 0).permission,
+        )
+        // The recognition answers nothing and no app finds it: the phone's own stays in use.
+        assertEquals(
+            emptyList<Any>(),
+            pm.queryIntentServices(Intent(android.speech.RecognitionService.SERVICE_INTERFACE).setPackage(app.packageName), 0),
+        )
+    }
 }

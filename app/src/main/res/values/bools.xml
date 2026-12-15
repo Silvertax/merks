@@ -2,4 +2,11 @@
 <resources>
     <!-- Dark status and navigation bar icons on the light background. -->
     <bool name="light_bars">true</bool>
+    <!--
+        Merks as the digital assistant: from Android 12 on, where the assistant no longer takes over the
+        phone's speech recognition. Switched on in values-v31.
+    -->
+    <bool name="assistant">false</bool>
+    <!-- The accessibility shortcut that reads the screen: from Android 11 on, which can take its picture. -->
+    <bool name="screen_access">false</bool>
 </resources>

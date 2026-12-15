@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The accessibility shortcut that reads the screen (ScreenAccess): it may take a picture of the
+    screen when its shortcut is used, and gets nothing else: no events, no content of the windows.
+    Switched on from Android 11 on only (bools.xml), where the picture can be taken.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRequestAccessibilityButton"
+    android:canRetrieveWindowContent="false"
+    android:canTakeScreenshot="true"
+    android:description="@string/screen_access_description"
+    android:notificationTimeout="0" />
