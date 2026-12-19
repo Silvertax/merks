@@ -16,6 +16,7 @@ import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
 import de.silvertax.merks.parse.RuleParser
 import de.silvertax.merks.parse.RuleParserEn
+import de.silvertax.merks.parse.Yearly
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -35,7 +36,7 @@ class Db(ctx: Context) {
     private val writableDatabase: SQLiteDatabase get() = helper.writableDatabase
     private val readableDatabase: SQLiteDatabase get() = helper.readableDatabase
 
-    private class Helper(app: Context) : SQLiteOpenHelper(app, "merks.db", null, 3) {
+    private class Helper(app: Context) : SQLiteOpenHelper(app, "merks.db", null, 4) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, raw TEXT, " +
@@ -43,11 +44,19 @@ class Db(ctx: Context) {
             )
             addVersion2Columns(db)
             addVersion3Columns(db)
+            addVersion4Columns(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             if (oldVersion < 2) addVersion2Columns(db)
             if (oldVersion < 3) addVersion3Columns(db)
+            if (oldVersion < 4) addVersion4Columns(db)
+        }
+
+        /** The last day of a series (as a day count), and where an entry was taken over from. */
+        private fun addVersion4Columns(db: SQLiteDatabase) {
+            db.execSQL("ALTER TABLE entries ADD COLUMN repeat_until INTEGER")
+            db.execSQL("ALTER TABLE entries ADD COLUMN source TEXT")
         }
 
         private fun addVersion3Columns(db: SQLiteDatabase) {
@@ -93,7 +102,9 @@ class Db(ctx: Context) {
             put("snooze", e.snooze)
             put("repeat_unit", e.repeat?.unit?.name)
             put("repeat_every", e.repeat?.every)
+            put("repeat_until", e.repeat?.until?.toEpochDay())
             put("note", e.note)
+            put("source", e.source)
         },
     )
 
@@ -114,7 +125,9 @@ class Db(ctx: Context) {
                 put("snooze", e.snooze)
                 put("repeat_unit", e.repeat?.unit?.name)
                 put("repeat_every", e.repeat?.every)
+                put("repeat_until", e.repeat?.until?.toEpochDay())
                 put("note", e.note)
+                put("source", e.source)
             },
             "id=?", arrayOf(e.id.toString()),
         )
@@ -122,6 +135,19 @@ class Db(ctx: Context) {
 
     fun delete(id: Long) {
         writableDatabase.delete("entries", "id=?", arrayOf(id.toString()))
+    }
+
+    /** Many changes at once, written together: quicker, and all or nothing. */
+    fun <T> batch(work: () -> T): T {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val result = work()
+            db.setTransactionSuccessful()
+            return result
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun setDone(id: Long, done: Boolean) = update(id, ContentValues().apply { put("done", if (done) 1 else 0) })
@@ -144,6 +170,7 @@ class Db(ctx: Context) {
             while (c.moveToNext()) {
                 val unit = c.getString(col("repeat_unit"))
                 val every = long("repeat_every")?.toInt()
+                val until = long("repeat_until")?.let { LocalDate.ofEpochDay(it) }
                 out += Entry(
                     id = c.getLong(col("id")),
                     kind = Kind.valueOf(c.getString(col("kind"))),
@@ -156,8 +183,9 @@ class Db(ctx: Context) {
                     created = c.getLong(col("created")),
                     done = c.getInt(col("done")) == 1,
                     snooze = long("snooze"),
-                    repeat = if (unit != null && every != null && every >= 1) Repeat(RepeatUnit.valueOf(unit), every) else null,
+                    repeat = if (unit != null && every != null && every >= 1) Repeat(RepeatUnit.valueOf(unit), every, until) else null,
                     note = c.getString(col("note"))?.takeIf { it.isNotBlank() },
+                    source = c.getString(col("source")),
                 )
             }
         }
@@ -339,6 +367,9 @@ object Store {
     /** The same for what was typed by hand. */
     const val TYPED_MARK = "✏️ "
 
+    /** The same for an appointment taken over from a calendar on the phone, with the calendar's name. */
+    const val CALENDAR_MARK = "📅 "
+
     /** Sorts the spoken text: AI when a key is set and the request works, fixed rules otherwise. */
     /** [text] read with the built-in rules only, as it is typed or spoken: quick and without the internet. */
     fun readByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now()): Parsed =
@@ -351,7 +382,8 @@ object Store {
     fun sort(ctx: Context, text: String): Parsed {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
-        askAi(ctx) { key, model -> AiParser.parse(key, model, text, now, zone) }?.parsed?.let { return it }
+        // A birthday the AI left single still comes back every year, as with the built-in rules.
+        askAi(ctx) { key, model -> AiParser.parse(key, model, text, now, zone) }?.parsed?.let { return Yearly.apply(it, timeSaid = !it.allDay) }
         return if (Lang.isGerman(ctx)) RuleParser.parse(text, now) else RuleParserEn.parse(text, now)
     }
 
@@ -395,6 +427,30 @@ object Store {
         return entry
     }
 
+    /**
+     * Saves appointments taken over from the phone's calendars, each with the name of its calendar.
+     * They stay copies: nothing goes into a calendar, and the reminders are Merks's own.
+     */
+    fun takeOver(ctx: Context, items: List<Pair<Taken, String>>): List<Entry> {
+        val zone = ZoneId.systemDefault()
+        val db = Db(ctx)
+        val now = System.currentTimeMillis()
+        fun ms(t: LocalDateTime?) = t?.atZone(zone)?.toInstant()?.toEpochMilli()
+        val saved = db.batch {
+            items.map { (t, calendar) ->
+                val p = t.parsed
+                val draft = Entry(
+                    0, p.kind, p.title, CALENDAR_MARK + calendar, ms(p.start), ms(p.end), p.allDay, null, now,
+                    repeat = p.repeat, note = t.note, source = t.source,
+                )
+                draft.copy(id = db.insert(draft))
+            }
+        }
+        for (e in saved) Scheduler.schedule(ctx, e)
+        Glance.refresh(ctx)
+        return saved
+    }
+
     fun remove(ctx: Context, e: Entry) {
         Scheduler.cancel(ctx, e.id)
         Db(ctx).delete(e.id)
@@ -404,8 +460,8 @@ object Store {
 
     /**
      * Single appointments and reminders whose time is over leave the app by themselves, done or not, so
-     * the list shows only what is still to come. Appointments stay in the phone's calendar, if they went
-     * there: that is where the past belongs. Notes and series stay.
+     * the list shows only what is still to come; so does a series after its last date. Appointments stay
+     * in the phone's calendar, if they went there: that is where the past belongs. Notes and endless series stay.
      */
     fun clearPast(ctx: Context, now: Long = System.currentTimeMillis()): Int {
         val db = Db(ctx)
@@ -449,10 +505,13 @@ object Store {
 
     /**
      * A change made by typing: another text and, when [day] is given, another day and time ([time] null
-     * means the whole day). Kind and series stay as they are; a note that gets a date becomes an
-     * appointment. The calendar entry and the reminders follow.
+     * means the whole day), and how often it comes back. The kind stays; a note that gets a date becomes
+     * an appointment. The calendar entry and the reminders follow.
      */
-    fun edit(ctx: Context, old: Entry, title: String, day: LocalDate?, time: LocalTime?, note: String? = old.note): Entry {
+    fun edit(
+        ctx: Context, old: Entry, title: String, day: LocalDate?, time: LocalTime?, note: String? = old.note,
+        repeat: Repeat? = old.repeat,
+    ): Entry {
         var target = old.copy(title = title.trim().ifEmpty { old.title }, note = note?.trim()?.takeIf { it.isNotEmpty() })
         if (day != null) {
             val zone = ZoneId.systemDefault()
@@ -476,6 +535,8 @@ object Store {
                 snooze = null,
             )
         }
+        // Only what has a date can come back.
+        target = target.copy(repeat = repeat.takeIf { target.start != null })
         return rewrite(ctx, old, target)
     }
 
@@ -510,7 +571,8 @@ object Store {
     private fun rewrite(ctx: Context, current: Entry, target: Entry): Entry {
         Scheduler.cancel(ctx, current.id)
         deleteCalendarEvent(ctx, current.calendarEventId)
-        val calId = if (target.kind == Kind.APPOINTMENT && target.start != null) {
+        // A copy of an appointment from the phone's calendar never goes back into it.
+        val calId = if (target.kind == Kind.APPOINTMENT && target.start != null && target.source == null) {
             insertCalendarEvent(ctx, parsed(target), description(target.raw, target.note))
         } else {
             null
@@ -532,7 +594,8 @@ object Store {
     fun inCalendar(ctx: Context): Int = Db(ctx).all().count { it.calendarEventId != null }
 
     /** How many appointments are only in the app, e.g. from the time Merks was the calendar. */
-    fun onlyInApp(ctx: Context): Int = Db(ctx).all().count { it.kind == Kind.APPOINTMENT && it.start != null && it.calendarEventId == null }
+    fun onlyInApp(ctx: Context): Int =
+        Db(ctx).all().count { it.kind == Kind.APPOINTMENT && it.start != null && it.calendarEventId == null && it.source == null }
 
     /**
      * Takes what Merks put into the phone's calendar out of it again, when Merks becomes the calendar:
@@ -556,7 +619,8 @@ object Store {
         val db = Db(ctx)
         var n = 0
         for (e in db.all()) {
-            if (e.kind != Kind.APPOINTMENT || e.start == null || e.calendarEventId != null) continue
+            // What was taken over from a calendar is there already.
+            if (e.kind != Kind.APPOINTMENT || e.start == null || e.calendarEventId != null || e.source != null) continue
             val calId = insertCalendarEvent(ctx, parsed(e), description(e.raw, e.note)) ?: continue
             db.replace(e.copy(calendarEventId = calId))
             n++
@@ -606,16 +670,28 @@ object Store {
         return null
     }
 
-    fun rrule(r: Repeat): String {
-        if (r.unit == RepeatUnit.WORKDAY) return "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
-        val freq = when (r.unit) {
-            RepeatUnit.DAY -> "DAILY"
-            RepeatUnit.WEEK -> "WEEKLY"
-            RepeatUnit.MONTH -> "MONTHLY"
-            RepeatUnit.YEAR -> "YEARLY"
-            RepeatUnit.WORKDAY -> "WEEKLY"
+    /** The rule the calendar keeps a series by; a series with a last day ends with it ([allDay]: as a date). */
+    fun rrule(r: Repeat, allDay: Boolean = false, zone: ZoneId = ZoneId.systemDefault()): String {
+        val rule = if (r.unit == RepeatUnit.WORKDAY) {
+            "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+        } else {
+            val freq = when (r.unit) {
+                RepeatUnit.DAY -> "DAILY"
+                RepeatUnit.WEEK -> "WEEKLY"
+                RepeatUnit.MONTH -> "MONTHLY"
+                RepeatUnit.YEAR -> "YEARLY"
+                RepeatUnit.WORKDAY -> "WEEKLY"
+            }
+            if (r.every > 1) "FREQ=$freq;INTERVAL=${r.every}" else "FREQ=$freq"
         }
-        return if (r.every > 1) "FREQ=$freq;INTERVAL=${r.every}" else "FREQ=$freq"
+        val until = r.until ?: return rule
+        val end = if (allDay) {
+            until.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+        } else {
+            until.atTime(23, 59, 59).atZone(zone).withZoneSameInstant(ZoneOffset.UTC)
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'"))
+        }
+        return "$rule;UNTIL=$end"
     }
 
     private fun insertCalendarEvent(ctx: Context, p: Parsed, description: String): Long? {
@@ -645,7 +721,7 @@ object Store {
                 put(CalendarContract.Events.DTSTART, startMillis)
                 if (p.repeat != null) {
                     // The calendar wants a duration instead of an end for a series.
-                    put(CalendarContract.Events.RRULE, rrule(p.repeat))
+                    put(CalendarContract.Events.RRULE, rrule(p.repeat, p.allDay))
                     put(CalendarContract.Events.DURATION, if (p.allDay) "P${length.toDays()}D" else "PT${length.seconds}S")
                 } else {
                     put(CalendarContract.Events.DTEND, startMillis + length.toMillis())
@@ -671,8 +747,13 @@ object EntryJson {
         put("created", e.created)
         put("done", e.done)
         e.snooze?.let { put("snooze", it) }
-        e.repeat?.let { put("repeatUnit", it.unit.name); put("repeatEvery", it.every) }
+        e.repeat?.let { r ->
+            put("repeatUnit", r.unit.name)
+            put("repeatEvery", r.every)
+            r.until?.let { put("repeatUntil", it.toString()) }
+        }
         e.note?.let { put("note", it) }
+        e.source?.let { put("source", it) }
     }.toString()
 
     fun read(json: String): Entry? = try {
@@ -690,8 +771,16 @@ object EntryJson {
             created = o.getLong("created"),
             done = o.optBoolean("done"),
             snooze = long("snooze"),
-            repeat = if (o.has("repeatUnit")) Repeat(RepeatUnit.valueOf(o.getString("repeatUnit")), o.getInt("repeatEvery")) else null,
+            repeat = if (o.has("repeatUnit")) {
+                Repeat(
+                    RepeatUnit.valueOf(o.getString("repeatUnit")), o.getInt("repeatEvery"),
+                    if (o.has("repeatUntil")) LocalDate.parse(o.getString("repeatUntil")) else null,
+                )
+            } else {
+                null
+            },
             note = if (o.has("note")) o.getString("note") else null,
+            source = if (o.has("source")) o.getString("source") else null,
         )
     } catch (e: Exception) {
         null

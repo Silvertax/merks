@@ -2,6 +2,19 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.22.0
+
+### New
+
+- **Import appointments** (Settings, or the button on the empty list): the coming appointments of Google Calendar and the other calendars on the phone come into Merks in one go, birthdays included. Merks lists the calendars with how many new appointments each has; Google's holidays and week numbers are not ticked at first. A series stays a series: a weekly one on several days becomes one series per day, one with an end keeps its last day, and one Merks cannot repeat (the second Tuesday of the month) comes as its dates in the coming year. Merks only reads those calendars: nothing there changes, and the copies never go back into them, also when edited in Merks. Done again later, it brings only what is new.
+- **"Repeat" when editing:** how often an entry comes back can be picked by hand: never, daily, on weekdays, weekly, every 2 weeks, monthly or yearly.
+
+### Changed
+
+- **Birthdays come back every year** without saying so: "Grandma's birthday on March 3rd", "Mum's birthday is on May 5th", wedding anniversaries and name days become yearly. A party or a present for one, a round number ("Grandma's 80th birthday") or a time stays a single date. This also works when the day is picked by hand.
+- A series can have an end ("weekly until January 19, 2027"); it then leaves the list after its last date.
+- Reminders are set for the coming 30 days and looked at again every night, so a calendar with many hundreds of appointments does not run into Android's limit of alarms for an app.
+
 ## 0.21.1
 
 ### Fixed

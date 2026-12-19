@@ -91,6 +91,12 @@ class SettingsActivity : MerksActivity() {
         switchRow(R.id.row_compact, R.id.compact, Prefs.compact(this)) { on -> Prefs.setCompact(this, on) }
         setUpPause()
         switchRow(R.id.row_own_calendar, R.id.own_calendar, Prefs.ownCalendar(this)) { on -> ownCalendarChanged(on) }
+        findViewById<View>(R.id.row_import).setOnClickListener { importCalendars() }
+        // Opened for it from the empty list: straight to it, once.
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_IMPORT, false)) {
+            intent.removeExtra(EXTRA_IMPORT)
+            importCalendars()
+        }
         showLeads()
         findViewById<View>(R.id.row_leads).setOnClickListener { chooseLeads() }
         switchRow(R.id.row_next_up, R.id.next_up, Prefs.nextUpNotification(this)) { on ->
@@ -321,7 +327,12 @@ class SettingsActivity : MerksActivity() {
 
     companion object {
         private const val CALENDAR_REQUEST = 7
+        private const val IMPORT_REQUEST = 8
         private const val EXTRA_UPDATE_TAG = "update_tag"
+        private const val EXTRA_IMPORT = "import"
+
+        /** Opens the settings and starts taking over the calendars' appointments: from the empty list. */
+        fun importIntent(ctx: Context): Intent = Intent(ctx, SettingsActivity::class.java).putExtra(EXTRA_IMPORT, true)
 
         /** Opens the settings and installs [info] right away: "Update now" in the list. */
         fun updateIntent(ctx: Context, info: Updater.Info): Intent =
@@ -650,12 +661,79 @@ class SettingsActivity : MerksActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == IMPORT_REQUEST) {
+            if (CalendarImport.canRead(this)) importCalendars() else Toast.makeText(this, R.string.import_permission_needed, Toast.LENGTH_LONG).show()
+            return
+        }
         if (requestCode != CALENDAR_REQUEST) return
         if (Store.hasCalendarPermission(this)) {
             offerJoining()
         } else {
             Toast.makeText(this, R.string.calendar_permission_needed, Toast.LENGTH_LONG).show()
         }
+    }
+
+    /**
+     * "Termine übernehmen": reads the phone's calendars away from the screen, then asks which of them,
+     * with how many new appointments each has. Google's ready-made calendars (holidays and the like)
+     * and hidden ones are not ticked at first.
+     */
+    internal fun importCalendars() {
+        if (!CalendarImport.canRead(this)) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), IMPORT_REQUEST)
+            return
+        }
+        val app = applicationContext
+        val reading = MaterialAlertDialogBuilder(this).setMessage(R.string.import_reading).setCancelable(false).show()
+        Thread {
+            val found = runCatching { CalendarImport.find(app) }.getOrNull()
+            runOnUiThread {
+                reading.dismiss()
+                if (!isDestroyed) chooseCalendars(found)
+            }
+        }.start()
+    }
+
+    private fun chooseCalendars(found: CalendarImport.Found?) {
+        fun tell(text: Int) = MaterialAlertDialogBuilder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).show()
+        when {
+            found == null -> tell(R.string.import_failed)
+            found.calendars.isEmpty() -> tell(R.string.import_no_calendar)
+            found.taken.isEmpty() -> tell(R.string.import_nothing_new)
+            else -> {
+                val cals = found.calendars
+                val names = cals.map { c ->
+                    // Two calendars of the same name (one per account): with the account.
+                    val name = if (cals.count { it.name == c.name } > 1 && c.account != c.name) "${c.name} (${c.account})" else c.name
+                    val n = found.count(c.id)
+                    if (n == 0) getString(R.string.import_calendar_none, name) else resources.getQuantityString(R.plurals.import_calendar_count, n, name, n)
+                }
+                val checked = cals.map { c -> found.count(c.id) > 0 && c.visible && !c.readyMade }.toBooleanArray()
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.import_choose)
+                    .setMultiChoiceItems(names.toTypedArray(), checked) { _, which, on -> checked[which] = on }
+                    .setPositiveButton(R.string.import_go) { _, _ ->
+                        takeOver(found, cals.filterIndexed { i, _ -> checked[i] }.map { it.id }.toSet())
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun takeOver(found: CalendarImport.Found, chosen: Set<Long>) {
+        if (chosen.isEmpty()) return
+        val app = applicationContext
+        Thread {
+            val n = runCatching { CalendarImport.take(app, found, chosen) }.getOrDefault(-1)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val dialog = MaterialAlertDialogBuilder(this).setPositiveButton(android.R.string.ok, null)
+                if (n < 0) dialog.setMessage(R.string.import_failed) else
+                    dialog.setTitle(resources.getQuantityString(R.plurals.import_done, n, n)).setMessage(R.string.import_done_text)
+                dialog.show()
+            }
+        }.start()
     }
 
     /** Calendar work away from the screen, then how many appointments it was. */

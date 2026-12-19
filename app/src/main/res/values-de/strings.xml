@@ -11,6 +11,7 @@
     <string name="widget_manual">Lange auf eine freie Stelle des Startbildschirms drücken, „Widgets“ wählen, „Merks“ suchen und „%1$s“ hinzufügen.</string>
     <string name="empty_title">Noch nichts gemerkt</string>
     <string name="empty_text">Tippe auf „Sprechen“ und sag einfach, was du dir merken willst – zum Beispiel „Morgen um 10 Zahnarzt“. Oder fotografiere eine Terminkarte oder einen Brief.</string>
+    <string name="empty_import">Termine aus dem Kalender übernehmen</string>
 
     <string name="listening">Ich höre zu …</string>
     <string name="stop">Fertig gesprochen</string>
@@ -76,7 +77,9 @@
     <string name="edit_remove_time">Uhrzeit entfernen</string>
     <string name="edit_save">Speichern</string>
     <string name="edit_empty">Bitte einen Text eingeben.</string>
-    <string name="edit_repeats">Wiederholt sich: %1$s. Der gewählte Tag ist das nächste Mal.</string>
+    <string name="edit_repeat">Wiederholen</string>
+    <string name="repeat_never">Nie</string>
+    <string name="edit_series_day">Der gewählte Tag ist das nächste Mal, die Serie geht von dort aus weiter.</string>
     <string name="edit_note_hint">Mit einem Tag wird aus der Notiz ein Termin.</string>
     <string name="share">Teilen</string>
     <string name="share_upcoming">Termine teilen</string>
@@ -192,6 +195,7 @@
     <string name="repeat_every_months">alle %1$d Monate</string>
     <string name="repeat_every_years">alle %1$d Jahre</string>
     <string name="repeat_workdays">werktags (Mo–Fr)</string>
+    <string name="repeat_until">%1$s bis %2$s</string>
 
     <string name="ai_err_bad_name">Ungültiger Modellname.</string>
     <string name="ai_err_key">Schlüssel ungültig (HTTP 401).</string>
@@ -283,6 +287,27 @@
     <string name="own_calendar_join_yes">Eintragen</string>
     <string name="not_now">Nicht jetzt</string>
     <string name="calendar_permission_needed">Ohne Zugriff auf den Kalender bleiben die Termine nur in Merks.</string>
+    <string name="settings_import">Termine übernehmen</string>
+    <string name="settings_import_hint">Aus dem Google-Kalender und anderen Kalendern auf dem Handy, mit Geburtstagen und Serien. Geht auch später noch einmal, ohne doppelte Termine.</string>
+    <string name="import_reading">Die Kalender werden gelesen …</string>
+    <string name="import_choose">Welche Kalender übernehmen?</string>
+    <string name="import_go">Übernehmen</string>
+    <plurals name="import_calendar_count">
+        <item quantity="one">%1$s · %2$d neuer Termin</item>
+        <item quantity="other">%1$s · %2$d neue Termine</item>
+    </plurals>
+    <string name="import_calendar_none">%1$s · nichts Neues</string>
+    <string name="import_no_calendar">Auf dem Handy ist kein Kalender eingerichtet.</string>
+    <string name="import_nothing_new">Nichts Neues: Die kommenden Termine aus den Kalendern sind schon in Merks.</string>
+    <string name="import_failed">Die Kalender ließen sich nicht lesen.</string>
+    <plurals name="import_done">
+        <item quantity="one">%d Termin übernommen</item>
+        <item quantity="other">%d Termine übernommen</item>
+    </plurals>
+    <string name="import_done_text">Im Kalender des Handys bleibt alles, wie es ist. Merks erinnert jetzt auch an diese Termine. Kommen Erinnerungen doppelt, schalte sie im anderen Kalender aus.</string>
+    <string name="import_permission_needed">Ohne Zugriff auf den Kalender kann Merks nichts daraus übernehmen.</string>
+    <string name="taken_from_calendar">Aus dem Kalender „%1$s“ übernommen</string>
+    <string name="untitled_appointment">Termin</string>
     <string name="saved_appointment_own">Termin gemerkt</string>
     <string name="photo_save_own">Eintragen</string>
     <plurals name="own_calendar_leave_text">

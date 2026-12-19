@@ -109,6 +109,66 @@ class AppSmokeTest {
 
     // ---------- Update from an older version ----------
 
+    /** Entries saved with 0.7 to 0.21 (database version 3) keep everything; there is room for an end and an origin. */
+    @Test fun version3DatabaseGetsSeriesEnds() {
+        val old = object : SQLiteOpenHelper(app, "merks.db", null, 3) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, raw TEXT, " +
+                        "start INTEGER, end_ INTEGER, all_day INTEGER, cal_id INTEGER, created INTEGER, " +
+                        "done INTEGER NOT NULL DEFAULT 0, snooze INTEGER, repeat_unit TEXT, repeat_every INTEGER, note TEXT)",
+                )
+            }
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+        }
+        old.writableDatabase.execSQL(
+            "INSERT INTO entries(kind,title,raw,start,end_,all_day,cal_id,created,done,repeat_unit,repeat_every,note) " +
+                "VALUES ('APPOINTMENT','Chor','Jeden Mittwoch Chor',1763024400000,NULL,0,NULL,1762970000000,0,'WEEK',1,'Noten')",
+        )
+        old.close()
+
+        val choir = Db(app).all().single()
+        assertEquals(Repeat(RepeatUnit.WEEK, 1), choir.repeat)
+        assertEquals("Noten", choir.note)
+        assertNull(choir.source)
+        val until = LocalDate.now().plusMonths(2)
+        Db(app).replace(choir.copy(repeat = Repeat(RepeatUnit.WEEK, 1, until), source = "cal:5"))
+        assertEquals(Repeat(RepeatUnit.WEEK, 1, until), Db(app).get(choir.id)!!.repeat)
+        assertEquals("cal:5", Db(app).get(choir.id)!!.source)
+    }
+
+    /** A series with an end says so, and the phone's calendar gets the end in its rule. */
+    @Test fun aSeriesEndIsShownAndWritten() {
+        val r = Repeat(RepeatUnit.WEEK, 1, LocalDate.of(2027, 1, 19))
+        assertEquals("wöchentlich bis 19. Januar 2027", Format.repeatText(app, r))
+        assertEquals("FREQ=WEEKLY;UNTIL=20270119", Store.rrule(r, allDay = true))
+        // Until the end of that day, in UTC.
+        assertEquals("FREQ=WEEKLY;UNTIL=20270119T225959Z", Store.rrule(r, zone = ZoneId.of("Europe/Berlin")))
+        assertEquals("FREQ=YEARLY", Store.rrule(Repeat(RepeatUnit.YEAR, 1)))
+    }
+
+    /**
+     * Alarms only for the coming 30 days, as Android allows an app a few hundred at most; once a night
+     * the alarms are looked at again, so what is further ahead gets its alarm in time.
+     */
+    @Test fun alarmsAreSetForTheComingWeeksOnly() {
+        val soon = LocalDate.now().plusDays(10).atTime(9, 0)
+        val later = LocalDate.now().plusDays(60).atTime(9, 0)
+        val near = Store.save(app, Parsed(Kind.APPOINTMENT, "Bald", soon, null, false), "x")
+        assertEquals(1, alarms.scheduledAlarms.size)
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Später", later, null, false), "x")
+        val lookAhead = alarms.scheduledAlarms.filter { shadowOf(it.operation).savedIntent.action == Scheduler.ACTION_LOOK_AHEAD }
+        assertEquals(1, lookAhead.size)
+        assertEquals(3, java.time.Instant.ofEpochMilli(lookAhead.single().triggerAtMs).atZone(zone).hour)
+        // The entry far ahead has none of its own.
+        assertEquals(1, alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.component?.className == AlarmReceiver::class.java.name })
+        // The look ahead sets the alarms anew; a far one that was near before loses its alarm.
+        Db(app).replace(near.copy(start = millis(later.plusDays(1))))
+        BootReceiver().onReceive(app, shadowOf(lookAhead.single().operation).savedIntent)
+        assertEquals(0, alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.component?.className == AlarmReceiver::class.java.name })
+        assertEquals(1, alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == Scheduler.ACTION_LOOK_AHEAD })
+    }
+
     /** Entries saved with 0.3 to 0.6 (database version 2) keep everything and can get a note. */
     @Test fun version2DatabaseGetsNotes() {
         val old = object : SQLiteOpenHelper(app, "merks.db", null, 2) {
@@ -1187,6 +1247,8 @@ class AppSmokeTest {
         val birthday = Db(app).all().single { it.title == "Oma Geburtstag" }
         assertTrue(birthday.allDay)
         assertEquals(day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), birthday.start)
+        // A birthday comes back every year, also with the day picked by hand.
+        assertEquals(Repeat(RepeatUnit.YEAR, 1), birthday.repeat)
     }
 
     /** A reminder and a series, written as one would say them, are saved as such. */
@@ -1202,7 +1264,7 @@ class AppSmokeTest {
 
         val series = writing()
         series.type("Jeden zweiten Mittwoch Chor um 18 Uhr")
-        assertTrue(series.findViewById<TextView>(R.id.edit_note).text.startsWith("Wiederholt sich:"))
+        assertEquals("Alle 2 Wochen", series.findViewById<TextView>(R.id.repeat_value).text.toString())
         series.findViewById<View>(R.id.save).performClick()
         val choir = Db(app).all().single { it.title == "Chor" }
         assertEquals(Repeat(RepeatUnit.WEEK, 2), choir.repeat)
@@ -1819,7 +1881,8 @@ class AppSmokeTest {
         val reminder = Store.save(app, Parsed(Kind.REMINDER, "Tabletten", at, null, false, Repeat(RepeatUnit.DAY, 1)), "Tabletten")
         val screen = editScreen(reminder).get()
         assertEquals(View.GONE, screen.findViewById<View>(R.id.remove_time).visibility)
-        assertTrue(screen.findViewById<TextView>(R.id.edit_note).text.toString().startsWith("Wiederholt sich: täglich."))
+        assertEquals("Täglich", screen.findViewById<TextView>(R.id.repeat_value).text.toString())
+        assertTrue(screen.findViewById<TextView>(R.id.edit_note).text.toString().startsWith("Der gewählte Tag ist das nächste Mal"))
         screen.setTime(null)
         assertEquals("08:00 Uhr", screen.findViewById<TextView>(R.id.time_value).text.toString())
 
@@ -1836,6 +1899,55 @@ class AppSmokeTest {
         assertEquals(Kind.REMINDER, saved.kind)
         assertEquals(Repeat(RepeatUnit.DAY, 1), saved.repeat)
         assertEquals(millis(at.toLocalDate().atTime(7, 30)), saved.start)
+    }
+
+    /** How often it comes back is picked in its own row: for a new entry, and to change a series. */
+    @Test fun theRhythmIsPickedInItsOwnRow() {
+        val day = LocalDate.now().plusDays(3)
+        val yoga = writing()
+        yoga.type("Yoga")
+        // Without a day there is nothing to repeat.
+        assertFalse(yoga.findViewById<View>(R.id.row_repeat).isEnabled)
+        assertEquals("Nie", yoga.findViewById<TextView>(R.id.repeat_value).text.toString())
+        yoga.setDay(day)
+        yoga.setTime(LocalTime.of(18, 0))
+        assertTrue(yoga.findViewById<View>(R.id.row_repeat).isEnabled)
+        yoga.findViewById<View>(R.id.row_repeat).performClick()
+        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        val names = (0 until dialog.listView.adapter.count).map { dialog.listView.adapter.getItem(it).toString() }
+        assertEquals(listOf("Nie", "Täglich", "Werktags (Mo–Fr)", "Wöchentlich", "Alle 2 Wochen", "Monatlich", "Jährlich"), names)
+        shadowOf(dialog.listView).performItemClick(3)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Wöchentlich", yoga.findViewById<TextView>(R.id.repeat_value).text.toString())
+        yoga.findViewById<View>(R.id.save).performClick()
+        val saved = Db(app).all().single { it.title == "Yoga" }
+        assertEquals(Repeat(RepeatUnit.WEEK, 1), saved.repeat)
+        assertEquals(millis(day.atTime(18, 0)), saved.start)
+
+        // A series made single again: at the date shown, its next one, not its first.
+        val first = LocalDate.now().minusDays(10).atTime(8, 0)
+        val pills = Store.save(app, Parsed(Kind.REMINDER, "Tabletten", first, null, false, Repeat(RepeatUnit.DAY, 3)), "Tabletten")
+        val screen = editScreen(pills).get()
+        assertEquals("Alle 3 Tage", screen.findViewById<TextView>(R.id.repeat_value).text.toString())
+        // A rhythm that is not one of the usual ones can still be chosen again.
+        assertEquals(listOf(null, Repeat(RepeatUnit.DAY, 3)), screen.repeatChoices().take(2))
+        screen.setRepeat(null)
+        assertEquals("Nie", screen.findViewById<TextView>(R.id.repeat_value).text.toString())
+        screen.findViewById<View>(R.id.save).performClick()
+        val single = Db(app).get(pills.id)!!
+        assertEquals(null, single.repeat)
+        assertEquals(millis(first.plusDays(12)), single.start)
+    }
+
+    /** A rhythm picked by hand stays picked when the screen is rebuilt, e.g. when the phone is turned. */
+    @Test fun aPickedRhythmSurvivesTurning() {
+        val controller = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup()
+        controller.get().type("Lesekreis")
+        controller.get().setDay(LocalDate.now().plusDays(1))
+        controller.get().setRepeat(Repeat(RepeatUnit.MONTH, 1))
+        controller.recreate()
+        assertEquals("Monatlich", controller.get().findViewById<TextView>(R.id.repeat_value).text.toString())
+        assertEquals(Repeat(RepeatUnit.MONTH, 1), controller.get().shownRepeat)
     }
 
     /** The way in: tap the entry, then "Schriftlich ändern". */

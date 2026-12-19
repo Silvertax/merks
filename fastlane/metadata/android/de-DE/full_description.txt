@@ -15,6 +15,7 @@ Funktionen:
 • Termine vom Foto: Merks liest Datum, Uhrzeit und worum es geht, und du prüfst alles, bevor es gespeichert wird. Das Foto wird gleich danach gelöscht
 • Bilder, PDFs und Nachrichten aus anderen Apps: „Teilen“ antippen und Merks wählen. Kalenderdateien (.ics) werden genau übernommen, Wochenpläne mit jedem Termin
 • Termine kommen in deinen Kalender, wiederkehrende als Serie, oder bleiben in Merks, wenn Merks dein Kalender ist
+• Termine übernehmen: die kommenden Termine aus dem Google-Kalender und anderen Kalendern auf dem Handy mit einem Tipp in Merks, Geburtstage und Serien inklusive
 • Du wählst, wann Termine erinnern: eine Woche, einen Tag oder zwei Stunden vorher, am Vorabend, eine Stunde, 30 oder 15 Minuten vorher oder zu Beginn
 • Jede Erinnerung hat die Knöpfe „In 15 Min.“ und „In 1 Std.“
 • Termin per Sprache verschieben: einfach den neuen Tag oder die neue Uhrzeit sagen

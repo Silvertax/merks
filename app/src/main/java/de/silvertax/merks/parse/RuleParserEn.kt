@@ -540,6 +540,8 @@ object RuleParserEn {
             isReminder || soon -> Kind.REMINDER
             else -> Kind.APPOINTMENT
         }
+        // Whether a time was said; a reminder without one rings at 9.
+        val timeSaid = !allDay
         if (kind == Kind.REMINDER && allDay) {
             allDay = false
             start = start!!.toLocalDate().atTime(9, 0)
@@ -557,7 +559,8 @@ object RuleParserEn {
         for (r in reminderPhrases) w.take(r)
         val fallback = if (kind == Kind.REMINDER) "Reminder" else "Appointment"
         val title = tidy(w.s, removeFillers = true).ifEmpty { fallback }
-        return Parsed(kind, title, start, end, allDay, repeat)
+        // A birthday or anniversary comes back every year, also when that is not said.
+        return Yearly.apply(Parsed(kind, title, start, end, allDay, repeat), timeSaid)
     }
 
     private fun tidy(s: String, removeFillers: Boolean): String {

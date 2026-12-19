@@ -347,4 +347,17 @@ class PlanTest {
         val e = appointment(1, "2026-12-14T09:00", end = "2026-12-14T12:00")
         assertEquals(listOf(3L, 2L), overlapping(e, appointment(2, "2026-12-14T11:00"), appointment(3, "2026-12-14T09:30")).map { it.first })
     }
+
+    /** A series with a last day: nothing after it, and afterwards it belongs to the past. */
+    @Test fun aSeriesWithAnEndStopsThere() {
+        val e = entry(Kind.APPOINTMENT, "2026-12-01T18:00", "2026-11-30T12:00", repeat = Repeat(RepeatUnit.WEEK, 1, java.time.LocalDate.parse("2026-12-15")))
+        assertEquals(listOf(at("2026-12-01T18:00"), at("2026-12-08T18:00"), at("2026-12-15T18:00")), Plan.starts(e, zone).toList())
+        assertEquals(at("2026-12-15T18:00"), Plan.upcoming(e, at("2026-12-10T12:00"), zone)!!.start)
+        assertFalse(Plan.isPast(e, at("2026-12-15T18:30"), zone))
+        assertNull(Plan.upcoming(e, at("2026-12-16T12:00"), zone))
+        assertNull(next(e, "2026-12-15T18:00"))
+        assertTrue(Plan.isPast(e, at("2026-12-16T12:00"), zone))
+        // Without an end a series never is.
+        assertFalse(Plan.isPast(e.copy(repeat = Repeat(RepeatUnit.WEEK, 1)), at("2027-12-16T12:00"), zone))
+    }
 }

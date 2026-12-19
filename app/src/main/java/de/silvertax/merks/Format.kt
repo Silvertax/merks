@@ -142,7 +142,15 @@ object Format {
     private fun shortDate(ctx: Context, t: ZonedDateTime): String =
         DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Lang.locale(ctx)).format(t)
 
+    /** "jährlich", "alle 2 Wochen", "wöchentlich bis 3. März 2027". */
     fun repeatText(ctx: Context, r: Repeat): String {
+        val rhythm = rhythmText(ctx, r)
+        val until = r.until ?: return rhythm
+        val day = pattern(ctx, if (Lang.isGerman(ctx)) "d. MMMM yyyy" else "MMMM d, yyyy").format(until)
+        return Lang.context(ctx).getString(R.string.repeat_until, rhythm, day)
+    }
+
+    private fun rhythmText(ctx: Context, r: Repeat): String {
         val c = Lang.context(ctx)
         if (r.unit == RepeatUnit.WORKDAY) return c.getString(R.string.repeat_workdays)
         return if (r.every == 1) {

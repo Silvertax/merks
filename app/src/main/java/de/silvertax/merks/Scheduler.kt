@@ -25,24 +25,65 @@ object Scheduler {
     private fun pending(ctx: Context, id: Long): PendingIntent =
         PendingIntent.getBroadcast(ctx, id.toInt(), Intent(ctx, AlarmReceiver::class.java).putExtra("id", id), FLAGS)
 
+    /** The alarm of entry [id] if one was ever made, without making one. */
+    private fun existing(ctx: Context, id: Long): PendingIntent? = PendingIntent.getBroadcast(
+        ctx, id.toInt(), Intent(ctx, AlarmReceiver::class.java).putExtra("id", id),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /**
+     * How far ahead an alarm is set. Android lets an app have about 500 alarms at a time, and a calendar
+     * taken over can bring more appointments than that: what is further ahead gets its alarm from the
+     * daily look ahead (see [lookAhead]) once it comes this near.
+     */
+    const val HORIZON = 30L * 24 * 60 * 60 * 1000
+
+    const val ACTION_LOOK_AHEAD = "de.silvertax.merks.LOOK_AHEAD"
+
     /** Sets the alarm for the entry's next notification, or clears it when nothing is left. */
     fun schedule(ctx: Context, e: Entry) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        val pi = pending(ctx, e.id)
-        val at = Plan.nextTrigger(e, System.currentTimeMillis(), Prefs.leads(ctx), ZoneId.systemDefault())
-        if (at == null) {
-            am.cancel(pi)
+        val now = System.currentTimeMillis()
+        val at = Plan.nextTrigger(e, now, Prefs.leads(ctx), ZoneId.systemDefault())
+        if (at == null || at > now + HORIZON) {
+            existing(ctx, e.id)?.let { am.cancel(it) }
+            if (at != null) lookAhead(ctx)
             return
         }
-        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        } else {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        val pi = pending(ctx, e.id)
+        try {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            }
+        } catch (ex: IllegalStateException) {
+            // Too many alarms after all: this one is tried again by the look ahead, rather than the app crashing.
+            lookAhead(ctx)
         }
     }
 
+    /**
+     * Once a day, at 3 at night, the alarms are set anew, so what was too far ahead gets its alarm in
+     * time. The same time each day, so that saving entries again and again cannot keep putting it off.
+     */
+    private fun lookAhead(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val zone = ZoneId.systemDefault()
+        val now = java.time.ZonedDateTime.now(zone)
+        val today = now.toLocalDate().atTime(3, 0).atZone(zone)
+        val at = (if (today.isAfter(now)) today else now.toLocalDate().plusDays(1).atTime(3, 0).atZone(zone)).toInstant().toEpochMilli()
+        val pi = PendingIntent.getBroadcast(
+            ctx, LOOK_AHEAD_ID, Intent(ctx, BootReceiver::class.java).setAction(ACTION_LOOK_AHEAD), FLAGS,
+        )
+        // Not to the minute, and without waking the phone: a few hours either way do not matter here.
+        am.set(AlarmManager.RTC, at, pi)
+    }
+
+    private const val LOOK_AHEAD_ID = -77
+
     fun cancel(ctx: Context, id: Long) {
-        ctx.getSystemService(AlarmManager::class.java).cancel(pending(ctx, id))
+        existing(ctx, id)?.let { ctx.getSystemService(AlarmManager::class.java).cancel(it) }
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.cancel(id.toInt())
         nm.cancel(confirmId(id))
@@ -221,9 +262,16 @@ class UndoReceiver : BroadcastReceiver() {
     }
 }
 
-/** Alarms are lost on reboot and on app updates, so they are set again here. */
+/**
+ * Alarms are lost on reboot and on app updates, so they are set again here; and once a day, for what was
+ * too far ahead to get an alarm before (see [Scheduler.HORIZON]).
+ */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == Scheduler.ACTION_LOOK_AHEAD) {
+            Scheduler.rescheduleAll(ctx)
+            return
+        }
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updater.cleanUp(ctx)
         Scheduler.rescheduleAll(ctx)

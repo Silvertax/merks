@@ -187,6 +187,17 @@
             android:text="@string/empty_text"
             android:textAppearance="?attr/textAppearanceBodyLarge"
             android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <!-- Appointments kept in another calendar so far: brought over in one go. -->
+        <Button
+            android:id="@+id/empty_import"
+            style="@style/Widget.Material3.Button.TextButton.Icon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:minHeight="48dp"
+            android:text="@string/empty_import"
+            app:icon="@drawable/ic_event" />
     </LinearLayout>
 
     <!-- The big buttons, always within reach of the thumb. -->

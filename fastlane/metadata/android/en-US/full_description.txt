@@ -15,6 +15,7 @@ Features:
 • Appointments from a photo: Merks reads the date, the time and what it is about, and you check it before it is saved. The photo is deleted right after
 • Pictures, PDFs and messages from other apps: tap "Share" and pick Merks. Calendar files (.ics) are taken over exactly, weekly plans with every appointment
 • Appointments go into your calendar, repeating ones as a series, or stay in Merks if it is your calendar
+• Import appointments: the coming appointments of Google Calendar and other calendars on the phone come into Merks with one tap, birthdays and series included
 • You choose when appointments remind you: a week, a day or two hours ahead, the evening before, an hour, 30 or 15 minutes ahead, or when it starts
 • Every reminder has "In 15 min" and "In 1 hr" buttons
 • Move an appointment by voice: just say the new day or time

@@ -24,6 +24,11 @@ data class Entry(
     val repeat: Repeat? = null,
     /** Added afterwards, e.g. what to bring; one line per addition. */
     val note: String? = null,
+    /**
+     * Where it was taken over from, e.g. "cal:123" for an appointment of the phone's calendar. Such an
+     * entry is a copy: Merks never writes it back into the calendar it came from.
+     */
+    val source: String? = null,
 )
 
 /**
@@ -65,22 +70,28 @@ object Plan {
         val start = e.start ?: return emptySequence()
         val base = Instant.ofEpochMilli(start).atZone(zone)
         val r = e.repeat ?: return sequenceOf(base)
-        if (r.unit == RepeatUnit.WORKDAY) {
-            return generateSequence(0L) { it + 1 }.map { base.plusDays(it) }
+        val all = if (r.unit == RepeatUnit.WORKDAY) {
+            generateSequence(0L) { it + 1 }.map { base.plusDays(it) }
                 .filter { it.dayOfWeek.value <= 5 }.take(MAX_OCCURRENCES)
-        }
-        // Always counted from the first date, so "31st of every month" does not drift.
-        return generateSequence(0L) { it + 1 }.take(MAX_OCCURRENCES).map { k ->
-            val n = k * r.every
-            when (r.unit) {
-                RepeatUnit.DAY -> base.plusDays(n)
-                RepeatUnit.WEEK -> base.plusWeeks(n)
-                RepeatUnit.MONTH -> base.plusMonths(n)
-                RepeatUnit.YEAR -> base.plusYears(n)
-                RepeatUnit.WORKDAY -> base.plusDays(n)
+        } else {
+            // Always counted from the first date, so "31st of every month" does not drift.
+            generateSequence(0L) { it + 1 }.take(MAX_OCCURRENCES).map { k ->
+                val n = k * r.every
+                when (r.unit) {
+                    RepeatUnit.DAY -> base.plusDays(n)
+                    RepeatUnit.WEEK -> base.plusWeeks(n)
+                    RepeatUnit.MONTH -> base.plusMonths(n)
+                    RepeatUnit.YEAR -> base.plusYears(n)
+                    RepeatUnit.WORKDAY -> base.plusDays(n)
+                }
             }
         }
+        val until = r.until ?: return all
+        return all.takeWhile { !it.toLocalDate().isAfter(until) }
     }
+
+    /** The starts of [e] in order, its first date included: one for a single date, more for a series. */
+    fun starts(e: Entry, zone: ZoneId): Sequence<Long> = occurrences(e, zone).map { it.toInstant().toEpochMilli() }
 
     /** Notification times for one occurrence of an appointment, with the chosen [leads]; a reminder rings on time. */
     private fun alerts(e: Entry, occ: ZonedDateTime, leads: Set<Lead>): List<Long> {
@@ -147,10 +158,10 @@ object Plan {
 
     /**
      * Whether [e] belongs to the past: a single appointment or reminder whose time is over (a reminder
-     * one hour after it rang), done or not. Notes and series never are.
+     * one hour after it rang), done or not, or a series past its last date. Notes and endless series never are.
      */
     fun isPast(e: Entry, now: Long, zone: ZoneId): Boolean {
-        if (e.start == null || e.kind == Kind.NOTE || e.repeat != null) return false
+        if (e.start == null || e.kind == Kind.NOTE || (e.repeat != null && e.repeat.until == null)) return false
         val t = if (e.kind == Kind.REMINDER) now - REMINDER_GRACE else now
         if ((e.snooze ?: Long.MIN_VALUE) > t) return false
         return occurrences(e, zone).none { over(e, it) > t }

@@ -19,8 +19,11 @@ data class Parsed(
 
 enum class RepeatUnit { DAY, WEEK, MONTH, YEAR, WORKDAY }
 
-/** A series: every [every] days, weeks, months or years, starting at the entry's start. [RepeatUnit.WORKDAY] is Monday to Friday. */
-data class Repeat(val unit: RepeatUnit, val every: Int)
+/**
+ * A series: every [every] days, weeks, months or years, starting at the entry's start. [RepeatUnit.WORKDAY]
+ * is Monday to Friday. [until] is the last day a date may fall on; without it the series goes on for good.
+ */
+data class Repeat(val unit: RepeatUnit, val every: Int, val until: LocalDate? = null)
 
 /**
  * Offline fallback: recognises common German date and time phrases with fixed rules.
@@ -520,6 +523,8 @@ object RuleParser {
             isReminder || soon -> Kind.REMINDER
             else -> Kind.APPOINTMENT
         }
+        // Whether a time was said; a reminder without one rings at 9.
+        val timeSaid = !allDay
         if (kind == Kind.REMINDER && allDay) {
             allDay = false
             start = start!!.toLocalDate().atTime(9, 0)
@@ -537,7 +542,8 @@ object RuleParser {
         for (r in reminderPhrases) w.take(r)
         val fallback = if (kind == Kind.REMINDER) "Erinnerung" else "Termin"
         val title = tidy(w.s, removeFillers = true).ifEmpty { fallback }
-        return Parsed(kind, title, start, end, allDay, repeat)
+        // A birthday or anniversary comes back every year, also when that is not said.
+        return Yearly.apply(Parsed(kind, title, start, end, allDay, repeat), timeSaid)
     }
 
     private fun tidy(s: String, removeFillers: Boolean): String {

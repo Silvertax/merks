@@ -62,6 +62,7 @@ class MainActivity : MerksActivity() {
             startActivity(EditActivity.newIntent(this))
         }
         // A picture someone sent, a PDF, a calendar file: read like a photo.
+        findViewById<View>(R.id.empty_import).setOnClickListener { startActivity(SettingsActivity.importIntent(this)) }
         findViewById<View>(R.id.from_file).setOnClickListener {
             startActivity(PhotoActivity.pickIntent(this))
         }
@@ -253,6 +254,7 @@ class MainActivity : MerksActivity() {
                 e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
                 e.raw.startsWith(Store.SCREEN_MARK) -> getString(R.string.read_from_screen, e.raw.removePrefix(Store.SCREEN_MARK))
                 e.raw.startsWith(Store.TYPED_MARK) -> getString(R.string.written, e.raw.removePrefix(Store.TYPED_MARK))
+                e.raw.startsWith(Store.CALENDAR_MARK) -> getString(R.string.taken_from_calendar, e.raw.removePrefix(Store.CALENDAR_MARK))
                 else -> getString(R.string.said, e.raw)
             }
             setOnClickListener { maxLines = if (maxLines == 4) Int.MAX_VALUE else 4 }

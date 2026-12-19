@@ -1,0 +1,3 @@
+• Import appointments: the coming appointments of Google Calendar and other calendars on the phone come into Merks with one tap, with birthdays and series. Nothing changes there.
+• Birthdays and anniversaries come back every year by themselves.
+• When editing, "Repeat" picks how often an entry comes back.

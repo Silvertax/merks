@@ -226,6 +226,7 @@ object AiParser {
                 - start/end: local time as YYYY-MM-DDTHH:MM, resolved from relative phrases. end only if stated.
                 - all_day: true when a date is given without a time (start then uses T00:00). Over several days ("from the 20th to the 23rd"), end is the last day at T00:00.
                 - repeat: only when the memo says it recurs ("every Monday" -> unit week, every 1; "every two weeks" -> unit week, every 2; "every weekday" or "Monday to Friday" -> unit workday, every 1). start is then the first occurrence.
+                - A birthday, wedding anniversary or name day itself, given with a date but no time, recurs yearly (unit year, every 1) even when not said; a party, present or visit for it does not.
                 - Never pick a start in the past; move it to the next matching day.
             """.trimIndent()
             val body = JSONObject()

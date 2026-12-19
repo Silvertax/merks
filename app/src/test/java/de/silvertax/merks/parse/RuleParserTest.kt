@@ -216,4 +216,44 @@ class RuleParserTest {
     @Test fun tomorrowAndWeekday() = check("Morgen, Donnerstag, Zahnarzt", Kind.APPOINTMENT, "2026-11-12T00:00", "Zahnarzt", allDay = true)
 
     @Test fun numberWithDotIsNoDate() = check("Zum 3. Mal Tabletten vergessen", Kind.NOTE, null, "Zum 3. Mal Tabletten vergessen")
+
+    // ---- Days that come back every year ----
+
+    private fun repeatOf(text: String, at: LocalDateTime = now) = RuleParser.parse(text, at).repeat
+    private val yearly = Repeat(RepeatUnit.YEAR, 1)
+
+    @Test fun birthdaysRepeatYearlyWithoutSayingSo() {
+        assertEquals(yearly, repeatOf("Am 3. Dezember Geburtstag von Oma"))
+        assertEquals(yearly, repeatOf("Omas Geburtstag am 3. März"))
+        assertEquals(yearly, repeatOf("Mama hat am 5. Mai Geburtstag"))
+        assertEquals(yearly, repeatOf("Am 12. Juni Hochzeitstag"))
+        assertEquals(yearly, repeatOf("Hochzeitstag von Tante Erika und Onkel Peter am 12.6."))
+        assertEquals(yearly, repeatOf("Todestag Opa am 2. Februar"))
+        assertEquals(yearly, repeatOf("Morgen hat Lena Namenstag"))
+        assertEquals(yearly, repeatOf("Papas Geburtstag am 7.4. nicht vergessen"))
+    }
+
+    @Test fun aBirthdayReminderRingsEveryYear() {
+        val p = RuleParser.parse("Erinnere mich am 3. März an Omas Geburtstag", now)
+        assertEquals(Kind.REMINDER, p.kind)
+        assertEquals(LocalDateTime.parse("2027-03-03T09:00"), p.start)
+        assertEquals(yearly, p.repeat)
+    }
+
+    @Test fun whatIsForTheDayStaysSingle() {
+        assertEquals(null, repeatOf("Geschenk für Omas Geburtstag am 3. März kaufen"))
+        assertEquals(null, repeatOf("Geburtstagsfeier bei Tom am Samstag"))
+        assertEquals(null, repeatOf("Kindergeburtstag am Freitag"))
+        assertEquals(null, repeatOf("Omas Geburtstag am Samstag um 15 Uhr"))
+        assertEquals(null, repeatOf("Omas 80. Geburtstag am 3. März"))
+        assertEquals(null, repeatOf("Am Freitag Kuchen backen für Omas Geburtstag"))
+        assertEquals(null, repeatOf("Erinnere mich am 3. März um 18 Uhr Oma zum Geburtstag anzurufen"))
+        // Without a day it is a note, and a note does not repeat.
+        assertEquals(null, repeatOf("Omas Geburtstag"))
+    }
+
+    @Test fun anotherRhythmSaidWins() {
+        assertEquals(Repeat(RepeatUnit.YEAR, 1), repeatOf("Jedes Jahr am 3. Dezember Geburtstag von Oma"))
+        assertEquals(Repeat(RepeatUnit.MONTH, 1), repeatOf("Jeden Monat am 3. kleiner Hochzeitstag"))
+    }
 }

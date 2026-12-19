@@ -33,7 +33,7 @@ Forgot the date, or said the wrong time? Tap "Change" on the confirmation, or ta
 
 Prefer typing? "Type" in the app writes a new entry: what it is, and when. Pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"): Merks reads it like speech, marks the words it read as day and time while you type, and saves the title without them. Meant as text ("Monday meeting notes")? "Keep as text" leaves them in. Without a day it becomes a note.
 
-A word was understood wrongly? Tap the entry and then "Edit": there you correct the text and the note, and pick the day and time.
+A word was understood wrongly? Tap the entry and then "Edit": there you correct the text and the note, pick the day and the time, and under "Repeat" how often it comes back: never, daily, on weekdays, weekly, every 2 weeks, monthly or yearly.
 
 Two appointments at the same time? Merks says so: on the confirmation, while typing or moving an appointment, and in its details ("At the same time: “Dentist” at 10:00 AM"). An appointment without an end counts as an hour long.
 
@@ -82,6 +82,8 @@ The module switches the long press on, should it have been switched off for Circ
 
 Appointments go into your phone's calendar, so you see them there too. For anyone who keeps their appointments in Merks and never opens the phone's calendar: switch on Settings → Merks as the calendar. Appointments then stay in Merks only, and Merks reminds you of them. The appointments already in the phone's calendar can be taken out of it in the same step, so the calendar app does not remind you as well. Switched off again, the appointments that are only in Merks can go into the calendar.
 
+Already have your appointments in Google Calendar or another calendar on the phone? **Settings → Import appointments** (or the button on the empty list) brings the coming ones into Merks in one go: birthdays and other series as series, a weekly one on several days as one series per day, one Merks cannot repeat (the second Tuesday of the month) as its dates in the coming year, and a series with an end with its last day. Merks lists the calendars with how many new appointments each has; Google's holidays and week numbers are not ticked at first. Merks only reads those calendars: nothing there changes, and the copies never go back into them, also when you edit them in Merks. Done again later, it brings only what is new. Merks then reminds you of these appointments too: if reminders come twice, turn them off in the other calendar.
+
 Reminders come on time. For appointments you choose when (Settings → Remind me of appointments): a week, a day or two hours ahead, the evening before at 6 pm, an hour, 30 or 15 minutes ahead, when it starts, or several of these. Out of the box it is the evening before and an hour ahead; all-day appointments remind at 8 in the morning. Each reminder has "In 15 min" and "In 1 hr" buttons, and "Done" for a reminder or "OK" for an appointment: "OK" puts away only this notification, so the reminders still to come for the appointment come all the same.
 
 ## Widgets
@@ -98,7 +100,7 @@ The widgets take the app's design: light, dark or OLED black as set in the app, 
 
 ## More
 
-Repeating things work too: "Every Monday take out the trash", "Every weekday at 7 am walk the dog", "Every other Wednesday choir at 6 pm", "Every year on December 3rd grandma's birthday". They become repeating appointments, in the phone's calendar as a series.
+Repeating things work too: "Every Monday take out the trash", "Every weekday at 7 am walk the dog", "Every other Wednesday choir at 6 pm", "Every year on December 3rd grandma's birthday". They become repeating appointments, in the phone's calendar as a series. Birthdays, wedding anniversaries and name days come back every year without saying so ("Grandma's birthday on March 3rd"); a party or a present for one ("Buy a present for Tom's birthday on Friday"), a round number or a time stays a single date.
 
 Time spans and several days work as well: "Tomorrow from 10 to 12 handyman", "December 20 to 23 grandma visits".
 

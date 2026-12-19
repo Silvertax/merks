@@ -36,6 +36,16 @@ class BackupTest {
         Store.addNote(app, yoga, "Matte mitbringen")
         val bin = Store.save(app, Parsed(Kind.APPOINTMENT, "Mülltonne", day.atStartOfDay(), null, true, Repeat(RepeatUnit.WEEK, 2)), "Mülltonne")
         Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
+        // Taken over from a calendar, a series with an end: where it came from and its last day come back too.
+        Store.takeOver(
+            app,
+            listOf(
+                Taken(
+                    7, "cal:12", Parsed(Kind.APPOINTMENT, "Kurs", day.atTime(18, 0), null, false, Repeat(RepeatUnit.WEEK, 1, day.plusWeeks(5))),
+                    "Raum 1",
+                ) to "Kalender",
+            ),
+        )
         Db(app).setDone(bin.id, true)
         Prefs.setAccent(app, Appearance.RED)
         Prefs.setTheme(app, Appearance.DARK)
@@ -55,13 +65,16 @@ class BackupTest {
         Prefs.setApiKey(app, "sk-neu")
 
         val content = Backup.read(ByteArrayInputStream(file))!!
-        assertEquals(3, content.entries.size)
+        assertEquals(4, content.entries.size)
         Backup.restore(app, content)
         val after = Db(app).all()
         fun strip(list: List<Entry>) = list.map { it.copy(id = 0, calendarEventId = null) }.sortedBy { it.title }
         assertEquals(strip(before), strip(after))
         assertEquals("Matte mitbringen", after.single { it.title == "Yoga" }.note)
         assertTrue(after.single { it.title == "Mülltonne" }.done)
+        val course = after.single { it.title == "Kurs" }
+        assertEquals("cal:12", course.source)
+        assertEquals(day.plusWeeks(5), course.repeat?.until)
         assertEquals(Appearance.RED, Prefs.accent(app))
         assertEquals(Appearance.DARK, Prefs.theme(app))
         assertTrue(Prefs.waitsForTap(app))

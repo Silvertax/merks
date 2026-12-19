@@ -35,8 +35,10 @@ class RuleParserEnTest {
         "Remind me in 20 minutes to take the laundry out", Kind.REMINDER, "2026-11-11T20:20", "Take the laundry out",
     )
 
+    // A birthday comes back every year, also when that is not said.
     @Test fun monthNameAllDay() = check(
         "Grandma's birthday on December 3rd", Kind.APPOINTMENT, "2026-12-03T00:00", "Grandma's birthday", allDay = true,
+        repeat = Repeat(RepeatUnit.YEAR, 1),
     )
 
     @Test fun dayAfterTomorrow() = check(
@@ -253,5 +255,24 @@ class RuleParserEnTest {
     @Test fun plainNumbersStayNotes() {
         check("Buy 2 apples", Kind.NOTE, null, "Buy 2 apples")
         check("The 3 kids need new shoes", Kind.NOTE, null, "The 3 kids need new shoes")
+    }
+
+    // ---- Days that come back every year ----
+
+    private fun repeatOf(text: String) = RuleParserEn.parse(text, now, monthFirst = true).repeat
+    private val yearly = Repeat(RepeatUnit.YEAR, 1)
+
+    @Test fun birthdaysRepeatYearlyWithoutSayingSo() {
+        assertEquals(yearly, repeatOf("Mom's birthday on March 3"))
+        assertEquals(yearly, repeatOf("Our wedding anniversary on June 12"))
+        assertEquals(yearly, repeatOf("Birthday of Uncle Tom on May 5th"))
+        assertEquals(yearly, repeatOf("Remind me on March 3 about Mom's birthday"))
+    }
+
+    @Test fun whatIsForTheDayStaysSingle() {
+        assertEquals(null, repeatOf("Buy a present for Tom's birthday on Friday"))
+        assertEquals(null, repeatOf("Birthday party at Anna's on Saturday"))
+        assertEquals(null, repeatOf("Mom's birthday dinner on Saturday"))
+        assertEquals(null, repeatOf("Mom's birthday on Saturday at 3 pm"))
     }
 }

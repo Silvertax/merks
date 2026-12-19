@@ -16,8 +16,11 @@ import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Parsed
+import de.silvertax.merks.parse.Repeat
+import de.silvertax.merks.parse.RepeatUnit
 import de.silvertax.merks.parse.RuleParser
 import de.silvertax.merks.parse.RuleParserEn
+import de.silvertax.merks.parse.Yearly
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -26,8 +29,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * Changes an entry by typing instead of speaking: its text, its note, its day and its time. For a word
- * the speech recognition got wrong, or when speaking is not possible right now.
+ * Changes an entry by typing instead of speaking: its text, its note, its day, its time and how often it
+ * comes back. For a word the speech recognition got wrong, or when speaking is not possible right now.
  *
  * Without an entry, it writes a new one: what, and when by the day and time rows, or written into the
  * text as one would say it ("Friday 3 pm hairdresser"), read with the same rules as speech.
@@ -54,6 +57,10 @@ class EditActivity : MerksActivity() {
 
     /** A new entry whose words for a day and time were meant as plain text ("Monday meeting notes"). */
     private var asText = false
+
+    /** How often it comes back, once picked by hand; until then what the entry or the text says. */
+    private var repeatChosen = false
+    private var repeatChoice: Repeat? = null
 
     /** The other entries, for another appointment at the same time. */
     private val others by lazy { Db(this).all() }
@@ -102,6 +109,8 @@ class EditActivity : MerksActivity() {
             time = savedInstanceState.getInt(TIME, -1).takeIf { it >= 0 }?.let { LocalTime.ofSecondOfDay(it.toLong()) }
             whenChanged = savedInstanceState.getBoolean(CHANGED)
             asText = savedInstanceState.getBoolean(AS_TEXT)
+            repeatChosen = savedInstanceState.containsKey(REPEAT)
+            repeatChoice = savedInstanceState.getString(REPEAT)?.let { readRepeat(it) }
         }
 
         // A new entry: what the text says about the day and time shows in the rows below as it is written.
@@ -117,6 +126,7 @@ class EditActivity : MerksActivity() {
         findViewById<View>(R.id.edit_as_text).setOnClickListener { toggleAsText() }
         findViewById<View>(R.id.row_date).setOnClickListener { pickDay() }
         findViewById<View>(R.id.row_time).setOnClickListener { pickTime() }
+        findViewById<View>(R.id.row_repeat).setOnClickListener { pickRepeat() }
         findViewById<View>(R.id.remove_time).setOnClickListener { setTime(null) }
         findViewById<View>(R.id.save).setOnClickListener { save() }
         // After the screen was rebuilt (turned, dark mode), an open picker has lost who listens to it.
@@ -131,7 +141,23 @@ class EditActivity : MerksActivity() {
         outState.putInt(TIME, time?.toSecondOfDay() ?: -1)
         outState.putBoolean(CHANGED, whenChanged)
         outState.putBoolean(AS_TEXT, asText)
+        if (repeatChosen) outState.putString(REPEAT, repeatChoice?.let { writeRepeat(it) } ?: "")
     }
+
+    /**
+     * How often the entry comes back, as the row shows it and as it will be saved: picked by hand, as
+     * the entry has it, or as the text says. A birthday given a day by hand comes back every year, as
+     * when the day is in the text. Nothing without a day.
+     */
+    internal val shownRepeat: Repeat?
+        get() {
+            val d = day ?: return null
+            if (repeatChosen) return repeatChoice
+            entry?.let { return it.repeat }
+            recognized?.repeat?.let { return it }
+            val kind = recognized?.kind ?: Kind.APPOINTMENT
+            return Yearly.apply(Parsed(kind, newTitle(), d.atStartOfDay(), null, time == null), timeSaid = time != null).repeat
+        }
 
     /** A reminder needs a time to ring at; an appointment may be for the whole day. */
     private val needsTime get() = (entry?.kind ?: recognized?.kind) == Kind.REMINDER
@@ -202,6 +228,12 @@ class EditActivity : MerksActivity() {
             alpha = if (day != null) 1f else 0.5f
         }
         findViewById<View>(R.id.remove_time).visibility = if (time != null && !needsTime) View.VISIBLE else View.GONE
+        // Only something with a day can come back.
+        findViewById<View>(R.id.row_repeat).apply {
+            isEnabled = day != null
+            alpha = if (day != null) 1f else 0.5f
+        }
+        findViewById<TextView>(R.id.repeat_value).text = repeatName(shownRepeat)
         val e = entry
         // A note is all text already; the extra field is for appointments and reminders.
         findViewById<View>(R.id.edit_note_box).visibility =
@@ -222,9 +254,9 @@ class EditActivity : MerksActivity() {
             text = overlap
             visibility = if (overlap == null) View.GONE else View.VISIBLE
         }
-        val repeat = e?.repeat ?: recognized?.repeat
         val note = when {
-            repeat != null -> getString(R.string.edit_repeats, Format.repeatText(this, repeat))
+            // A series moves as a whole: the day chosen is its next date.
+            e != null && shownRepeat != null -> getString(R.string.edit_series_day)
             e == null && day == null -> getString(R.string.write_note_hint)
             e?.kind == Kind.NOTE -> getString(R.string.edit_note_hint)
             else -> null
@@ -280,6 +312,44 @@ class EditActivity : MerksActivity() {
         picker.addOnPositiveButtonClickListener { setTime(LocalTime.of(picker.hour, picker.minute)) }
     }
 
+    /** "Nie", "Jährlich", "Wöchentlich bis 3. März 2027": the rhythm as the row shows it. */
+    private fun repeatName(r: Repeat?): String =
+        if (r == null) getString(R.string.repeat_never) else Format.repeatText(this, r).replaceFirstChar { it.uppercase() }
+
+    /** The usual rhythms to choose from; one the entry has that is not among them is offered as well. */
+    internal fun repeatChoices(): List<Repeat?> {
+        val usual = listOf(
+            null,
+            Repeat(RepeatUnit.DAY, 1),
+            Repeat(RepeatUnit.WORKDAY, 1),
+            Repeat(RepeatUnit.WEEK, 1),
+            Repeat(RepeatUnit.WEEK, 2),
+            Repeat(RepeatUnit.MONTH, 1),
+            Repeat(RepeatUnit.YEAR, 1),
+        )
+        val now = shownRepeat ?: return usual
+        return if (now in usual) usual else listOf(null, now) + usual.drop(1)
+    }
+
+    private fun pickRepeat() {
+        if (day == null) return
+        val choices = repeatChoices()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.edit_repeat)
+            .setSingleChoiceItems(choices.map { repeatName(it) }.toTypedArray(), choices.indexOf(shownRepeat)) { dialog, which ->
+                setRepeat(choices[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    internal fun setRepeat(picked: Repeat?) {
+        if (day == null) return
+        repeatChosen = true
+        repeatChoice = picked
+        show()
+    }
     private fun save() {
         val title = text.text.toString().trim()
         val box = findViewById<TextInputLayout>(R.id.edit_text_box)
@@ -306,7 +376,9 @@ class EditActivity : MerksActivity() {
         val current = Db(this).get(e.id)
         if (current != null) {
             val note = if (e.kind == Kind.NOTE) current.note else noteText.text.toString()
-            Store.edit(this, current, title, day.takeIf { whenChanged }, time, note)
+            // Another rhythm starts at the date shown, the next one; otherwise the series keeps its first date.
+            val moved = whenChanged || (repeatChosen && repeatChoice != current.repeat)
+            Store.edit(this, current, title, day.takeIf { moved }, time, note, shownRepeat)
             Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show()
         }
         finish()
@@ -336,7 +408,7 @@ class EditActivity : MerksActivity() {
             )
         }
         val note = noteText.text.toString().takeIf { d != null }
-        val saved = Store.save(this, parsed, Store.TYPED_MARK + typed, note)
+        val saved = Store.save(this, parsed.copy(repeat = shownRepeat), Store.TYPED_MARK + typed, note)
         Toast.makeText(this, getString(Format.savedLabel(this, saved)), Toast.LENGTH_SHORT).show()
         finish()
     }
@@ -349,6 +421,15 @@ class EditActivity : MerksActivity() {
         private const val NONE = Long.MIN_VALUE
         private const val NEW = -1L
         private const val AS_TEXT = "as_text"
+        private const val REPEAT = "repeat"
+
+        /** "YEAR:1" or "WEEK:1:2027-03-03", to keep a picked rhythm when the screen is rebuilt; "" is none. */
+        private fun writeRepeat(r: Repeat) = listOfNotNull(r.unit.name, r.every.toString(), r.until?.toString()).joinToString(":")
+
+        private fun readRepeat(s: String): Repeat? = runCatching {
+            val parts = s.split(':')
+            Repeat(RepeatUnit.valueOf(parts[0]), parts[1].toInt(), parts.getOrNull(2)?.let { LocalDate.parse(it) })
+        }.getOrNull()
 
         fun intent(ctx: Context, id: Long): Intent = Intent(ctx, EditActivity::class.java).putExtra(ID, id)
 
