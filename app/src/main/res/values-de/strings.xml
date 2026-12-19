@@ -407,7 +407,7 @@
     <string name="write_note_hint">Ohne Tag wird es eine Notiz. Tag und Uhrzeit kannst du auch einfach mit in den Text schreiben, z. B. „morgen um 10“.</string>
     <string name="written">Geschrieben: „%1$s“</string>
     <string name="write_short">Schreiben</string>
-    <string name="settings_widgets_hint">Widgets zum Sprechen, Fotografieren und Datei lesen, und eins, das zeigt, was als Nächstes ansteht.</string>
+    <string name="settings_widgets_hint">Widgets zum Sprechen, Fotografieren und Datei lesen, eins, das zeigt, was als Nächstes ansteht, und eins mit allen Notizen.</string>
     <string name="countdown_now">Jetzt</string>
     <string name="countdown_minutes">in %1$d Min.</string>
     <string name="countdown_hours">in %1$d Std.</string>
