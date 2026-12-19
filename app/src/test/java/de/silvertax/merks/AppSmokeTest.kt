@@ -992,7 +992,7 @@ class AppSmokeTest {
         assertEquals("claude-haiku-5-5", Prefs.model(app))
     }
 
-    // ---------- Changing the date or time by voice ----------
+    // ---------- Changing by voice ----------
 
     private fun ms(t: LocalDateTime) = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
@@ -1007,7 +1007,7 @@ class AppSmokeTest {
         val activity = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.changeIntent(app, note.id)).setup().get()
         assertEquals("Ich höre zu …", status(activity))
         assertEquals(
-            "Neue Zeit für „Zahnarzt bei Neupert“, z. B. „Freitag um 10“",
+            "Was ändert sich bei „Zahnarzt bei Neupert“? Z. B. „Freitag um 10“, „Heißt Fenster putzen“ oder „Notiz: Eimer mitnehmen“",
             activity.findViewById<TextView>(R.id.detail).text.toString(),
         )
         say("morgen um 10")
@@ -1063,15 +1063,52 @@ class AppSmokeTest {
         assertEquals(1, Db(app).all().size)
     }
 
-    @Test fun withoutADateNothingIsChanged() {
+    @Test fun neverMindChangesNothing() {
         speechAvailable()
         Prefs.setCompact(app, false)
         val note = Store.save(app, Parsed(Kind.NOTE, "Oma anrufen", null, null, false), "Oma anrufen")
         val activity = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.changeIntent(app, note.id)).setup().get()
         say("ach egal")
-        waitFor { status(activity) == "Ich habe kein Datum und keine Uhrzeit gehört." }
+        waitFor { status(activity) == "Daraus konnte ich keine Änderung machen." }
         assertEquals(note, Db(app).get(note.id))
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.retry).visibility)
+    }
+
+    /** One sentence changes anything: here the name and the time; "Undo" puts both back. */
+    @Test fun aNameAndATimeInOneGo() {
+        val calendar = fakeCalendar()
+        speechAvailable()
+        Prefs.setCompact(app, false)
+        val day = LocalDate.now().plusDays(3)
+        val first = Store.save(app, Parsed(Kind.APPOINTMENT, "Putzen", day.atStartOfDay(), null, true), Store.FILE_MARK + "Putzen")
+        val activity = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.changeIntent(app, first.id)).setup().get()
+        say("Heißt Fenster putzen, um 10 Uhr")
+        waitFor { status(activity) == "Geändert" }
+        val changed = Db(app).get(first.id)!!
+        assertEquals("Fenster putzen", changed.title)
+        assertEquals(ms(day.atTime(10, 0)), changed.start)
+        assertFalse(changed.allDay)
+        assertEquals("Fenster putzen", calendar.inserted.last().getAsString(CalendarContract.Events.TITLE))
+
+        activity.findViewById<View>(R.id.undo).performClick()
+        val back = Db(app).get(first.id)!!
+        assertEquals("Putzen", back.title)
+        assertTrue(back.allDay)
+    }
+
+    /** Something to bring, said as a change, goes into the note; the date stays. */
+    @Test fun aNoteByVoiceInTheChange() {
+        speechAvailable()
+        Prefs.setCompact(app, false)
+        val day = LocalDate.now().plusDays(2).atTime(9, 0)
+        val first = Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", day, null, false), "Zahnarzt")
+        val activity = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.changeIntent(app, first.id)).setup().get()
+        say("Versichertenkarte mitnehmen")
+        waitFor { status(activity) == "Notiz hinzugefügt" }
+        val changed = Db(app).get(first.id)!!
+        assertEquals("Versichertenkarte mitnehmen", changed.note)
+        assertEquals(first.start, changed.start)
+        assertEquals("Zahnarzt", changed.title)
     }
 
     @Test fun anEntryThatIsGoneSaysSo() {
@@ -1303,8 +1340,7 @@ class AppSmokeTest {
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
         val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         val button = dialog.findViewById<TextView>(R.id.change_entry)!!
-        assertEquals("Neue Zeit", button.text.toString())
-        assertEquals("Datum oder Uhrzeit ändern", button.contentDescription.toString())
+        assertEquals("Per Sprache ändern", button.text.toString())
         button.performClick()
         assertFalse(dialog.isShowing)
         val started = shadowOf(main).nextStartedActivity
@@ -1959,8 +1995,7 @@ class AppSmokeTest {
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
         val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         val button = dialog.findViewById<TextView>(R.id.edit_entry)!!
-        assertEquals("Ändern", button.text.toString())
-        assertEquals("Schriftlich ändern", button.contentDescription.toString())
+        assertEquals("Schriftlich ändern", button.text.toString())
         button.performClick()
         val opened = shadowOf(app).nextStartedActivity
         assertEquals(EditActivity::class.java.name, opened.component!!.className)
@@ -2087,8 +2122,7 @@ class AppSmokeTest {
 
         // The appointment offers a note by voice.
         val add = open("Arzt").findViewById<TextView>(R.id.note_entry)!!
-        assertEquals("Notiz", add.text.toString())
-        assertEquals("Notiz dazu sprechen", add.contentDescription.toString())
+        assertEquals("Notiz dazu sprechen", add.text.toString())
         add.performClick()
         val started = shadowOf(app).nextStartedActivity
         assertEquals(RecordActivity::class.java.name, started.component!!.className)
@@ -2096,8 +2130,7 @@ class AppSmokeTest {
 
         // The note on its own can join it.
         val attach = open("Brot, Milch und Butter besorgen").findViewById<TextView>(R.id.note_entry)!!
-        assertEquals("Zu Termin", attach.text.toString())
-        assertEquals("Zu einem Termin legen", attach.contentDescription.toString())
+        assertEquals("Zu einem Termin legen", attach.text.toString())
         attach.performClick()
         val chooser = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         val choices = chooser.listView

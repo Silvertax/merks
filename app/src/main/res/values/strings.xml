@@ -24,9 +24,14 @@
     <string name="undone_change">Old time restored</string>
     <string name="change">Change</string>
     <string name="changed_label">Changed</string>
-    <string name="edit_voice">Change date or time</string>
-    <string name="edit_hint">New time for “%1$s”, e.g. “Friday at 10”</string>
-    <string name="err_no_date">I didn\'t hear a date or time.</string>
+    <string name="edit_voice">Change by voice</string>
+    <string name="edit_hint">What changes for “%1$s”? E.g. “Friday at 10”, “Call it window cleaning” or “Note: bring a bucket”</string>
+    <string name="err_no_change">I couldn\'t make a change out of that.</string>
+    <string name="said_plain">Said</string>
+    <string name="read_from_photo_plain">Read from a photo</string>
+    <string name="read_from_file_plain">Taken from a file or message</string>
+    <string name="read_from_screen_plain">Read from the screen</string>
+    <string name="written_plain">Typed</string>
     <string name="err_gone">This entry no longer exists.</string>
     <string name="next_up_label">Up next</string>
     <string name="next_up_none">Nothing planned</string>
@@ -413,11 +418,9 @@
         <item quantity="other">in %1$d days</item>
     </plurals>
     <string name="today_is">Today is %1$s</string>
-    <string name="action_change">New time</string>
-    <string name="action_note">Note</string>
-    <string name="action_attach">Attach</string>
-    <string name="action_write">Edit</string>
     <string name="understood">Understood: %1$s</string>
+    <string name="understood_note">Note: %1$s</string>
+    <string name="understood_no_note">Remove the note</string>
     <string name="write_as_text">Keep as text</string>
     <string name="write_read_again">Read the day and time from the text</string>
     <string name="tile_speak_long">Merks: Speak</string>

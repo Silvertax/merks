@@ -22,8 +22,8 @@ import de.silvertax.merks.parse.Kind
 
 /**
  * Opened by the widget: listens right away, sorts what was said and confirms it.
- * With [changeIntent] it listens for a new date or time for an existing entry instead,
- * with [noteIntent] for a note that goes with an existing entry.
+ * With [changeIntent] it listens for a change of an existing entry instead (its day or time, its
+ * name, its note, how often it comes back), with [noteIntent] for a note that goes with one.
  */
 class RecordActivity : MerksActivity() {
     // A rebuild would stop the microphone; the recording is over in a few seconds anyway.
@@ -31,7 +31,7 @@ class RecordActivity : MerksActivity() {
     private var recognizer: SpeechRecognizer? = null
     private var saved: Entry? = null
 
-    /** The entry that gets a new date or time, or null when something new is spoken. */
+    /** The entry that is changed, or null when something new is spoken. */
     private var changing: Entry? = null
 
     /** The entry that gets a note, or null. */
@@ -513,18 +513,19 @@ class RecordActivity : MerksActivity() {
         }.start()
     }
 
-    /** A new date, time or repetition for [old]; the title stays. */
+    /** What was said changes [old]: its day or time, its name, its note, how often it comes back. */
     private fun sortAndChange(old: Entry, text: String) = working(text, {
-        val p = Store.sort(this, text)
-        if (p.start == null) null else Store.reschedule(this, old, p, text)
+        // Asked again: the entry may have changed meanwhile.
+        Db(this).get(old.id)?.let { Store.changeBySpeech(this, it, text) }
     }) { result ->
+        val how = if (result?.noteOnly == true) Scheduler.Confirm.NOTED else Scheduler.Confirm.CHANGED
         when {
-            result == null -> fail(getString(R.string.err_no_date), getString(R.string.edit_hint, old.title))
+            result == null -> fail(getString(R.string.err_no_change), getString(R.string.edit_hint, old.title))
             compact && Scheduler.canConfirmByNotification(this) -> {
-                Scheduler.confirm(this, result, Scheduler.Confirm.CHANGED)
+                Scheduler.confirm(this, result.entry, how, added = result.added)
                 finish()
             }
-            else -> confirm(result, Scheduler.Confirm.CHANGED)
+            else -> confirm(result.entry, how, added = result.added)
         }
     }
 
@@ -565,10 +566,33 @@ class RecordActivity : MerksActivity() {
     private fun showUnderstood() {
         if (noteFor != null) return
         val text = said.text.trim()
-        val read = if (text.isEmpty()) null else Format.understood(this, Store.readByRules(this, text), System.currentTimeMillis())
+        val read = when {
+            text.isEmpty() -> null
+            changing != null -> understoodChange(changing!!, text)
+            else -> Format.understood(this, Store.readByRules(this, text), System.currentTimeMillis())
+        }
         detail.text = read?.let { getString(R.string.understood, it) }
             ?: changing?.let { getString(R.string.edit_hint, it.title) }
             ?: ""
+    }
+
+    /**
+     * While a change is spoken: what it would do, read with the built-in rules ("„Fenster putzen“",
+     * "Mo., 10:00 Uhr", "Notiz: Eimer mitnehmen"); the AI may read it better once it is finished.
+     */
+    private fun understoodChange(e: Entry, text: String): String? {
+        val before = Store.current(e)
+        val r = de.silvertax.merks.parse.SpokenChange.read(text, before, java.time.LocalDateTime.now(), english = !Lang.isGerman(this))
+            ?: return null
+        r.addNote?.let { return getString(R.string.understood_note, it) }
+        if (r.clearNote) return getString(R.string.understood_no_note)
+        val after = r.entry
+        return listOfNotNull(
+            "„${after.title}“".takeIf { after.title != before.title },
+            Format.understood(this, after, System.currentTimeMillis())
+                .takeIf { after.start != before.start || after.allDay != before.allDay || after.repeat != before.repeat },
+            getString(R.string.kind_note).takeIf { after.kind == Kind.NOTE && before.kind != Kind.NOTE },
+        ).joinToString(" · ").ifEmpty { null }
     }
 
     private fun confirm(e: Entry, how: Scheduler.Confirm = Scheduler.Confirm.NEW, added: String? = null) {

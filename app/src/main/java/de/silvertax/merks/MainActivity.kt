@@ -217,8 +217,8 @@ class MainActivity : MerksActivity() {
     )
 
     /**
-     * An entry's details, from below: what and when large, its note and where it came from; below them
-     * what can be done with it, and "Done" (or "Close") at the bottom, where the thumb is.
+     * An entry's details, from below: what kind it is, what and when large, its note and where it came
+     * from; below them what can be done with it, a row each, and "Done" at the bottom, where the thumb is.
      */
     @android.annotation.SuppressLint("InflateParams") // a sheet of its own, with no parent to fit into
     private fun details(e: Entry) {
@@ -234,8 +234,15 @@ class MainActivity : MerksActivity() {
             text = start?.let { Format.whenText(this@MainActivity, e, it) }
             visibility = if (start == null) View.GONE else View.VISIBLE
         }
-        v.findViewById<TextView>(R.id.entry_about).text =
-            listOfNotNull(label(e), getString(R.string.is_done).takeIf { e.done }).joinToString(" · ")
+        v.findViewById<TextView>(R.id.entry_about).apply {
+            text = listOfNotNull(label(e), getString(R.string.is_done).takeIf { e.done }).joinToString(" · ")
+            val icon = when (e.kind) {
+                Kind.APPOINTMENT -> R.drawable.ic_event
+                Kind.REMINDER -> R.drawable.ic_bell
+                Kind.NOTE -> R.drawable.ic_note
+            }
+            withIcon(this, icon)
+        }
         // Another appointment at the same time, so a double booking is noticed.
         val overlap = if (e.done || start == null) null else
             Store.overlapWarning(this, e.copy(start = start, end = e.end?.let { it - (e.start ?: it) + start }), entries)
@@ -247,16 +254,12 @@ class MainActivity : MerksActivity() {
             text = e.note
             visibility = if (e.note.isNullOrBlank()) View.GONE else View.VISIBLE
         }
-        // Where it came from: what was said, the words on the photo, or in a file or message.
+        // Where it came from: what was said, the words on the photo, or in a file or message; the words
+        // only when they say more than the title already does.
         v.findViewById<TextView>(R.id.entry_source).apply {
-            text = when {
-                e.raw.startsWith(Store.PHOTO_MARK) -> getString(R.string.read_from_photo, e.raw.removePrefix(Store.PHOTO_MARK))
-                e.raw.startsWith(Store.FILE_MARK) -> getString(R.string.read_from_file, e.raw.removePrefix(Store.FILE_MARK))
-                e.raw.startsWith(Store.SCREEN_MARK) -> getString(R.string.read_from_screen, e.raw.removePrefix(Store.SCREEN_MARK))
-                e.raw.startsWith(Store.TYPED_MARK) -> getString(R.string.written, e.raw.removePrefix(Store.TYPED_MARK))
-                e.raw.startsWith(Store.CALENDAR_MARK) -> getString(R.string.taken_from_calendar, e.raw.removePrefix(Store.CALENDAR_MARK))
-                else -> getString(R.string.said, e.raw)
-            }
+            val (icon, text) = source(e)
+            this.text = text
+            withIcon(this, icon)
             setOnClickListener { maxLines = if (maxLines == 4) Int.MAX_VALUE else 4 }
         }
         fun action(id: Int, run: () -> Unit) = v.findViewById<View>(id).setOnClickListener {
@@ -274,21 +277,12 @@ class MainActivity : MerksActivity() {
         val attachTo = upcoming.filter { it.kind != Kind.NOTE && it.id != e.id }
         v.findViewById<com.google.android.material.button.MaterialButton>(R.id.note_entry).apply {
             if (e.kind == Kind.NOTE) {
-                setText(R.string.action_attach)
-                contentDescription = getString(R.string.note_attach)
+                setText(R.string.note_attach)
                 setIconResource(R.drawable.ic_event)
                 visibility = if (attachTo.isEmpty()) View.GONE else View.VISIBLE
             }
         }
         action(R.id.note_entry) { if (e.kind == Kind.NOTE) attach(e, attachTo) else startActivity(RecordActivity.noteIntent(this, e.id)) }
-        // "Delete" in the colour of a warning, so it is not tapped in passing.
-        v.findViewById<com.google.android.material.button.MaterialButton>(R.id.delete_entry).apply {
-            val error = MaterialColors.getColor(this, M.attr.colorErrorContainer)
-            val onError = MaterialColors.getColor(this, M.attr.colorOnErrorContainer)
-            backgroundTintList = ColorStateList.valueOf(error)
-            setTextColor(onError)
-            iconTint = ColorStateList.valueOf(onError)
-        }
         action(R.id.close_entry) {}
         // Single appointments and reminders can be ticked off; a series simply carries on.
         v.findViewById<com.google.android.material.button.MaterialButton>(R.id.done_entry).apply {
@@ -305,6 +299,35 @@ class MainActivity : MerksActivity() {
             reload()
         }
         sheet.show()
+    }
+
+    /** [view] with a small [icon] in front, at the size of its line and in the colour of its text. */
+    private fun withIcon(view: TextView, icon: Int) {
+        val symbol = androidx.core.content.ContextCompat.getDrawable(this, icon)?.mutate()?.apply {
+            val size = (18 * resources.displayMetrics.density).toInt()
+            setBounds(0, 0, size, size)
+            setTint(view.currentTextColor)
+        }
+        view.setCompoundDrawablesRelative(symbol, null, null, null)
+    }
+
+    /**
+     * Where [e] came from, with a symbol: "Gesprochen", "Vom Foto gelesen: „…“". The words come along
+     * only when they say more than the title; a calendar always by its name.
+     */
+    private fun source(e: Entry): Pair<Int, String> {
+        fun words(mark: String, plain: Int, with: Int): String {
+            val raw = e.raw.removePrefix(mark).trim()
+            return if (raw.isEmpty() || raw.equals(e.title.trim(), ignoreCase = true)) getString(plain) else getString(with, raw)
+        }
+        return when {
+            e.raw.startsWith(Store.PHOTO_MARK) -> R.drawable.ic_camera to words(Store.PHOTO_MARK, R.string.read_from_photo_plain, R.string.read_from_photo)
+            e.raw.startsWith(Store.FILE_MARK) -> R.drawable.ic_attach to words(Store.FILE_MARK, R.string.read_from_file_plain, R.string.read_from_file)
+            e.raw.startsWith(Store.SCREEN_MARK) -> R.drawable.ic_screen to words(Store.SCREEN_MARK, R.string.read_from_screen_plain, R.string.read_from_screen)
+            e.raw.startsWith(Store.TYPED_MARK) -> R.drawable.ic_edit to words(Store.TYPED_MARK, R.string.written_plain, R.string.written)
+            e.raw.startsWith(Store.CALENDAR_MARK) -> R.drawable.ic_event to getString(R.string.taken_from_calendar, e.raw.removePrefix(Store.CALENDAR_MARK))
+            else -> R.drawable.ic_mic to words("", R.string.said_plain, R.string.said)
+        }
     }
 
     /** [text] with a small [icon] in front, in the colour of [view]'s text, e.g. the series' arrows. */

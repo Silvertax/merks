@@ -167,10 +167,10 @@ class AtAGlanceTest {
         val overlap = sheet.findViewById<TextView>(R.id.entry_overlap)!!
         assertEquals(View.VISIBLE, overlap.visibility)
         assertEquals("Gleichzeitig: „Zahnarzt“ um 10:00\u00A0Uhr", overlap.text.toString())
-        // Big buttons with a symbol and a word each.
+        // A row each, with a symbol and a few plain words.
         val actions = sheet.findViewById<ViewGroup>(R.id.entry_actions)!!
         assertEquals(
-            listOf("Neue Zeit", "Notiz", "Ändern", "Teilen", "Löschen"),
+            listOf("Per Sprache ändern", "Schriftlich ändern", "Notiz dazu sprechen", "Teilen", "Löschen"),
             (0 until actions.childCount).map { actions.getChildAt(it) }.filter { it.visibility == View.VISIBLE }.map { (it as TextView).text.toString() },
         )
         // "Erledigt" ticks it off and closes.

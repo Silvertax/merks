@@ -10,6 +10,8 @@ What you can say, for example:
 • "Every Monday take out the trash"
 • "Every year on December 3rd grandma's birthday"
 
+And to change something, just as easy: "Friday at 10 instead", "an hour later" or "call it window cleaning". The rest stays as it was.
+
 Features:
 • Home screen widgets: "All in one" with what comes next and the buttons to speak and to photograph, or each on its own; big round buttons, down to 1x1
 • Appointments from a photo: Merks reads the date, the time and what it is about, and you check it before it is saved. The photo is deleted right after

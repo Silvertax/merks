@@ -161,4 +161,47 @@ class AiParserTest {
         assertTrue(days.allDay)
         assertEquals(LocalDateTime.of(2026, 12, 23, 0, 0), days.end)
     }
+
+    // ---- A change said by voice ----
+
+    private val cleaning = Parsed(Kind.APPOINTMENT, "Putzen", LocalDateTime.parse("2026-12-20T00:00"), null, true)
+
+    @Test fun theEntryGoesToTheAiAsItIs() {
+        val course = cleaning.copy(repeat = Repeat(RepeatUnit.WEEK, 1, java.time.LocalDate.parse("2027-01-19")))
+        val json = AiParser.entryJson(course, "Eimer mitnehmen")
+        assertEquals("appointment", json.getString("type"))
+        assertEquals("2026-12-20T00:00", json.getString("start"))
+        assertTrue(json.isNull("end"))
+        assertTrue(json.getBoolean("all_day"))
+        assertEquals("week", json.getJSONObject("repeat").getString("unit"))
+        assertEquals("2027-01-19", json.getJSONObject("repeat").getString("until"))
+        assertEquals("Eimer mitnehmen", json.getString("note"))
+    }
+
+    @Test fun aChangeReplyBecomesTheEntryAfterIt() {
+        val r = AiParser.changeFromJson(
+            """{"type":"appointment","title":"Fenster putzen","start":"2026-12-21T10:00","end":null,"all_day":false,"repeat":null,"note_add":"Eimer mitnehmen","note_clear":false}""",
+            cleaning,
+        )!!
+        assertEquals(Parsed(Kind.APPOINTMENT, "Fenster putzen", LocalDateTime.parse("2026-12-21T10:00"), null, false), r.entry)
+        assertEquals("Eimer mitnehmen", r.addNote)
+        // A reminder rings at 9 when the answer gives none.
+        val reminder = AiParser.changeFromJson("""{"type":"reminder","title":"Putzen","start":"2026-12-20T00:00","all_day":true}""", cleaning)!!
+        assertEquals(LocalDateTime.parse("2026-12-20T09:00"), reminder.entry.start)
+        assertFalse(reminder.entry.allDay)
+        // A series that keeps its rhythm keeps its last day.
+        val course = cleaning.copy(repeat = Repeat(RepeatUnit.WEEK, 1, java.time.LocalDate.parse("2027-01-19")))
+        val moved = AiParser.changeFromJson(
+            """{"type":"appointment","title":"Putzen","start":"2026-12-21T00:00","all_day":true,"repeat":{"unit":"week","every":1}}""",
+            course,
+        )!!
+        assertEquals(course.repeat, moved.entry.repeat)
+    }
+
+    @Test fun noChangeIsNoAnswer() {
+        assertNull(AiParser.changeFromJson("""{"unclear":true}""", cleaning))
+        assertNull(AiParser.changeFromJson("""{"type":"appointment","title":"Putzen","start":"2026-12-20T00:00","end":null,"all_day":true,"repeat":null}""", cleaning))
+        assertNull(AiParser.changeFromJson("Das verstehe ich nicht.", cleaning))
+        assertEquals(true, AiParser.changeFromJson("""{"type":"appointment","title":"Putzen","start":"2026-12-20T00:00","all_day":true,"note_clear":true}""", cleaning)?.clearNote)
+    }
 }

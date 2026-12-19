@@ -25,11 +25,11 @@ More ways in: a long press on the Merks icon offers Speak, Photo, Type and File.
 
 Take your time: a pause to think does not end the recording, and nothing on the screen changes during it. Merks keeps listening and saves after about three seconds of silence, or when you tap "Done speaking". How long it waits is up to you: in the settings, Pauses while speaking is a slider from half a second up to 20 seconds. All the way left it is off: then only "Done speaking" ends the recording.
 
-Tapping an entry opens its details from below, with big buttons: "New time", "Note", "Edit", "Share" and "Delete", and "Done" to tick it off.
+Tapping an entry opens its details from below: what kind it is, what and when, its note and where it came from, then a row each for "Change by voice", "Edit by typing", "Add a note by voice", "Share" and "Delete", and "Done" to tick it off.
 
 Something goes with an appointment, like what to bring? Tap "Add note" on the confirmation, or tap the entry and then "Note", and say it. The note shows below the appointment, in the calendar and in the reminder. A note you already spoke on its own can join an appointment too: tap it and choose "Attach".
 
-Forgot the date, or said the wrong time? Tap "Change" on the confirmation, or tap the entry in the app and then "New time", and just say the new one, for example "Friday at 10". The title stays; the calendar entry and the reminders move along. A note that gets a date becomes an appointment.
+Forgot the date, said the wrong time, or a word came out wrong? Tap "Change" on the confirmation, or tap the entry in the app and then "Change by voice", and say what is different, in one sentence: "Friday at 10", "at 3 pm" (keeps the day), "Monday" (keeps the time), "an hour later", "call it dentist", "not Zahnart but Zahnarzt", "note: bring the insurance card", "every year", "just once", "as a reminder", "all day". What you do not mention stays as it was; words that say none of these become the new name. The calendar entry and the reminders move along, a note that gets a date becomes an appointment, and "Undo" puts everything back. With an AI key, the AI reads the change, so freer sentences work too.
 
 Prefer typing? "Type" in the app writes a new entry: what it is, and when. Pick the day and the time, or simply write them into the text as you would say them ("Friday 3 pm hairdresser"): Merks reads it like speech, marks the words it read as day and time while you type, and saves the title without them. Meant as text ("Monday meeting notes")? "Keep as text" leaves them in. Without a day it becomes a note.
 

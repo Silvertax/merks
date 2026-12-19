@@ -23,9 +23,14 @@
     <string name="undone_change">Alte Zeit wiederhergestellt</string>
     <string name="change">Ändern</string>
     <string name="changed_label">Geändert</string>
-    <string name="edit_voice">Datum oder Uhrzeit ändern</string>
-    <string name="edit_hint">Neue Zeit für „%1$s“, z. B. „Freitag um 10“</string>
-    <string name="err_no_date">Ich habe kein Datum und keine Uhrzeit gehört.</string>
+    <string name="edit_voice">Per Sprache ändern</string>
+    <string name="edit_hint">Was ändert sich bei „%1$s“? Z. B. „Freitag um 10“, „Heißt Fenster putzen“ oder „Notiz: Eimer mitnehmen“</string>
+    <string name="err_no_change">Daraus konnte ich keine Änderung machen.</string>
+    <string name="said_plain">Gesprochen</string>
+    <string name="read_from_photo_plain">Vom Foto gelesen</string>
+    <string name="read_from_file_plain">Aus Datei oder Nachricht übernommen</string>
+    <string name="read_from_screen_plain">Vom Bildschirm gelesen</string>
+    <string name="written_plain">Selbst geschrieben</string>
     <string name="err_gone">Diesen Eintrag gibt es nicht mehr.</string>
     <string name="next_up_label">Als Nächstes</string>
     <string name="next_up_none">Nichts geplant</string>
@@ -405,11 +410,9 @@
         <item quantity="other">in %1$d Tagen</item>
     </plurals>
     <string name="today_is">Heute ist %1$s</string>
-    <string name="action_change">Neue Zeit</string>
-    <string name="action_note">Notiz</string>
-    <string name="action_attach">Zu Termin</string>
-    <string name="action_write">Ändern</string>
     <string name="understood">Verstanden: %1$s</string>
+    <string name="understood_note">Notiz: %1$s</string>
+    <string name="understood_no_note">Notiz entfernen</string>
     <string name="write_as_text">Als Text lassen</string>
     <string name="write_read_again">Tag und Uhrzeit aus dem Text lesen</string>
     <string name="tile_speak_long">Merks: Sprechen</string>

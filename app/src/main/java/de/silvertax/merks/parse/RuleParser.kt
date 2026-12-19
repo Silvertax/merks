@@ -19,6 +19,9 @@ data class Parsed(
 
 enum class RepeatUnit { DAY, WEEK, MONTH, YEAR, WORKDAY }
 
+/** What the rules read in a text, and whether a day and a time were said in it rather than filled in. */
+data class Reading(val parsed: Parsed, val daySaid: Boolean, val timeSaid: Boolean)
+
 /**
  * A series: every [every] days, weeks, months or years, starting at the entry's start. [RepeatUnit.WORKDAY]
  * is Monday to Friday. [until] is the last day a date may fall on; without it the series goes on for good.
@@ -162,7 +165,10 @@ object RuleParser {
         if (n < 0) first.with(TemporalAdjusters.lastInMonth(DayOfWeek.of(weekday)))
         else first.with(TemporalAdjusters.dayOfWeekInMonth(n, DayOfWeek.of(weekday)))
 
-    fun parse(text: String, now: LocalDateTime): Parsed {
+    fun parse(text: String, now: LocalDateTime): Parsed = read(text, now).parsed
+
+    /** [parse], and whether a day and a time were said: for a change, "um 10" keeps the day it had. */
+    fun read(text: String, now: LocalDateTime): Reading {
         val w = Work(text.trim())
         val morning = morningHint.containsMatchIn(text)
         val evening = eveningHint.containsMatchIn(text)
@@ -486,6 +492,7 @@ object RuleParser {
             }
         }
 
+        val daySaid = date != null || exact != null
         // A series without any date or time starts today as an all-day entry.
         if (repeat != null && date == null && time == null && exact == null) date = today
 
@@ -530,7 +537,7 @@ object RuleParser {
             start = start!!.toLocalDate().atTime(9, 0)
         }
         if (kind == Kind.NOTE) {
-            return Parsed(Kind.NOTE, tidy(text, removeFillers = false).ifEmpty { text.trim() }, null, null, false)
+            return Reading(Parsed(Kind.NOTE, tidy(text, removeFillers = false).ifEmpty { text.trim() }, null, null, false), false, false)
         }
         val end = when {
             kind != Kind.APPOINTMENT -> null
@@ -543,7 +550,7 @@ object RuleParser {
         val fallback = if (kind == Kind.REMINDER) "Erinnerung" else "Termin"
         val title = tidy(w.s, removeFillers = true).ifEmpty { fallback }
         // A birthday or anniversary comes back every year, also when that is not said.
-        return Yearly.apply(Parsed(kind, title, start, end, allDay, repeat), timeSaid)
+        return Reading(Yearly.apply(Parsed(kind, title, start, end, allDay, repeat), timeSaid), daySaid, timeSaid)
     }
 
     private fun tidy(s: String, removeFillers: Boolean): String {

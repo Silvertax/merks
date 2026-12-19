@@ -320,7 +320,7 @@ class ScreenshotRender {
         Prefs.setCompact(app, false)
         shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         val note = Store.save(app, Parsed(Kind.NOTE, t("Zahnarzt bei Neupert", "Dentist, Dr. Miller"), null, null, false), "x")
-        val moved = Store.reschedule(app, note, Parsed(Kind.APPOINTMENT, "", LocalDate.now().plusDays(1).atTime(10, 0), null, false), "x")
+        val moved = Store.changeBySpeech(app, note, t("Morgen um 10", "Tomorrow at 10"))!!.entry
         val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
         confirmOn(activity, moved, Scheduler.Confirm.CHANGED)
         shotActivity(activity, "10_changed_dark")

@@ -29,6 +29,14 @@ data class AiResult(val parsed: Parsed?, override val error: AiError?, override 
     override val ok get() = parsed != null
 }
 
+/**
+ * Outcome of asking the AI how a spoken change alters an entry: the entry after it, or null when the
+ * words were no change (that is no error), or an [error].
+ */
+data class AiChange(val changed: SpokenChange.Result?, override val error: AiError?, override val modelUnknown: Boolean = false) : AiOutcome {
+    override val ok get() = error == null
+}
+
 /** Outcome of reading a photo with the AI: what it found, or an [error]. */
 data class AiPhotoResult(val find: PhotoFind?, override val error: AiError?, override val modelUnknown: Boolean = false) : AiOutcome {
     override val ok get() = find != null
@@ -229,30 +237,131 @@ object AiParser {
                 - A birthday, wedding anniversary or name day itself, given with a date but no time, recurs yearly (unit year, every 1) even when not said; a party, present or visit for it does not.
                 - Never pick a start in the past; move it to the next matching day.
             """.trimIndent()
-            val body = JSONObject()
-                .put("model", model)
-                .put("max_tokens", MAX_TOKENS)
-                .put("system", system)
-                .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", text)))
-
-            val conn = post(apiKey, body, readTimeout = 30000)
-            val code = conn.responseCode
-            if (code != 200) {
-                val detail = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                AiResult(null, classify(code, detail), modelUnknown = code == 404 && isNotFound(detail))
-            } else {
-                val response = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                val reply = replyText(response)
-                when {
-                    reply.isEmpty() && response.optString("stop_reason") == "max_tokens" ->
-                        AiResult(null, AiError(AiProblem.ONLY_THINKING))
-                    reply.isEmpty() -> AiResult(null, AiError(AiProblem.NO_TEXT))
-                    else -> fromJson(reply)?.let { AiResult(it, null) } ?: AiResult(null, AiError(AiProblem.UNREADABLE))
-                }
+            val answer = call(apiKey, model, system, text)
+            when {
+                answer.error != null -> AiResult(null, answer.error, answer.modelUnknown)
+                else -> fromJson(answer.reply)?.let { AiResult(it, null) } ?: AiResult(null, AiError(AiProblem.UNREADABLE))
             }
         } catch (e: Exception) {
             AiResult(null, AiError(AiProblem.NO_CONNECTION, detail = e.message ?: e.javaClass.simpleName))
         }
+    }
+
+    /** The text of the answer to [user] with [system], or what went wrong. */
+    private class Answer(val reply: String, val error: AiError?, val modelUnknown: Boolean = false)
+
+    private fun call(apiKey: String, model: String, system: String, user: String): Answer {
+        val body = JSONObject()
+            .put("model", model)
+            .put("max_tokens", MAX_TOKENS)
+            .put("system", system)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", user)))
+        val conn = post(apiKey, body, readTimeout = 30000)
+        val code = conn.responseCode
+        if (code != 200) {
+            val detail = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            return Answer("", classify(code, detail), modelUnknown = code == 404 && isNotFound(detail))
+        }
+        val response = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val reply = replyText(response)
+        return when {
+            reply.isEmpty() && response.optString("stop_reason") == "max_tokens" -> Answer("", AiError(AiProblem.ONLY_THINKING))
+            reply.isEmpty() -> Answer("", AiError(AiProblem.NO_TEXT))
+            else -> Answer(reply, null)
+        }
+    }
+
+    /**
+     * How [said] changes [current] (at the date it is at now, for a series its next one), whose note is
+     * [note]: everything not said stays. Never throws, so the caller can fall back to the rules.
+     */
+    fun change(apiKey: String, model: String, current: Parsed, note: String?, said: String, now: LocalDateTime, zone: ZoneId): AiChange {
+        if (!isPlausibleModelName(model)) return AiChange(null, AiError(AiProblem.BAD_MODEL_NAME), modelUnknown = true)
+        return try {
+            val weekday = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+            val system = """
+                You change an entry of a calendar app the way its user says. The words come from speech recognition, so expect filler words and small errors.
+                Current local time: ${now.withSecond(0).withNano(0)} ($weekday), time zone ${zone.id}.
+                The entry now: ${entryJson(current, note)}
+                Reply with one JSON object and nothing else: the entry after the change, in the same form, with two more fields:
+                {"type":"appointment"|"reminder"|"note","title":string,"start":string|null,"end":string|null,"all_day":boolean,"repeat":null|{"unit":"day"|"week"|"month"|"year"|"workday","every":number,"until":string|null},"note_add":string|null,"note_clear":boolean}
+                - Keep everything the user does not change. A new time alone keeps the day; a new day alone keeps the time and the length; "an hour later" moves start and end.
+                - title: change it only when the user gives the entry another name or says what it is now; in the user's language.
+                - note_add: words to add to the note, such as what to bring, without a leading "note"; else null. note_clear: true only when the user wants the note removed.
+                - start/end: local time as YYYY-MM-DDTHH:MM. all_day: true when there is no time (start then uses T00:00). A reminder needs a time; a note has no start.
+                - repeat: how often it comes back, null when only once; until is the last day (YYYY-MM-DD) or null.
+                - If the words are no change of this entry, reply {"unclear":true}.
+            """.trimIndent()
+            val answer = call(apiKey, model, system, said)
+            when {
+                answer.error != null -> AiChange(null, answer.error, answer.modelUnknown)
+                else -> AiChange(changeFromJson(answer.reply, current), null)
+            }
+        } catch (e: Exception) {
+            AiChange(null, AiError(AiProblem.NO_CONNECTION, detail = e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    /** [p] and its [note] in the form the AI answers in. */
+    internal fun entryJson(p: Parsed, note: String?): JSONObject = JSONObject()
+        .put("type", when (p.kind) { Kind.APPOINTMENT -> "appointment"; Kind.REMINDER -> "reminder"; Kind.NOTE -> "note" })
+        .put("title", p.title)
+        .put("start", p.start?.toString() ?: JSONObject.NULL)
+        .put("end", p.end?.toString() ?: JSONObject.NULL)
+        .put("all_day", p.allDay)
+        .put(
+            "repeat",
+            p.repeat?.let { r ->
+                JSONObject()
+                    .put("unit", if (r.unit == RepeatUnit.WORKDAY) "workday" else r.unit.name.lowercase())
+                    .put("every", r.every)
+                    .put("until", r.until?.toString() ?: JSONObject.NULL)
+            } ?: JSONObject.NULL,
+        )
+        .put("note", note ?: JSONObject.NULL)
+
+    /**
+     * The AI's answer to a change as the entry after it, or null for "unclear" or an answer that cannot
+     * be read. A series that keeps its rhythm keeps its last day, also when the answer leaves it out.
+     */
+    internal fun changeFromJson(reply: String, current: Parsed): SpokenChange.Result? = try {
+        val from = reply.indexOf('{')
+        val to = reply.lastIndexOf('}')
+        if (from < 0 || to <= from) {
+            null
+        } else {
+            val o = JSONObject(reply.substring(from, to + 1))
+            if (o.optBoolean("unclear")) {
+                null
+            } else {
+                val title = o.optString("title").trim().ifEmpty { current.title }
+                val kind = when (o.optString("type")) {
+                    "appointment" -> Kind.APPOINTMENT
+                    "reminder" -> Kind.REMINDER
+                    "note" -> Kind.NOTE
+                    else -> current.kind
+                }
+                val start = dateTime(o, "start")
+                val entry = if (kind == Kind.NOTE || start == null) {
+                    Parsed(Kind.NOTE, title, null, null, false)
+                } else {
+                    val whole = o.optBoolean("all_day")
+                    // A reminder rings at a time: 9 in the morning when there is none.
+                    val at = if (kind == Kind.REMINDER && whole) start.toLocalDate().atTime(9, 0) else start
+                    val kept = current.repeat
+                    val repeat = repeat(o)?.let { r ->
+                        if (r.until == null && kept != null && kept.unit == r.unit && kept.every == r.every) r.copy(until = kept.until) else r
+                    }
+                    val end = dateTime(o, "end")?.takeIf { kind == Kind.APPOINTMENT && it.isAfter(at) }
+                    Parsed(kind, title, at, end, kind == Kind.APPOINTMENT && whole, repeat)
+                }
+                val added = text(o, "note_add")
+                val clear = o.optBoolean("note_clear")
+                if (entry == current && added == null && !clear) null else SpokenChange.Result(entry, added, clear)
+            }
+        }
+    } catch (e: Exception) {
+        null
     }
 
     /**
@@ -374,7 +483,8 @@ object AiParser {
             else -> return null
         }
         val every = r.optInt("every", 1)
-        return if (every in 1..1000) Repeat(unit, every) else null
+        val until = text(r, "until")?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() }
+        return if (every in 1..1000) Repeat(unit, every, until) else null
     }
 
     /** A text value, or null when it is missing, empty or JSON null. */

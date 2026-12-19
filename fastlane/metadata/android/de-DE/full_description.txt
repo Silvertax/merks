@@ -10,6 +10,8 @@ Was du zum Beispiel sagen kannst:
 • „Jeden Montag Mülltonne rausstellen“
 • „Jedes Jahr am 3. Dezember Geburtstag von Oma“
 
+Und zum Ändern, ebenso einfach: „Auf Freitag um 10“, „eine Stunde später“ oder „Heißt Fenster putzen“. Der Rest bleibt, wie er war.
+
 Funktionen:
 • Widgets für den Startbildschirm: „Alles in einem“ mit dem, was als Nächstes ansteht, und den Knöpfen zum Sprechen und Fotografieren, oder alles einzeln; große runde Knöpfe, bis 1x1
 • Termine vom Foto: Merks liest Datum, Uhrzeit und worum es geht, und du prüfst alles, bevor es gespeichert wird. Das Foto wird gleich danach gelöscht

@@ -2,6 +2,16 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.23.0
+
+### New
+
+- **Change by voice, anything at once:** "New time" in an entry's details is now "Change by voice", and so is "Change" on the confirmation. One sentence says what is different: another day or time ("Friday at 10", "at 3 pm" keeps the day, "Monday" keeps the time and the length), "an hour later", another name ("call it window cleaning", "not Zahnart but Zahnarzt"), something for the note ("note: bring the insurance card", or just "bring the insurance card"), how often it comes back ("every year", "just once"), or another kind ("as a reminder", "all day", "as a note"). What is not mentioned stays as it was; words that say none of these become the new name. While speaking, Merks shows what it understood; "Undo" puts everything back. With an AI key, the AI reads the change.
+
+### Changed
+
+- **The details of an entry, redesigned:** what kind it is at the top with a close button, the title and the date large, the note in a box of its own, and where it came from in one quiet line (the words only when they add something to the title). What can be done with it is a list of plain rows instead of five crowded tiles: "Change by voice", "Edit by typing", "Add a note by voice", "Share", and "Delete" in red; "Done" below, across the whole width.
+
 ## 0.22.0
 
 ### New

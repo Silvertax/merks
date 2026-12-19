@@ -16,6 +16,7 @@ import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
 import de.silvertax.merks.parse.RuleParser
 import de.silvertax.merks.parse.RuleParserEn
+import de.silvertax.merks.parse.SpokenChange
 import de.silvertax.merks.parse.Yearly
 import java.time.Duration
 import java.time.LocalDate
@@ -475,32 +476,72 @@ object Store {
         return past.size
     }
 
-    /**
-     * Gives an entry a new date, time or repetition, spoken afterwards. The title stays. A note with a
-     * date becomes an appointment; "remind me ..." makes it a reminder. The calendar entry and the
-     * reminders move along; the version before is remembered for "Undo".
-     */
-    fun reschedule(ctx: Context, old: Entry, p: Parsed, said: String): Entry {
+    /** [e] as it is at its current date: a series at its next one, or the last one when it is over. */
+    fun current(e: Entry, now: Long = System.currentTimeMillis()): Parsed {
         val zone = ZoneId.systemDefault()
-        val kind = when {
-            p.kind == Kind.REMINDER -> Kind.REMINDER
-            old.kind == Kind.NOTE -> Kind.APPOINTMENT
-            else -> old.kind
+        fun local(ms: Long?) = ms?.let { LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), zone) }
+        val start = e.start?.let { Plan.currentStart(e, now, zone) ?: it }
+        val end = if (e.start != null && start != null) e.end?.let { it - e.start + start } else null
+        return Parsed(e.kind, e.title, local(start), local(end), e.allDay, e.repeat)
+    }
+
+    /** A change said by voice, done: the entry after it, and whether only its note changed. */
+    class Changed(val entry: Entry, val noteOnly: Boolean, val added: String?)
+
+    /**
+     * Changes [old] the way [said] says: another day or time, another name, something for the note, how
+     * often it comes back, another kind. With the AI when there is a key, else with the built-in rules.
+     * The version before is remembered for "Undo". Null when the words change nothing.
+     */
+    fun changeBySpeech(ctx: Context, old: Entry, said: String): Changed? {
+        val now = LocalDateTime.now()
+        val zone = ZoneId.systemDefault()
+        val cur = current(old)
+        val ai = askAi(ctx) { key, model -> AiParser.change(key, model, cur, old.note, said, now, zone) }?.changed
+        val change = ai ?: SpokenChange.read(said, cur, now, english = !Lang.isGerman(ctx)) ?: return null
+        return apply(ctx, old, cur, change, said)
+    }
+
+    private fun apply(ctx: Context, old: Entry, cur: Parsed, r: SpokenChange.Result, said: String): Changed? {
+        val zone = ZoneId.systemDefault()
+        fun ms(t: LocalDateTime?) = t?.atZone(zone)?.toInstant()?.toEpochMilli()
+        val note = when {
+            r.clearNote -> null
+            r.addNote != null -> listOfNotNull(old.note?.takeIf { it.isNotBlank() }, tidyNote(r.addNote).takeIf { it.isNotEmpty() }).joinToString("\n").ifEmpty { null }
+            else -> old.note
         }
-        val start = p.start?.atZone(zone)?.toInstant()?.toEpochMilli()
-        val target = old.copy(
-            kind = kind,
-            raw = old.raw + " → " + said,
-            start = start,
-            end = p.end?.atZone(zone)?.toInstant()?.toEpochMilli(),
-            allDay = p.allDay,
-            repeat = if (start != null) p.repeat else null,
-            created = System.currentTimeMillis(),
-            done = false,
-            snooze = null,
-        )
+        val p = r.entry
+        val moved = p.kind != cur.kind || p.start != cur.start || p.end != cur.end || p.allDay != cur.allDay || p.repeat != cur.repeat
+        val renamed = p.title.trim() != old.title
+        if (!moved && !renamed && note == old.note) return null
         Prefs.rememberBefore(ctx, old)
-        return rewrite(ctx, old, target)
+        if (!moved && !renamed) {
+            // Only the note: the date, the alarms and everything else stay as they are.
+            val saved = old.copy(note = note)
+            Db(ctx).replace(saved)
+            updateCalendarDescription(ctx, saved)
+            Glance.refresh(ctx)
+            return Changed(saved, noteOnly = true, added = r.addNote)
+        }
+        val target = if (!moved) {
+            // Another name: a series keeps its first date.
+            old.copy(title = p.title.trim(), raw = old.raw + " → " + said, note = note)
+        } else {
+            old.copy(
+                kind = p.kind,
+                title = p.title.trim(),
+                raw = old.raw + " → " + said,
+                start = ms(p.start),
+                end = ms(p.end),
+                allDay = p.allDay,
+                repeat = p.repeat.takeIf { p.start != null },
+                note = note,
+                created = System.currentTimeMillis(),
+                done = false,
+                snooze = null,
+            )
+        }
+        return Changed(rewrite(ctx, old, target), noteOnly = false, added = r.addNote)
     }
 
     /**

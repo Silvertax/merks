@@ -331,32 +331,37 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Merks.Tile</item>
     </style>
 
-    <!-- What can be done with an entry, five side by side in its details: a symbol above a short word. -->
-    <style name="Widget.Merks.Button.Action" parent="Widget.Merks.Button.Tonal">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">match_parent</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:layout_marginStart">3dp</item>
-        <item name="android:layout_marginEnd">3dp</item>
-        <item name="android:minHeight">72dp</item>
-        <item name="android:minWidth">0dp</item>
+    <!-- What can be done with an entry, in its details: a row each, a symbol and a few plain words. -->
+    <style name="Widget.Merks.Button.SheetRow" parent="Widget.Material3.Button.TextButton.Icon">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">6dp</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:minHeight">52dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingTop">10dp</item>
-        <item name="android:paddingBottom">8dp</item>
-        <item name="android:paddingStart">2dp</item>
-        <item name="android:paddingEnd">2dp</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:maxLines">2</item>
-        <item name="iconGravity">top</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Merks.BodyLarge</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
         <item name="iconSize">22dp</item>
-        <item name="iconPadding">4dp</item>
-        <item name="shapeAppearance">@style/ShapeAppearance.Merks.Action</item>
+        <item name="iconPadding">16dp</item>
+        <item name="iconGravity">start</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Merks.Row</item>
     </style>
 
-    <style name="ShapeAppearance.Merks.Action" parent="">
+    <style name="Widget.Merks.Button.SheetRow.Danger">
+        <item name="android:textColor">?attr/colorError</item>
+        <item name="iconTint">?attr/colorError</item>
+    </style>
+
+    <style name="ShapeAppearance.Merks.Row" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">16dp</item>
+        <item name="cornerSize">14dp</item>
     </style>
 
     <style name="ShapeAppearance.Merks.Tile" parent="">
