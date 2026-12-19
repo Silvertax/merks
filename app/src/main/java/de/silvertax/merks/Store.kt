@@ -588,6 +588,21 @@ object Store {
     /** A spoken note as it is kept: without spaces around it, starting with a capital letter. */
     fun tidyNote(text: String): String = text.trim().replaceFirstChar { it.uppercase() }
 
+    // "Notiz: …", "Notiere …", "Note: …" in front of a note said as one: the note is what follows.
+    // ("Note" only in English: in German it is a word of its own, a mark at school.)
+    private val NOTE_LEAD_DE = Regex("^(?:neue\\s+)?(?:notiz|notiere|schreib\\s+auf)\\b[\\s:,.-]*", RegexOption.IGNORE_CASE)
+    private val NOTE_LEAD_EN = Regex("^(?:new\\s+)?(?:note|write\\s+down)\\b[\\s:,.-]*", RegexOption.IGNORE_CASE)
+
+    /** What a note said as one says, without "Notiz:" in front; empty when nothing else was said. */
+    fun noteText(ctx: Context, said: String): String =
+        tidyNote(said.trim().replace(if (Lang.isGerman(ctx)) NOTE_LEAD_DE else NOTE_LEAD_EN, ""))
+
+    /** A note said as one (the notes widget): the words as they are, no day or time read into them. */
+    fun saveNote(ctx: Context, said: String): Entry? {
+        val text = noteText(ctx, said).ifEmpty { return null }
+        return save(ctx, Parsed(Kind.NOTE, text, null, null, false), said)
+    }
+
     /**
      * Adds [text] to the note of [e] on a new line, e.g. what to bring to an appointment. The calendar
      * entry shows it too; date, alarms and everything else stay as they are.

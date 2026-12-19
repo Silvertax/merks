@@ -63,6 +63,10 @@ object Format {
     /** "Sonntag" / "Sunday". */
     fun weekday(ctx: Context, day: LocalDate): String = pattern(ctx, "EEEE").format(day)
 
+    /** "Dezember", or "Januar 2027" when it is not this year: a heading among the birthdays. */
+    fun monthHeading(ctx: Context, month: LocalDate, withYear: Boolean): String =
+        pattern(ctx, if (withYear) "LLLL yyyy" else "LLLL").format(month).replaceFirstChar { it.titlecase(Lang.locale(ctx)) }
+
     /** "13. Dezember" / "December 13". */
     fun dayAndMonth(ctx: Context, day: LocalDate): String =
         pattern(ctx, if (Lang.isGerman(ctx)) "d. MMMM" else "MMMM d").format(day)

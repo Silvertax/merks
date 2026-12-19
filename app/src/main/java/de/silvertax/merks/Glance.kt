@@ -27,8 +27,12 @@ object Glance {
     const val NOTIFICATION_ID = 1_999_999
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-    fun nextUp(ctx: Context, limit: Int = 3): List<Plan.Upcoming> =
-        Plan.nextUp(Db(ctx).all(), System.currentTimeMillis(), ZoneId.systemDefault(), limit)
+    /** What comes next, as the list of appointments has it: a birthday only in its last week before. */
+    fun nextUp(ctx: Context, limit: Int = 3): List<Plan.Upcoming> {
+        val now = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        return Plan.nextUp(Db(ctx).all().filter { Plan.inAgenda(it, now, zone) }, now, zone, limit)
+    }
 
     fun refresh(ctx: Context) {
         val app = ctx.applicationContext
@@ -38,7 +42,9 @@ object Glance {
         val entries = Db(app).all()
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val next = Plan.nextUp(entries, now, zone, 3)
+        // A birthday counts as coming next only in its last week before, as in the list.
+        val next = Plan.nextUp(entries.filter { Plan.inAgenda(it, now, zone) }, now, zone, 3)
+        NotesWidget.renderAll(app, entries)
         if (nextWidgets.isNotEmpty()) NextWidget.renderAll(app, next, now)
         if (allWidgets.isNotEmpty()) AllInOneWidget.renderAll(app, next, now)
         if (notification) show(app, next, now) else app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)

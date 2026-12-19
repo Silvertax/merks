@@ -1,1 +1,3 @@
-• Für andere Apps sichtbar: Mit „Merks als Kalender“ kann Merks jetzt einen eigenen Kalender „Merks“ auf dem Handy führen, nicht im Google-Konto. So zeigen Widgets, die Uhr oder Apps wie Shima deine Termine.
+• Drei Reiter: Termine, Notizen, Geburtstage. Notizen ohne Scrollen; Geburtstage und Jahrestage im eigenen Reiter, bei den Terminen erst eine Woche vorher.
+• Notizen-Widget: alle Notizen auf einen Blick, mit Mikrofon für eine neue.
+• Für andere Apps sichtbar: Merks kann einen eigenen Kalender „Merks“ auf dem Handy führen. So zeigen Widgets, die Uhr oder Apps wie Shima deine Termine.

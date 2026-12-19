@@ -13,7 +13,8 @@ Was du zum Beispiel sagen kannst:
 Und zum Ändern, ebenso einfach: „Auf Freitag um 10“, „eine Stunde später“ oder „Heißt Fenster putzen“. Der Rest bleibt, wie er war.
 
 Funktionen:
-• Widgets für den Startbildschirm: „Alles in einem“ mit dem, was als Nächstes ansteht, und den Knöpfen zum Sprechen und Fotografieren, oder alles einzeln; große runde Knöpfe, bis 1x1
+• Widgets für den Startbildschirm: „Alles in einem“ mit dem, was als Nächstes ansteht, und den Knöpfen zum Sprechen und Fotografieren, oder alles einzeln; große runde Knöpfe, bis 1x1; dazu ein Widget mit allen Notizen
+• Drei Reiter: Termine, Notizen und Geburtstage. Geburtstage und Jahrestage stehen bei den Terminen erst eine Woche vorher
 • Termine vom Foto: Merks liest Datum, Uhrzeit und worum es geht, und du prüfst alles, bevor es gespeichert wird. Das Foto wird gleich danach gelöscht
 • Bilder, PDFs und Nachrichten aus anderen Apps: „Teilen“ antippen und Merks wählen. Kalenderdateien (.ics) werden genau übernommen, Wochenpläne mit jedem Termin
 • Termine kommen in deinen Kalender, wiederkehrende als Serie, oder bleiben in Merks, wenn Merks dein Kalender ist

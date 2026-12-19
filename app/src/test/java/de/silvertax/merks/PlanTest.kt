@@ -360,4 +360,41 @@ class PlanTest {
         // Without an end a series never is.
         assertFalse(Plan.isPast(e.copy(repeat = Repeat(RepeatUnit.WEEK, 1)), at("2027-12-16T12:00"), zone))
     }
+
+    // Birthdays and the like: in their own tab, in the list of appointments only in their last week.
+
+    private fun yearly(title: String, day: String, raw: String = title, allDay: Boolean = true, kind: Kind = Kind.APPOINTMENT, every: Int = 1) =
+        Entry(7, kind, title, raw, at(day), null, allDay, null, at("2026-01-01T08:00"), repeat = Repeat(RepeatUnit.YEAR, every))
+
+    @Test fun aBirthdayIsKnownByItsWordsOrItsCalendar() {
+        assertTrue(Plan.isBirthday(yearly("Geburtstag Oma", "1950-03-03T00:00")))
+        assertTrue(Plan.isBirthday(yearly("Hochzeitstag", "2001-06-09T00:00")))
+        assertTrue(Plan.isBirthday(yearly("Grandma's birthday", "1950-03-03T00:00")))
+        // Taken over from the phone's birthday calendar: there the title is only the name.
+        assertTrue(Plan.isBirthday(yearly("Erika Muster", "1950-03-03T00:00", raw = Store.CALENDAR_MARK + "Geburtstage von Kontakten")))
+        assertTrue(Plan.isBirthday(yearly("Max Muster", "1950-03-03T00:00", raw = Store.CALENDAR_MARK + "Contacts")))
+        // Yearly, but not a day of someone: stays with the appointments all year.
+        assertFalse(Plan.isBirthday(yearly("Steuererklärung abgeben", "2026-07-31T00:00")))
+        assertFalse(Plan.isBirthday(yearly("Erika Muster", "1950-03-03T00:00", raw = Store.CALENDAR_MARK + "Familie")))
+        // Not once a year, at a time, or a note: not a birthday as the tab has them.
+        assertFalse(Plan.isBirthday(yearly("Geburtstag Oma", "1950-03-03T00:00", every = 2)))
+        assertFalse(Plan.isBirthday(yearly("Geburtstag Oma", "2026-03-03T15:00", allDay = false)))
+        assertFalse(Plan.isBirthday(Entry(7, Kind.APPOINTMENT, "Geburtstag Oma", "x", at("2026-03-03T00:00"), null, true, null, at("2026-01-01T08:00"))))
+    }
+
+    @Test fun aBirthdayJoinsTheAppointmentsAWeekBefore() {
+        val oma = yearly("Geburtstag Oma", "1950-03-10T00:00")
+        assertFalse(Plan.inAgenda(oma, at("2026-03-02T23:59"), zone))
+        assertTrue(Plan.inAgenda(oma, at("2026-03-03T00:00"), zone))
+        assertTrue(Plan.inAgenda(oma, at("2026-03-10T20:00"), zone))
+        // The day after, the next one is a year off.
+        assertFalse(Plan.inAgenda(oma, at("2026-03-11T08:00"), zone))
+        // Over New Year: the week before counts across it.
+        val jan = yearly("Geburtstag Tante", "1960-01-02T00:00")
+        assertTrue(Plan.inAgenda(jan, at("2026-12-27T12:00"), zone))
+        assertFalse(Plan.inAgenda(jan, at("2026-12-25T12:00"), zone))
+        // Everything else with a date is always there; a note never.
+        assertTrue(Plan.inAgenda(yearly("Steuererklärung abgeben", "2026-07-31T00:00"), at("2026-01-05T08:00"), zone))
+        assertFalse(Plan.inAgenda(Entry(9, Kind.NOTE, "Brot kaufen", "x", null, null, false, null, at("2026-11-01T08:00")), at("2026-11-02T08:00"), zone))
+    }
 }

@@ -109,7 +109,12 @@ class AtAGlanceTest {
     /** Notes only: nothing is "next". */
     @Test fun notesAreNeverNext() {
         Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
-        val row = rows(main()).single()
+        val main = main()
+        // Notes have their own tab; not among what is coming up.
+        assertTrue(rows(main).isEmpty())
+        main.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tabs).getTabAt(1)!!.view.performClick()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val row = rows(main).single()
         assertEquals(View.GONE, row.findViewById<View>(R.id.hero_head).visibility)
         assertNull(row.shown(R.id.entry_time))
     }

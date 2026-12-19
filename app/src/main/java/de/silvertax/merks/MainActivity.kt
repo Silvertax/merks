@@ -1,6 +1,7 @@
 package de.silvertax.merks
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
@@ -15,13 +16,31 @@ import android.widget.TextView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.R as M
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.tabs.TabLayout
 import de.silvertax.merks.parse.Kind
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
-/** The list of everything that was dictated, plus a big button to speak. */
+/**
+ * The list of everything that was dictated, plus a big button to speak. Three tabs: what is coming up,
+ * the notes, the birthdays and other days that come back every year (in the first tab a week before).
+ */
 class MainActivity : MerksActivity() {
+    /** The tabs, in their order. */
+    enum class Tab { AGENDA, NOTES, BIRTHDAYS }
+
+    private var tab = Tab.AGENDA
+    private var all: List<Entry> = emptyList()
+
+    /** What the tab shows, in its order. */
     private var entries: List<Entry> = emptyList()
+
+    /** What is coming up, as the first tab has it: what sharing sends from there. */
     private var upcoming: List<Entry> = emptyList()
+
+    /** Everything with a date still to come, birthdays far off included: what a note can join. */
+    private var coming: List<Entry> = emptyList()
     private var starts: Map<Long, Long?> = emptyMap()
     private var heads: Map<Int, String> = emptyMap()
 
@@ -42,7 +61,14 @@ class MainActivity : MerksActivity() {
     private lateinit var tones: List<Appearance.Tone>
     private lateinit var list: ListView
     private lateinit var empty: View
+    private lateinit var tabs: TabLayout
     private lateinit var widgets: WidgetPicker
+
+    // When the list was left: something added meanwhile (spoken, from a widget) is shown in its tab.
+    private var leftAt = Long.MAX_VALUE
+
+    // A note tapped in the notes widget: opened once the list is there.
+    private var openEntry: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +76,11 @@ class MainActivity : MerksActivity() {
         list = findViewById(R.id.list)
         empty = findViewById(R.id.empty)
         list.adapter = adapter
+        tab = savedInstanceState?.getString(STATE_TAB)?.let { name -> Tab.entries.find { it.name == name } }
+            ?: tabFrom(intent) ?: Tab.AGENDA
+        if (savedInstanceState == null) openEntry = entryFrom(intent)
+        tabs = findViewById(R.id.tabs)
+        setUpTabs()
 
         findViewById<View>(R.id.speak).setOnClickListener {
             startActivity(Intent(this, RecordActivity::class.java))
@@ -76,8 +107,15 @@ class MainActivity : MerksActivity() {
         tones = Appearance.tones(this)
         if (tones.size > 1) mixButtons()
         // Everything that is coming up as a text, e.g. for the family chat.
+        // From the notes or the birthdays tab: those.
         findViewById<View>(R.id.share).setOnClickListener {
-            Share.send(this, Share.list(this, upcoming.map { it to starts[it.id] }))
+            val heading = when (tab) {
+                Tab.AGENDA -> R.string.share_heading
+                Tab.NOTES -> R.string.share_heading_notes
+                Tab.BIRTHDAYS -> R.string.share_heading_birthdays
+            }
+            val shown = if (tab == Tab.AGENDA) upcoming else entries.filter { !it.done }
+            Share.send(this, Share.list(this, shown.map { it to starts[it.id] }, heading))
         }
 
         if (!Prefs.askedPermissions(this)) {
@@ -90,6 +128,111 @@ class MainActivity : MerksActivity() {
             if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
             requestPermissions(wanted.toTypedArray(), 1)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // From a widget: the tab it is about. Asked for, so it wins over showing what was added meanwhile.
+        tabFrom(intent)?.let {
+            select(it)
+            leftAt = Long.MAX_VALUE
+        }
+        openEntry = entryFrom(intent)
+        // The list is usually shown again right after this; at once, in case it is already on the screen.
+        reload()
+        showOpenEntry()
+    }
+
+    /** A note tapped in the notes widget: its details, as if tapped here. */
+    private fun showOpenEntry() {
+        val id = openEntry ?: return
+        openEntry = null
+        entries.find { it.id == id }?.let { details(it) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_TAB, tab.name)
+    }
+
+    /** The three tabs: symbol, how many, name; the number beside the symbol, as a count. */
+    private fun setUpTabs() {
+        val selected = MaterialColors.getColor(tabs, M.attr.colorPrimary)
+        val other = MaterialColors.getColor(tabs, M.attr.colorOnSurfaceVariant)
+        fun states(on: Int, off: Int) = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()), intArrayOf(on, off))
+        val ink = states(selected, other)
+        val pill = states(selected, MaterialColors.getColor(tabs, M.attr.colorSurfaceContainerHighest))
+        val pillText = states(MaterialColors.getColor(tabs, M.attr.colorOnPrimary), other)
+        for (t in Tab.entries) {
+            val view = layoutInflater.inflate(R.layout.tab_main, tabs, false)
+            view.findViewById<ImageView>(R.id.tab_icon).apply {
+                setImageResource(tabIcon(t))
+                imageTintList = ink
+            }
+            view.findViewById<TextView>(R.id.tab_label).apply {
+                setText(tabName(t))
+                setTextColor(ink)
+            }
+            view.findViewById<TextView>(R.id.tab_count).apply {
+                backgroundTintList = pill
+                setTextColor(pillText)
+            }
+            tabs.addTab(tabs.newTab().setCustomView(view).setTag(t).setContentDescription(tabName(t)), t == tab)
+        }
+        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(chosen: TabLayout.Tab) {
+                val t = chosen.tag as? Tab ?: return
+                // Chosen here, not by a tap: already shown.
+                if (t == tab) return
+                tab = t
+                reload()
+                list.setSelection(0)
+            }
+
+            override fun onTabUnselected(chosen: TabLayout.Tab) {}
+
+            // Tapped again: back to the top.
+            override fun onTabReselected(chosen: TabLayout.Tab) = list.smoothScrollToPosition(0)
+        })
+    }
+
+    /** Shows tab [t]; the list follows with the next [reload]. */
+    private fun select(t: Tab) {
+        tab = t
+        tabs.getTabAt(t.ordinal)?.takeIf { !it.isSelected }?.select()
+    }
+
+    private fun tabIcon(t: Tab) = when (t) {
+        Tab.AGENDA -> R.drawable.ic_event
+        Tab.NOTES -> R.drawable.ic_note
+        Tab.BIRTHDAYS -> R.drawable.ic_cake
+    }
+
+    private fun tabName(t: Tab) = when (t) {
+        Tab.AGENDA -> R.string.tab_agenda
+        Tab.NOTES -> R.string.tab_notes
+        Tab.BIRTHDAYS -> R.string.tab_birthdays
+    }
+
+    /** How many are in each tab: beside the symbol, and read out with the name. */
+    private fun showCounts(counts: Map<Tab, Int>) {
+        for (t in Tab.entries) {
+            val n = counts[t] ?: 0
+            val item = tabs.getTabAt(t.ordinal) ?: continue
+            item.customView?.findViewById<TextView>(R.id.tab_count)?.apply {
+                text = java.text.NumberFormat.getIntegerInstance(Lang.locale(this@MainActivity)).format(n)
+                visibility = if (n > 0) View.VISIBLE else View.GONE
+            }
+            item.contentDescription = if (n > 0) resources.getQuantityString(R.plurals.tab_description, n, getString(tabName(t)), n) else getString(tabName(t))
+        }
+    }
+
+    /** Where [e] is found: the notes, the first tab, or with the birthdays when that is still more than a week off. */
+    private fun tabOf(e: Entry, now: Long, zone: ZoneId): Tab = when {
+        e.start == null -> Tab.NOTES
+        Plan.inAgenda(e, now, zone) -> Tab.AGENDA
+        else -> Tab.BIRTHDAYS
     }
 
     override fun onStart() {
@@ -116,6 +259,7 @@ class MainActivity : MerksActivity() {
     override fun onResume() {
         super.onResume()
         reload()
+        showOpenEntry()
         Glance.refresh(this)
         // Only until a widget is on the home screen; then it waits in the settings, out of the way.
         findViewById<View>(R.id.add_widget).visibility = if (WidgetPicker.anyPlaced(this)) View.GONE else View.VISIBLE
@@ -124,6 +268,7 @@ class MainActivity : MerksActivity() {
 
     override fun onPause() {
         ticker.removeCallbacks(tick)
+        leftAt = System.currentTimeMillis()
         super.onPause()
     }
 
@@ -151,33 +296,82 @@ class MainActivity : MerksActivity() {
         val now = System.currentTimeMillis()
         // What is over leaves first; the calendar keeps the appointments.
         Store.clearPast(this, now)
-        val all = Db(this).all()
+        all = Db(this).all()
         val zone = ZoneId.systemDefault()
+        // Added while the list was away (spoken, from a widget, a photo): shown where it went.
+        all.maxByOrNull { it.created }?.takeIf { it.created > leftAt }?.let { newest ->
+            val there = tabOf(newest, now, zone)
+            if (there != tab && !(tab == Tab.BIRTHDAYS && Plan.isBirthday(newest))) select(there)
+        }
+        leftAt = Long.MAX_VALUE
         // The date that counts is the one still going on or coming next: for a series whose time today
         // is over, its next one; for a reminder put off, its new time. Ticked off: the date it had.
         starts = all.associate { it.id to (Plan.upcoming(it, now, zone)?.start ?: Plan.currentStart(it, now, zone)) }
-        // What is still to come first (soonest on top, so what is now or next is always at the top),
-        // then notes, then what is ticked off but not over yet.
-        upcoming = all.filter { e -> !e.done && e.start != null }.sortedWith(compareBy({ starts[it.id] }, { it.title.lowercase() }))
-        // What comes next goes first, larger: the same as "Up next" in the widgets (something with a time
-        // that is near comes before an all-day entry that has begun).
-        hero = Plan.nextUp(upcoming, now, zone, limit = 1).firstOrNull()?.entry
-        val rest = upcoming.filter { it.id != hero?.id }
-        entries = listOfNotNull(hero) + rest + (all - upcoming.toSet()).sortedBy { it.done }
-        // A heading where a new part of the list begins: today, tomorrow, this week, next week, later,
-        // notes, ticked off. So a date further away is seen to be further away. Only with two parts or
-        // more; the card for what comes next has its own, and the one after it always gets one.
-        val firstDay = java.time.temporal.WeekFields.of(Lang.locale(this)).firstDayOfWeek
-        val sections = entries.map { Plan.section(it, starts[it.id], now, zone, firstDay) }
-        val from = if (hero != null) 1 else 0
-        heads = if (hero == null && sections.distinct().size < 2) emptyMap() else
-            sections.withIndex().filter { (i, s) -> i >= from && (i == from || sections[i - 1] != s) }.associate { (i, s) -> i to sectionName(s) }
+        // What is still to come, soonest on top, so what is now or next is always at the top.
+        coming = all.filter { e -> !e.done && e.start != null }.sortedWith(compareBy({ starts[it.id] }, { it.title.lowercase() }))
+        // A birthday is among them only in its last week before; until then it waits in its own tab.
+        upcoming = coming.filter { Plan.inAgenda(it, now, zone) }
+        val notes = NotesWidget.notes(all).sortedBy { it.done }
+        val birthdays = all.filter { Plan.isBirthday(it) }.sortedWith(compareBy({ starts[it.id] }, { it.title.lowercase() }))
+        showCounts(mapOf(Tab.AGENDA to upcoming.size, Tab.NOTES to notes.size, Tab.BIRTHDAYS to birthdays.size))
+        hero = null
+        heads = emptyMap()
+        when (tab) {
+            Tab.AGENDA -> {
+                // What comes next goes first, larger: the same as "Up next" in the widgets (something with
+                // a time that is near comes before an all-day entry that has begun). Then the rest, and
+                // what is ticked off but not over yet.
+                hero = Plan.nextUp(upcoming, now, zone, limit = 1).firstOrNull()?.entry
+                val rest = upcoming.filter { it.id != hero?.id }
+                entries = listOfNotNull(hero) + rest + all.filter { it.done && it.start != null && Plan.inAgenda(it, now, zone) }
+                // A heading where a new part of the list begins: today, tomorrow, this week, next week,
+                // later, ticked off. So a date further away is seen to be further away. Only with two
+                // parts or more; the card for what comes next has its own, and the one after it always gets one.
+                val firstDay = java.time.temporal.WeekFields.of(Lang.locale(this)).firstDayOfWeek
+                val sections = entries.map { Plan.section(it, starts[it.id], now, zone, firstDay) }
+                val from = if (hero != null) 1 else 0
+                heads = if (hero == null && sections.distinct().size < 2) emptyMap() else
+                    sections.withIndex().filter { (i, s) -> i >= from && (i == from || sections[i - 1] != s) }.associate { (i, s) -> i to sectionName(s) }
+            }
+            // Newest first, as they were said; no headings.
+            Tab.NOTES -> entries = notes
+            Tab.BIRTHDAYS -> {
+                // The next one first, under the name of its month; the year only when it is not this one.
+                entries = birthdays
+                val today = LocalDate.now(zone)
+                val months = entries.map { e -> starts[e.id]?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().withDayOfMonth(1) } }
+                heads = months.withIndex().filter { (i, m) -> m != null && (i == 0 || months[i - 1] != m) }
+                    .associate { (i, m) -> i to Format.monthHeading(this, m!!, withYear = m.year != today.year) }
+            }
+        }
         showToday()
         adapter.notifyDataSetChanged()
-        findViewById<View>(R.id.share).visibility = if (upcoming.isEmpty()) View.GONE else View.VISIBLE
-        empty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        val shareable = if (tab == Tab.AGENDA) upcoming else entries.filter { !it.done }
+        findViewById<View>(R.id.share).visibility = if (shareable.isEmpty()) View.GONE else View.VISIBLE
+        showEmpty()
         showMascot()
         list.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * Nothing in the tab: what goes there and how to get it there. Nothing at all: the welcome, without
+     * the tabs, which have nothing to tell apart yet.
+     */
+    private fun showEmpty() {
+        val nothing = all.isEmpty()
+        tabs.visibility = if (nothing) View.GONE else View.VISIBLE
+        empty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        if (entries.isNotEmpty()) return
+        val (title, text) = when {
+            nothing -> R.string.empty_title to R.string.empty_text
+            tab == Tab.AGENDA -> R.string.agenda_none_title to R.string.agenda_none_text
+            tab == Tab.NOTES -> R.string.notes_none_title to R.string.notes_none_text
+            else -> R.string.birthdays_none_title to R.string.birthdays_none_text
+        }
+        findViewById<TextView>(R.id.empty_title).setText(title)
+        findViewById<TextView>(R.id.empty_text).setText(text)
+        // Appointments and birthdays can come from the phone's calendars; notes cannot.
+        findViewById<View>(R.id.empty_import).visibility = if (tab == Tab.NOTES && !nothing) View.GONE else View.VISIBLE
     }
 
     /** Mixed colours: "Speak" keeps the first, the tiles below it take the next ones. */
@@ -245,7 +439,7 @@ class MainActivity : MerksActivity() {
         }
         // Another appointment at the same time, so a double booking is noticed.
         val overlap = if (e.done || start == null) null else
-            Store.overlapWarning(this, e.copy(start = start, end = e.end?.let { it - (e.start ?: it) + start }), entries)
+            Store.overlapWarning(this, e.copy(start = start, end = e.end?.let { it - (e.start ?: it) + start }), all)
         v.findViewById<TextView>(R.id.entry_overlap).apply {
             text = overlap
             visibility = if (overlap == null) View.GONE else View.VISIBLE
@@ -273,8 +467,8 @@ class MainActivity : MerksActivity() {
             Store.remove(this, e)
             reload()
         }
-        // A note on its own can join one of the coming appointments instead.
-        val attachTo = upcoming.filter { it.kind != Kind.NOTE && it.id != e.id }
+        // A note on its own can join one of the coming appointments instead, a birthday too (the present).
+        val attachTo = coming.filter { it.kind != Kind.NOTE && it.id != e.id }
         v.findViewById<com.google.android.material.button.MaterialButton>(R.id.note_entry).apply {
             if (e.kind == Kind.NOTE) {
                 setText(R.string.note_attach)
@@ -420,8 +614,12 @@ class MainActivity : MerksActivity() {
             v.findViewById<TextView>(R.id.sub).apply {
                 // A line of its own starts with a capital letter: "Ganztägig · ↻ wöchentlich", "↻ Täglich".
                 fun capital(s: String) = s.replaceFirstChar { it.titlecase(Lang.locale(this@MainActivity)) }
-                val line = android.text.SpannableStringBuilder(capital(Format.cardLine(this@MainActivity, e, start)))
-                if (e.repeat != null && !e.done) {
+                // Among the birthdays, which all come back every year: how long until it is there.
+                val birthday = tab == Tab.BIRTHDAYS && start != null
+                val line = android.text.SpannableStringBuilder(
+                    capital(if (birthday) Format.countdown(this@MainActivity, e, start!!, System.currentTimeMillis()) else Format.cardLine(this@MainActivity, e, start)),
+                )
+                if (e.repeat != null && !e.done && !birthday) {
                     val repeat = Format.repeatText(this@MainActivity, e.repeat)
                     if (line.isNotEmpty()) line.append(" · ")
                     line.append(withSymbol(this, R.drawable.ic_repeat, if (line.isEmpty()) capital(repeat) else repeat))
@@ -500,5 +698,28 @@ class MainActivity : MerksActivity() {
     companion object {
         /** The "Type" shortcut on the app icon. */
         const val ACTION_WRITE = "de.silvertax.merks.action.WRITE"
+
+        /** The tab to show, by its name (see [Tab]). */
+        const val EXTRA_TAB = "de.silvertax.merks.extra.TAB"
+
+        /** An entry to open right away, e.g. a note tapped in the notes widget. */
+        const val EXTRA_ENTRY = "de.silvertax.merks.extra.ENTRY"
+
+        private const val STATE_TAB = "tab"
+
+        /**
+         * The list on tab [t], e.g. from a widget. Already open on top: it switches there; else it opens
+         * over what is open, which stays as it was (something half typed, say).
+         */
+        fun tabIntent(ctx: Context, t: Tab): Intent = Intent(ctx, MainActivity::class.java)
+            .putExtra(EXTRA_TAB, t.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** The notes, as the notes widget opens them. */
+        fun notesIntent(ctx: Context): Intent = tabIntent(ctx, Tab.NOTES)
+
+        private fun tabFrom(intent: Intent?): Tab? = intent?.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }
+
+        private fun entryFrom(intent: Intent?): Long? = intent?.getLongExtra(EXTRA_ENTRY, -1L)?.takeIf { it > 0 }
     }
 }

@@ -163,9 +163,9 @@ object UpNextViews {
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, ctx.resources.displayMetrics)
     }
 
-    /** A tap on the widget opens the list with everything. */
+    /** A tap on the widget opens the list, on what is coming up. */
     fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
-        ctx, 1, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ctx, 1, MainActivity.tabIntent(ctx, MainActivity.Tab.AGENDA),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

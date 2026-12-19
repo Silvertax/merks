@@ -6,6 +6,9 @@ What changed for users, per version. When a GitHub release is created with an em
 
 ### New
 
+- **Tabs on the main screen**: "Upcoming", "Notes" and "Birthdays", each with how many are in it. Notes have a tab of their own and no longer sit at the end of the list, so they need no scrolling to. Birthdays, wedding anniversaries and other days that come back every year are in the birthdays tab, sorted by when they come next, under the name of their month, with how long until then ("In 5 days"); among what is coming up they show only in their last week. Birthdays taken over from the phone's birthday calendar count too. The share button sends what the tab shows. Something added while the app was away (spoken, from a widget) is shown in its tab when the app comes back.
+- **Notes widget**: all notes at a glance, newest first and scrolling when there are many. A tap on a note opens it in the app, anywhere else opens the notes tab; the microphone speaks a new note, which stays a note even with a day in it ("Notiz:" in front is left out).
+- **"Up next"** in the widgets and the notification goes by the same week: a birthday far off is not what comes next.
 - **"Visible to other apps"**, below "Merks as the calendar": Merks keeps a calendar of its own, "Merks", on the phone, not in the Google account, so widgets, a watch or apps like Shima, which read the phone's calendars, show the appointments. Other apps can only read it; what changes in Merks changes there. It belongs to a "Merks" account in the phone's settings (no password, nothing to sign in to), and it goes when switched off or when Merks is uninstalled. In the usual setting the appointments are in the phone's calendar anyway.
 
 ## 0.23.0

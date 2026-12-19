@@ -90,6 +90,34 @@ object Plan {
         return all.takeWhile { !it.toLocalDate().isAfter(until) }
     }
 
+    /** How many days before it a birthday shows among the appointments; until then only on its own tab. */
+    const val BIRTHDAY_DAYS = 7L
+
+    /**
+     * A birthday, a wedding anniversary or another such day: once a year, all day, and named so, or
+     * taken over from a calendar of birthdays (whose titles may be just the name).
+     */
+    fun isBirthday(e: Entry): Boolean {
+        val r = e.repeat ?: return false
+        if (r.unit != RepeatUnit.YEAR || r.every != 1 || !e.allDay || e.kind == Kind.NOTE || e.start == null) return false
+        if (de.silvertax.merks.parse.Yearly.isDay(e.title)) return true
+        if (!e.raw.startsWith(Store.CALENDAR_MARK)) return false
+        val calendar = e.raw.removePrefix(Store.CALENDAR_MARK).lowercase()
+        return listOf("geburtstag", "birthday", "jahrestag", "anniversar", "kontakt", "contact").any { it in calendar }
+    }
+
+    /**
+     * Whether [e] shows among the appointments at [now]: everything with a date, a birthday only from
+     * [BIRTHDAY_DAYS] days before it on. Notes have a list of their own.
+     */
+    fun inAgenda(e: Entry, now: Long, zone: ZoneId): Boolean {
+        if (e.start == null) return false
+        if (!isBirthday(e)) return true
+        val next = upcoming(e, now, zone)?.start ?: return false
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        return !Instant.ofEpochMilli(next).atZone(zone).toLocalDate().isAfter(today.plusDays(BIRTHDAY_DAYS))
+    }
+
     /** The starts of [e] in order, its first date included: one for a single date, more for a series. */
     fun starts(e: Entry, zone: ZoneId): Sequence<Long> = occurrences(e, zone).map { it.toInstant().toEpochMilli() }
 

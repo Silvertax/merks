@@ -109,7 +109,10 @@ class ScreenshotRender {
         Store.save(app, Parsed(Kind.REMINDER, t("Wäsche aufhängen", "Hang up the laundry"), laundry, null, false), "x")
         val series = t("Jeden Montag Mülltonne rausstellen", "Every Monday take out the trash")
         Store.save(app, Store.sort(app, series), series)
-        Store.save(app, Parsed(Kind.APPOINTMENT, t("Geburtstag von Oma", "Grandma's birthday"), today.plusDays(9).atStartOfDay(), null, true), "x")
+        // Yearly: in the list in its last week, and with the other days of the year in the birthdays tab.
+        val yearly = de.silvertax.merks.parse.Repeat(de.silvertax.merks.parse.RepeatUnit.YEAR, 1)
+        Store.save(app, Parsed(Kind.APPOINTMENT, t("Geburtstag von Oma", "Grandma's birthday"), today.plusDays(5).atStartOfDay(), null, true, yearly), "x")
+        Store.save(app, Parsed(Kind.APPOINTMENT, t("Hochzeitstag", "Wedding anniversary"), today.plusMonths(3).atStartOfDay(), null, true, yearly), "x")
         Store.save(app, Parsed(Kind.NOTE, t("Geschenkidee: Fotobuch vom Urlaub", "Gift idea: photo book of the holiday"), null, null, false), "x")
         val done = Store.save(app, Parsed(Kind.REMINDER, t("Rezept in der Apotheke abholen", "Pick up the prescription"), next(16, 30), null, false), "x")
         Db(app).setDone(done.id, true)
@@ -444,7 +447,11 @@ class ScreenshotRender {
     // ---------- For the store listing and the README (MERKS_SCREENSHOTS_LANG=en) ----------
 
     /** What comes next a few whole hours away, so its countdown reads "in 3 hr" rather than to the minute. */
-    private fun storeLaundry(): LocalDateTime = LocalDateTime.now().plusHours(4).withMinute(0).withSecond(0).withNano(0)
+    private fun storeLaundry(): LocalDateTime {
+        val soon = LocalDateTime.now().plusHours(4).withMinute(0).withSecond(0).withNano(0)
+        // Not in the middle of the night, when rendered late: then the next morning.
+        return if (soon.hour in 7..21) soon else (if (soon.hour >= 22) soon.toLocalDate().plusDays(1) else soon.toLocalDate()).atTime(9, 0)
+    }
 
     private fun storeMain(nightMode: Boolean, name: String) {
         night(nightMode)

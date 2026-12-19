@@ -16,9 +16,9 @@ object Share {
         return head + note
     }
 
-    /** What is coming up, one line each, soonest first as given. */
-    fun list(ctx: Context, upcoming: List<Pair<Entry, Long?>>): String =
-        Lang.context(ctx).getString(R.string.share_heading) + "\n\n" +
+    /** What is coming up, one line each, soonest first as given; under another [heading] the notes or the birthdays. */
+    fun list(ctx: Context, upcoming: List<Pair<Entry, Long?>>, heading: Int = R.string.share_heading): String =
+        Lang.context(ctx).getString(heading) + "\n\n" +
             upcoming.joinToString("\n") { (e, start) -> "• " + line(ctx, e, start, indent = "   ") }
 
     fun send(activity: Activity, text: String) {

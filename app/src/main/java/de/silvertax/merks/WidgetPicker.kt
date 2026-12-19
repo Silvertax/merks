@@ -38,6 +38,7 @@ class WidgetPicker(private val activity: AppCompatActivity) {
             Choice(R.drawable.ic_camera, a.getString(R.string.photo), R.string.widget_pick_photo, PhotoWidget::class.java),
             Choice(R.drawable.ic_attach, a.getString(R.string.file_widget), R.string.widget_pick_file, FileWidget::class.java),
             Choice(R.drawable.ic_event, a.getString(R.string.next_up_label), R.string.widget_pick_next, NextWidget::class.java),
+            Choice(R.drawable.ic_note, a.getString(R.string.notes_widget_label), R.string.widget_pick_notes, NotesWidget::class.java),
         )
         val tones = Appearance.tones(a)
         // Cards to tap, each with its picture, name and what it does: a list of long lines read like a text.
@@ -134,6 +135,7 @@ class WidgetPicker(private val activity: AppCompatActivity) {
     companion object {
         private val PROVIDERS = listOf(
             AllInOneWidget::class.java, SpeakWidget::class.java, PhotoWidget::class.java, FileWidget::class.java, NextWidget::class.java,
+            NotesWidget::class.java,
         )
 
         /** Whether any Merks widget is on the home screen. */

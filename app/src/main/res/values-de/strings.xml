@@ -464,4 +464,28 @@
     <string name="screen_way_name_shortcut">Lautstärketasten</string>
     <string name="screen_way_name_bar">Leiste unten</string>
     <string name="settings_screen_ready">Eingerichtet: %1$s. Ein Bildschirmfoto teilen geht auch.</string>
+    <!-- Tabs on the main screen, the notes widget -->
+    <string name="tab_agenda">Termine</string>
+    <string name="tab_notes">Notizen</string>
+    <string name="tab_birthdays">Geburtstage</string>
+    <plurals name="tab_description">
+        <item quantity="one">%1$s, %2$d Eintrag</item>
+        <item quantity="other">%1$s, %2$d Einträge</item>
+    </plurals>
+    <string name="agenda_none_title">Keine Termine</string>
+    <string name="agenda_none_text">Hier steht, was ansteht. Tippe auf „Sprechen“ und sag zum Beispiel „Morgen um 10 Zahnarzt“.</string>
+    <string name="notes_none_title">Keine Notizen</string>
+    <string name="notes_none_text">Was keinen Tag hat, landet hier. Sag zum Beispiel „Brot und Milch kaufen“.</string>
+    <string name="birthdays_none_title">Keine Geburtstage</string>
+    <string name="birthdays_none_text">Sag zum Beispiel „Oma hat am 3. März Geburtstag“. Er kommt jedes Jahr wieder und steht eine Woche vorher bei den Terminen.</string>
+    <string name="share_heading_notes">Notizen:</string>
+    <string name="share_heading_birthdays">Geburtstage:</string>
+    <string name="notes_count">%1$s · %2$d</string>
+    <string name="note_new">Neue Notiz sprechen</string>
+    <string name="note_new_hint">Sag deine Notiz, z. B. „Brot und Milch kaufen“</string>
+    <string name="notes_widget_label">Notizen</string>
+    <string name="notes_widget_description">Alle Notizen auf einen Blick, mit einem Knopf für eine neue</string>
+    <string name="widget_pick_notes">Alle Notizen auf einen Blick. Mit dem Mikrofon sprichst du eine neue.</string>
+    <string name="notes_sample_1">Brot und Milch kaufen</string>
+    <string name="notes_sample_2">Rezept für Apfelkuchen aufheben</string>
 </resources>

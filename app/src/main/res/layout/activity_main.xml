@@ -132,6 +132,20 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- What is coming up, the notes, the birthdays: each its own tab, so nothing has to be scrolled to. -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabs"
+        style="@style/Widget.Material3.TabLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="8dp"
+        android:background="@android:color/transparent"
+        android:visibility="gone"
+        app:tabGravity="fill"
+        app:tabMode="fixed"
+        app:tabPaddingEnd="4dp"
+        app:tabPaddingStart="4dp" />
+
     <ListView
         android:id="@+id/list"
         android:layout_width="match_parent"
@@ -171,6 +185,7 @@
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/empty_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
@@ -180,6 +195,7 @@
             android:textColor="?attr/colorOnSurface" />
 
         <TextView
+            android:id="@+id/empty_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"

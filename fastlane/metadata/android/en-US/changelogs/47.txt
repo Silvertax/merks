@@ -1,1 +1,3 @@
-• Visible to other apps: with "Merks as the calendar", Merks can now keep a calendar of its own, "Merks", on the phone, not in your Google account, so widgets, a watch or apps like Shima show your appointments.
+• Three tabs: upcoming, notes, birthdays. Notes need no scrolling; birthdays and anniversaries have their own tab and join the upcoming ones a week before.
+• Notes widget: all notes at a glance, with a microphone for a new one.
+• Visible to other apps: Merks can keep a calendar of its own, "Merks", on the phone, so widgets, a watch or apps like Shima show your appointments.

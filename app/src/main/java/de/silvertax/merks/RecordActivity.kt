@@ -37,6 +37,9 @@ class RecordActivity : MerksActivity() {
     /** The entry that gets a note, or null. */
     private var noteFor: Entry? = null
 
+    /** From the notes widget: what is said goes in as a note, also when a day is in it. */
+    private var asNote = false
+
     /** The last result was a change (or a note), so "Undo" puts the old version back instead of deleting. */
     private var savedWasChange = false
     private var compact = false
@@ -81,6 +84,7 @@ class RecordActivity : MerksActivity() {
         change.setOnClickListener {
             changing = saved
             noteFor = null
+            asNote = false
             saved = null
             listen()
         }
@@ -89,6 +93,7 @@ class RecordActivity : MerksActivity() {
         note.setOnClickListener {
             noteFor = saved
             changing = null
+            asNote = false
             saved = null
             listen()
         }
@@ -127,6 +132,7 @@ class RecordActivity : MerksActivity() {
         val noteId = intent.getLongExtra(EXTRA_NOTE, -1L)
         changing = if (changeId > 0) db.get(changeId) else null
         noteFor = if (noteId > 0) db.get(noteId) else null
+        asNote = changeId <= 0 && noteId <= 0 && intent.getBooleanExtra(EXTRA_AS_NOTE, false)
         if ((changeId > 0 && changing == null) || (noteId > 0 && noteFor == null)) {
             fail(getString(R.string.err_gone))
             show(done)
@@ -257,6 +263,7 @@ class RecordActivity : MerksActivity() {
         // When changing or adding a note, say what for and what to say.
         detail.text = noteFor?.let { getString(R.string.note_hint, it.title) }
             ?: changing?.let { getString(R.string.edit_hint, it.title) }
+            ?: getString(R.string.note_new_hint).takeIf { asNote }
             ?: ""
         show(stop)
         // Long pauses need more time in all; "until I tap Done" ends only when forgotten in a pocket.
@@ -408,6 +415,8 @@ class RecordActivity : MerksActivity() {
             text.isEmpty() -> fail(getString(R.string.err_nothing))
             target != null -> addNote(target, text)
             old != null -> sortAndChange(old, text)
+            asNote && Store.noteText(this, text).isEmpty() -> fail(getString(R.string.err_nothing))
+            asNote -> saveNote(text)
             else -> sortAndSave(text)
         }
     }
@@ -547,7 +556,12 @@ class RecordActivity : MerksActivity() {
         }
     }
 
-    private fun sortAndSave(text: String) = working(text, { Store.save(this, Store.sort(this, text), text) }) { entry ->
+    private fun sortAndSave(text: String) = working(text, { Store.save(this, Store.sort(this, text), text) }) { afterSaving(it) }
+
+    /** A new note from the notes widget: the words as they were said, nothing read into them. */
+    private fun saveNote(text: String) = working(text, { Store.saveNote(this, text) }) { afterSaving(it) }
+
+    private fun afterSaving(entry: Entry?) {
         when {
             entry == null -> fail(getString(R.string.err_save))
             // Small mode: the info disappears and a notification says what was saved.
@@ -564,7 +578,7 @@ class RecordActivity : MerksActivity() {
      * before anything is saved. A note has none; without a date the hint stays.
      */
     private fun showUnderstood() {
-        if (noteFor != null) return
+        if (noteFor != null || asNote) return
         val text = said.text.trim()
         val read = when {
             text.isEmpty() -> null
@@ -600,6 +614,7 @@ class RecordActivity : MerksActivity() {
         savedWasChange = how != Scheduler.Confirm.NEW
         changing = null
         noteFor = null
+        asNote = false
         status.setText(
             when (how) {
                 Scheduler.Confirm.NEW -> Format.savedLabel(this, e)
@@ -634,6 +649,7 @@ class RecordActivity : MerksActivity() {
         private const val HOTWORD_SOURCE = 1999
         private const val EXTRA_CHANGE = "change_id"
         private const val EXTRA_NOTE = "note_id"
+        private const val EXTRA_AS_NOTE = "as_note"
 
         /** How long to think a "normal" pause allows before what was said is saved. */
         const val PAUSE_MS = 3000L
@@ -682,5 +698,8 @@ class RecordActivity : MerksActivity() {
 
         /** Opens the recording to speak a note for entry [id], e.g. what to bring. */
         fun noteIntent(ctx: Context, id: Long): Intent = Intent(ctx, RecordActivity::class.java).putExtra(EXTRA_NOTE, id)
+
+        /** Opens the recording to speak a new note, as the notes widget's button does. */
+        fun newNoteIntent(ctx: Context): Intent = Intent(ctx, RecordActivity::class.java).putExtra(EXTRA_AS_NOTE, true)
     }
 }
