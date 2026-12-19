@@ -67,7 +67,9 @@ object CalendarImport {
     private fun calendars(cr: ContentResolver): List<Cal> {
         val cols = arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.OWNER_ACCOUNT, Calendars.VISIBLE)
         val out = ArrayList<Cal>()
-        cr.query(Calendars.CONTENT_URI, cols, null, null, "${Calendars._ID} ASC")?.use { c ->
+        // Merks's own calendar holds what is in Merks already.
+        val where = "${Calendars.ACCOUNT_TYPE} IS NULL OR ${Calendars.ACCOUNT_TYPE}!=?"
+        cr.query(Calendars.CONTENT_URI, cols, where, arrayOf(MerksCalendar.ACCOUNT_TYPE), "${Calendars._ID} ASC")?.use { c ->
             while (c.moveToNext()) {
                 val account = c.getString(2).orEmpty()
                 out += Cal(c.getLong(0), c.getString(1)?.takeIf { it.isNotBlank() } ?: account, account, c.getString(3).orEmpty(), c.getInt(4) == 1)

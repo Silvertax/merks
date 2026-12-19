@@ -279,6 +279,13 @@
     <string name="section_calendar">Calendar</string>
     <string name="settings_own_calendar">Merks as the calendar</string>
     <string name="settings_own_calendar_hint">Appointments don\'t go into the phone\'s calendar. They stay in Merks only, and Merks reminds you of them.</string>
+    <string name="settings_show_others">Visible to other apps</string>
+    <string name="settings_show_others_hint">A calendar of its own, “Merks”, on this phone, not in your Google account, so widgets, your watch or apps like Shima show your appointments; they cannot be changed there.</string>
+    <plurals name="shown_to_others">
+        <item quantity="one">%d appointment in the calendar “Merks”</item>
+        <item quantity="other">%d appointments in the calendar “Merks”</item>
+    </plurals>
+    <string name="show_others_failed">This phone does not allow a calendar of Merks\'s own.</string>
     <string name="settings_leads">Remind me of appointments</string>
     <string name="settings_leads_hint">All-day appointments notify you at 8 in the morning.</string>
     <string name="lead_week">1 week before</string>

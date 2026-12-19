@@ -91,6 +91,11 @@ class SettingsActivity : MerksActivity() {
         switchRow(R.id.row_compact, R.id.compact, Prefs.compact(this)) { on -> Prefs.setCompact(this, on) }
         setUpPause()
         switchRow(R.id.row_own_calendar, R.id.own_calendar, Prefs.ownCalendar(this)) { on -> ownCalendarChanged(on) }
+        switchRow(R.id.row_show_others, R.id.show_others, Prefs.ownCalendar(this) && Prefs.showToOthers(this)) { on ->
+            if (!quiet) showOthersChanged(on)
+        }
+        showOthersRow()
+        checkOwnCalendarIsThere()
         findViewById<View>(R.id.row_import).setOnClickListener { importCalendars() }
         // Opened for it from the empty list: straight to it, once.
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_IMPORT, false)) {
@@ -328,6 +333,7 @@ class SettingsActivity : MerksActivity() {
     companion object {
         private const val CALENDAR_REQUEST = 7
         private const val IMPORT_REQUEST = 8
+        private const val SHOW_REQUEST = 9
         private const val EXTRA_UPDATE_TAG = "update_tag"
         private const val EXTRA_IMPORT = "import"
 
@@ -629,9 +635,81 @@ class SettingsActivity : MerksActivity() {
      * can go, or the calendar app may remind as well. Switched off again, the appointments that are
      * only in the app can go into the calendar.
      */
+    /** While a switch is set by the screen itself rather than by a tap. */
+    private var quiet = false
+
+    private fun setQuietly(switch: Int, on: Boolean) {
+        quiet = true
+        findViewById<CompoundButton>(switch).isChecked = on
+        quiet = false
+    }
+
+    /** "Für andere Apps sichtbar" belongs to "Merks als Kalender": usable only with it. */
+    private fun showOthersRow() {
+        val own = Prefs.ownCalendar(this)
+        findViewById<View>(R.id.row_show_others).apply {
+            isEnabled = own
+            alpha = if (own) 1f else 0.5f
+        }
+        findViewById<View>(R.id.show_others).isEnabled = own
+    }
+
+    /** The "Merks" account removed in the phone's settings takes the calendar along: then the switch is off. */
+    private fun checkOwnCalendarIsThere() {
+        if (!Prefs.ownCalendar(this) || !Prefs.showToOthers(this) || !Store.hasCalendarPermission(this)) return
+        val app = applicationContext
+        Thread {
+            if (MerksCalendar.find(app) != null) return@Thread
+            Prefs.setShowToOthers(app, false)
+            Store.forgetMissingEvents(app)
+            runOnUiThread { if (!isDestroyed) setQuietly(R.id.show_others, false) }
+        }.start()
+    }
+
+    private fun showOthersChanged(on: Boolean) {
+        Prefs.setShowToOthers(this, on)
+        when {
+            !on -> calendarWork(R.plurals.shown_to_others) { Store.hideFromOthers(it); 0 }
+            !Store.hasCalendarPermission(this) ->
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), SHOW_REQUEST)
+            else -> showToOthersNow()
+        }
+    }
+
+    /** Makes the calendar "Merks" and puts the appointments into it, then says how many. */
+    private fun showToOthersNow() {
+        val app = applicationContext
+        Thread {
+            val n = Store.showToOthers(app)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (n < 0) {
+                    Prefs.setShowToOthers(app, false)
+                    setQuietly(R.id.show_others, false)
+                    Toast.makeText(this, R.string.show_others_failed, Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, resources.getQuantityString(R.plurals.shown_to_others, n, n), Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
     private fun ownCalendarChanged(on: Boolean) {
         Prefs.setOwnCalendar(this, on)
+        showOthersRow()
         if (!on) {
+            if (Prefs.showToOthers(this)) {
+                // Merks's own calendar is only for "Merks als Kalender": it goes first, then the
+                // appointments can go into the phone's calendar.
+                Prefs.setShowToOthers(this, false)
+                setQuietly(R.id.show_others, false)
+                val app = applicationContext
+                Thread {
+                    Store.hideFromOthers(app)
+                    runOnUiThread { if (!isDestroyed) if (Store.hasCalendarPermission(this)) offerJoining() else askCalendar() }
+                }.start()
+                return
+            }
             if (Store.hasCalendarPermission(this)) offerJoining() else askCalendar()
             return
         }
@@ -663,6 +741,16 @@ class SettingsActivity : MerksActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == IMPORT_REQUEST) {
             if (CalendarImport.canRead(this)) importCalendars() else Toast.makeText(this, R.string.import_permission_needed, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (requestCode == SHOW_REQUEST) {
+            if (Store.hasCalendarPermission(this)) {
+                showToOthersNow()
+            } else {
+                Prefs.setShowToOthers(this, false)
+                setQuietly(R.id.show_others, false)
+                Toast.makeText(this, R.string.calendar_permission_needed, Toast.LENGTH_LONG).show()
+            }
             return
         }
         if (requestCode != CALENDAR_REQUEST) return

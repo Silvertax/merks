@@ -245,6 +245,10 @@ object Prefs {
     fun ownCalendar(ctx: Context): Boolean = p(ctx).getBoolean("own_calendar", false)
     fun setOwnCalendar(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("own_calendar", on).apply()
 
+    /** With [ownCalendar]: the appointments in a calendar "Merks" on the phone, for other apps to read. */
+    fun showToOthers(ctx: Context): Boolean = p(ctx).getBoolean("show_to_others", false)
+    fun setShowToOthers(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("show_to_others", on).apply()
+
     /** "" follows the phone, otherwise "de" or "en". */
     fun lang(ctx: Context): String = p(ctx).getString("lang", "")!!
     fun setLang(ctx: Context, lang: String) = p(ctx).edit().putString("lang", lang).apply()
@@ -655,6 +659,33 @@ object Store {
         return n
     }
 
+    /**
+     * "Für andere Apps sichtbar" on: Merks's own calendar on the phone, with the appointments that are
+     * only in the app. How many went there, or -1 when the phone does not allow the calendar.
+     */
+    fun showToOthers(ctx: Context): Int {
+        if (!hasCalendarPermission(ctx) || MerksCalendar.make(ctx) == null) return -1
+        return joinCalendar(ctx)
+    }
+
+    /** Off again: the calendar goes with what is in it. In the app everything stays as it was. */
+    fun hideFromOthers(ctx: Context) {
+        MerksCalendar.remove(ctx)
+        forgetMissingEvents(ctx)
+    }
+
+    /**
+     * Entries whose calendar entry is gone (its calendar was removed, e.g. with the "Merks" account in
+     * the phone's settings) no longer point to it, so they can go into a calendar again.
+     */
+    fun forgetMissingEvents(ctx: Context) {
+        if (!hasCalendarPermission(ctx)) return
+        val db = Db(ctx)
+        val linked = db.all().filter { it.calendarEventId != null }
+        val there = MerksCalendar.existing(ctx, linked.map { it.calendarEventId!! })
+        for (e in linked) if (e.calendarEventId !in there) db.replace(e.copy(calendarEventId = null))
+    }
+
     /** Puts the appointments that are only in the app into the phone's calendar, as when they were entered. */
     fun joinCalendar(ctx: Context): Int {
         val db = Db(ctx)
@@ -702,8 +733,10 @@ object Store {
 
     private fun findCalendar(ctx: Context): Long? {
         val cols = arrayOf(CalendarContract.Calendars._ID)
-        val where = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL}>=? AND ${CalendarContract.Calendars.VISIBLE}=1"
-        val args = arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString())
+        // Merks's own calendar is only for "Merks als Kalender".
+        val where = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL}>=? AND ${CalendarContract.Calendars.VISIBLE}=1 AND " +
+            "(${CalendarContract.Calendars.ACCOUNT_TYPE} IS NULL OR ${CalendarContract.Calendars.ACCOUNT_TYPE}!=?)"
+        val args = arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString(), MerksCalendar.ACCOUNT_TYPE)
         val order = "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars._ID} ASC"
         ctx.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, cols, where, args, order)?.use { c ->
             if (c.moveToFirst()) return c.getLong(0)
@@ -735,10 +768,19 @@ object Store {
         return "$rule;UNTIL=$end"
     }
 
+    /**
+     * Which calendar appointments go into: the phone's main one, or with "Merks als Kalender" and "Für
+     * andere Apps sichtbar" Merks's own (true); none with "Merks als Kalender" alone.
+     */
+    private fun targetCalendar(ctx: Context): Pair<Long, Boolean>? {
+        if (!hasCalendarPermission(ctx)) return null
+        if (Prefs.ownCalendar(ctx)) return if (Prefs.showToOthers(ctx)) MerksCalendar.find(ctx)?.let { it to true } else null
+        return findCalendar(ctx)?.let { it to false }
+    }
+
     private fun insertCalendarEvent(ctx: Context, p: Parsed, description: String): Long? {
-        if (Prefs.ownCalendar(ctx) || !hasCalendarPermission(ctx)) return null
         return try {
-            val calendar = findCalendar(ctx) ?: return null
+            val (calendar, own) = targetCalendar(ctx) ?: return null
             val start = p.start!!
             val values = ContentValues().apply {
                 put(CalendarContract.Events.CALENDAR_ID, calendar)
@@ -768,7 +810,8 @@ object Store {
                     put(CalendarContract.Events.DTEND, startMillis + length.toMillis())
                 }
             }
-            ctx.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
+            val uri = if (own) MerksCalendar.asOwner(CalendarContract.Events.CONTENT_URI) else CalendarContract.Events.CONTENT_URI
+            ctx.contentResolver.insert(uri, values)?.lastPathSegment?.toLongOrNull()
         } catch (e: Exception) {
             null
         }

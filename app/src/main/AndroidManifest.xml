@@ -119,6 +119,22 @@
             Merks as the digital assistant (Settings → Apps → Default apps): holding the power button,
             swiping up from a bottom corner or holding Home reads the screen. From Android 12 on.
         -->
+        <!--
+            The "Merks" account: only there so the phone keeps a calendar of Merks's own that other apps
+            can read ("Für andere Apps sichtbar"). Only the system may bind to it.
+        -->
+        <service
+            android:name=".MerksAccountService"
+            android:exported="true"
+            android:permission="android.permission.ACCOUNT_MANAGER">
+            <intent-filter>
+                <action android:name="android.accounts.AccountAuthenticator" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accounts.AccountAuthenticator"
+                android:resource="@xml/merks_account" />
+        </service>
+
         <service
             android:name=".ScreenAssistant"
             android:enabled="@bool/assistant"

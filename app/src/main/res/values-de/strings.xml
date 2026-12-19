@@ -274,6 +274,13 @@
     <string name="section_calendar">Kalender</string>
     <string name="settings_own_calendar">Merks als Kalender</string>
     <string name="settings_own_calendar_hint">Termine kommen nicht in den Kalender des Handys. Sie stehen nur in Merks, und Merks erinnert daran.</string>
+    <string name="settings_show_others">Für andere Apps sichtbar</string>
+    <string name="settings_show_others_hint">Ein eigener Kalender „Merks“ auf dem Handy, nicht im Google-Konto. So zeigen Widgets, die Uhr oder Apps wie Shima deine Termine; ändern lassen sie sich dort nicht.</string>
+    <plurals name="shown_to_others">
+        <item quantity="one">%d Termin im Kalender „Merks“</item>
+        <item quantity="other">%d Termine im Kalender „Merks“</item>
+    </plurals>
+    <string name="show_others_failed">Das Handy erlaubt keinen eigenen Kalender für Merks.</string>
     <string name="settings_leads">Erinnern an Termine</string>
     <string name="settings_leads_hint">Ganztägige Termine melden sich um 8 Uhr morgens.</string>
     <string name="lead_week">1 Woche vorher</string>
