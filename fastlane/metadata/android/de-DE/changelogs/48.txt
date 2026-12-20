@@ -1,0 +1,1 @@
+• Behoben: Merks schloss sich, wenn man den Reiter „Notizen“ ohne Notizen oder „Geburtstage“ ohne Geburtstage öffnete. Jetzt steht dort, was hineingehört.

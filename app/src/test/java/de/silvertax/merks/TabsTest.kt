@@ -125,6 +125,42 @@ class TabsTest {
         assertEquals(listOf("Milch kaufen"), again.titles())
     }
 
+    /** From a full list to an empty tab: the list must not ask for an entry that is not there. */
+    @Test fun anEmptyTabAfterAFullListOpens() {
+        appointment("Zahnarzt", 1)
+        appointment("Friseur", 3)
+        val main = main()
+        idleMain()
+        assertTrue(main.list().childCount > 0)
+        main.tap(1)
+        assertEquals("Keine Notizen", main.emptyTitle())
+        assertEquals(View.GONE, main.findViewById<View>(R.id.empty_import).visibility)
+        // Tapped again: nothing to scroll.
+        main.tap(1)
+        main.tap(0)
+        assertEquals(listOf("Zahnarzt", "Friseur"), main.titles())
+        main.tap(2)
+        assertEquals("Keine Geburtstage", main.emptyTitle())
+        main.tap(2)
+        main.tap(1)
+        assertEquals("Keine Notizen", main.emptyTitle())
+    }
+
+    /** The last note ticked off in the notes tab: the tab is empty, and the note can come back. */
+    @Test fun theLastNoteTickedOffLeavesAnEmptyTab() {
+        appointment("Zahnarzt", 1)
+        note("Milch kaufen")
+        val main = main()
+        main.tap(1)
+        main.rows().single().findViewById<View>(R.id.note_done).performClick()
+        idleMain()
+        assertEquals("Keine Notizen", main.emptyTitle())
+        assertEquals(View.VISIBLE, main.findViewById<View>(R.id.empty).visibility)
+        main.tap(0)
+        main.tap(1)
+        assertEquals("Keine Notizen", main.emptyTitle())
+    }
+
     @Test fun theNotesTabSharesTheNotes() {
         appointment("Zahnarzt", 1)
         note("Milch kaufen")

@@ -2,6 +2,12 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.24.1
+
+### Fixed
+
+- **The app no longer closes when an empty tab is opened**: with appointments in the list, tapping "Notes" without any notes, or "Birthdays" without any birthdays, made Merks close. Now the tab says what goes into it, as intended.
+
 ## 0.24.0
 
 ### New

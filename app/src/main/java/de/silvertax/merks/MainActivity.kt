@@ -187,13 +187,16 @@ class MainActivity : MerksActivity() {
                 if (t == tab) return
                 tab = t
                 reload()
-                list.setSelection(0)
+                // To the top, but only with something there: the list would ask an empty tab for its first entry.
+                if (entries.isNotEmpty()) list.setSelection(0)
             }
 
             override fun onTabUnselected(chosen: TabLayout.Tab) {}
 
             // Tapped again: back to the top.
-            override fun onTabReselected(chosen: TabLayout.Tab) = list.smoothScrollToPosition(0)
+            override fun onTabReselected(chosen: TabLayout.Tab) {
+                if (entries.isNotEmpty()) list.smoothScrollToPosition(0)
+            }
         })
     }
 
@@ -571,7 +574,8 @@ class MainActivity : MerksActivity() {
     private val adapter = object : BaseAdapter() {
         override fun getCount() = entries.size
         override fun getItem(position: Int) = entries[position]
-        override fun getItemId(position: Int) = entries[position].id
+        // The list may ask for a place that is no longer there, right after a tab was emptied or switched.
+        override fun getItemId(position: Int) = entries.getOrNull(position)?.id ?: -1L
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val v = convertView ?: layoutInflater.inflate(R.layout.item_entry, parent, false)

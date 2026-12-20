@@ -1,0 +1,1 @@
+• Fixed: Merks closed when the "Notes" tab was opened without notes, or "Birthdays" without birthdays. Now the tab says what goes into it.
