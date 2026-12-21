@@ -2,6 +2,12 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.26.1
+
+### Fixed
+
+- **A receipt's own date is no appointment**: a postal receipt or a till receipt shows when it was printed, and when its time was misread on the thin paper ("15.36", "1S:36"), the day alone was taken for an appointment for the whole day. Dates after a long number on their line ("12345678 1234 21.12.26"), and dates up to today on anything that says it is a receipt ("Beleg", "Quittung", "Kassenbon", "receipt"), are left out; a date ahead, such as a return deadline, stays. The AI is told the same. So "No date found" offers "Save as a note" for such photos again.
+
 ## 0.26.0
 
 ### New

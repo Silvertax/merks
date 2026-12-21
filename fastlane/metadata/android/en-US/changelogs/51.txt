@@ -1,0 +1,1 @@
+• Fixed: the date on a receipt was sometimes taken for an appointment when its time was hard to read. Now it is left out, and the receipt can be saved as a note.

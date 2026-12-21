@@ -1,0 +1,1 @@
+• Behoben: Das Datum auf einem Beleg (z. B. Einlieferungsbeleg, Kassenbon) wurde manchmal als Termin erkannt, wenn die Uhrzeit schlecht lesbar war. Jetzt bleibt es draußen, und der Beleg lässt sich als Notiz speichern.

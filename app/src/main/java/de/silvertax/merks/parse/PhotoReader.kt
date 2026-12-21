@@ -149,6 +149,17 @@ object PhotoReader {
             "by|deadline|until|due|before)\\W*(?:zum|am|den|on|the)?\\W*$",
     )
 
+    // Only numbers before the date, one of them long, as on a receipt: "12345678 1234 21.12.26 15:36" is
+    // when it was printed. Its time is often misread on thin paper, and then the day alone looked like an
+    // appointment for the whole day.
+    private val stampBefore = re("^[\\d\\s./:-]*\\d{6,}[\\d\\s./:-]*$")
+
+    // A receipt says what it is: its dates up to today are when it was made, never an appointment.
+    private val receiptWord = re(
+        "(?<!\\p{L})(?:einlieferungsbeleg|einlieferungsschein|beleg|kassenbon|kassenbeleg|kaufbeleg|quittung|zahlungsbeleg|kundenbeleg|" +
+            "receipt|proof of postage|certificate of posting)(?!\\p{L})",
+    )
+
     // A line that is only "Radebeul, 10.11.2026" or "Radebeul, den 10. November": the letter's own date.
     private val placeAndDate = re("^\\W*(\\p{L}[\\p{L} .'-]{1,40}?),$S*(?:den$S+)?$")
 
@@ -179,6 +190,7 @@ object PhotoReader {
     fun read(text: String, now: LocalDateTime, monthFirst: Boolean = RuleParserEn.monthFirstHere()): PhotoFind {
         val lines = tidy(text)
         val today = now.toLocalDate()
+        val receipt = receiptWord.containsMatchIn(text)
         val times = lines.flatMapIndexed { i, l -> timesIn(i, l) }
         val dates = lines.flatMapIndexed { i, l -> datesIn(i, l, today, monthFirst, times.filter { it.line == i }) }
         pair(dates, times, lines)
@@ -191,6 +203,8 @@ object PhotoReader {
             if (start == null && d.day.isBefore(today)) return@mapNotNull null
             if (start != null && d.day.atTime(start).isBefore(now)) return@mapNotNull null
             if (d.day.isAfter(today.plusYears(3))) return@mapNotNull null
+            // On a receipt, today and before is when it was made.
+            if (receipt && !d.day.isAfter(today)) return@mapNotNull null
             PhotoDate(d.day, start, t?.end, d.lastDay, source(lines, d), chosen = !d.deadline)
         }
         val dated = tidyUp(found)
@@ -268,6 +282,7 @@ object PhotoReader {
             if (day == null) return
             val before = text.substring(0, m.range.first)
             if (notAnAppointment.containsMatchIn(before.takeLast(40))) return
+            if (stampBefore.matches(before)) return
             if (letterDate(text, m.range) && times.isEmpty()) return
             val isDeadline = deadline.containsMatchIn(before.takeLast(30))
             hits += DateHit(line, m.range.first, m.range.last + 1, day, lastDay?.takeIf { it.isAfter(day) }, isDeadline, needsTime)

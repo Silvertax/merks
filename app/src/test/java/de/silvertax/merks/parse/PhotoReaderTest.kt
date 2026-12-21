@@ -244,4 +244,32 @@ class PhotoReaderTest {
         val g = read("Herrn Paul Krause\nAugenarztpraxis Dr. Weiß\nTermin 17.12.2026 11:20 Uhr")
         assertEquals("Augenarztpraxis Dr. Weiß", g.title)
     }
+
+    // A receipt (made up): when it was printed is no appointment, also with its time misread.
+
+    @Test
+    fun aReceiptsOwnDateIsNoAppointment() {
+        // Printed today at 1 o'clock at night, its time read well: over anyway.
+        assertTrue(read("Einlieferungsbeleg\nDeutsche Post AG 01067 Dresden\n12345678 1234 15.11.26 01:10\nSendungsnummer: RT 1234 5678 9DE").dates.isEmpty())
+        // The time misread on thin paper: still the receipt's own.
+        for (misread in listOf("01.10", "0110", "01 10", "0l:1O", "1S:36")) {
+            assertTrue(misread, read("Einlieferungsbeleg\n12345678 1234 15.11.26 $misread\nEinschreiben Einwurf").dates.isEmpty())
+        }
+        // Numbers before the date, one of them long: printed, also without saying it is a receipt.
+        assertTrue(read("Filiale Dresden\n12345678 1234 15.11.26 01.10").dates.isEmpty())
+        assertTrue(read("Quittung 15.11.2026").dates.isEmpty())
+        assertTrue(read("Kassenbon\n15.11.2026").dates.isEmpty())
+    }
+
+    @Test
+    fun aReceiptCanStillHoldADateToCome() {
+        // A return by a date ahead is no appointment either, but kept unticked, as a deadline.
+        val f = read("Kassenbon\nUmtausch bis 15.01.2027")
+        assertEquals(listOf(at(2027, 1, 15)), f.dates.map { it.day })
+        assertFalse(f.dates[0].chosen)
+        // An appointment card with a long phone number after the date is still one.
+        val card = read("Termin am 20.11.2026 um 10:30 Uhr, Telefon 03518301234")
+        assertEquals(listOf(at(2026, 11, 20)), card.dates.map { it.day })
+        assertEquals(t(10, 30), card.dates[0].time)
+    }
 }
