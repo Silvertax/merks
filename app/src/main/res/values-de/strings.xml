@@ -488,4 +488,20 @@
     <string name="widget_pick_notes">Alle Notizen auf einen Blick. Mit dem Mikrofon sprichst du eine neue.</string>
     <string name="notes_sample_1">Brot und Milch kaufen</string>
     <string name="notes_sample_2">Rezept für Apfelkuchen aufheben</string>
+    <!-- Adding in the notes and birthdays tabs, making a birthday of an entry -->
+    <string name="birthday_of">Geburtstag %1$s</string>
+    <string name="birthday_new_hint">Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar“</string>
+    <string name="birthday_not_understood">Wessen Geburtstag, und wann?</string>
+    <string name="write_note_title">Neue Notiz</string>
+    <string name="write_note_what">Notiz</string>
+    <string name="write_note_example">z. B. Brot und Milch kaufen</string>
+    <string name="write_birthday_title">Neuer Geburtstag</string>
+    <string name="write_birthday_what">Wer hat wann Geburtstag?</string>
+    <string name="write_birthday_example">z. B. Ronny 14. Februar</string>
+    <string name="write_birthday_needs_day">Ein Geburtstag braucht seinen Tag: schreib ihn dazu oder tippe auf „Tag“.</string>
+    <string name="write_birthday_every_year">Kommt jedes Jahr wieder und steht eine Woche vorher bei den Terminen.</string>
+    <string name="write_birthday_who">Wessen Geburtstag ist es? Schreib den Namen dazu.</string>
+    <string name="make_birthday">Als Geburtstag eintragen</string>
+    <string name="made_birthday">„%1$s“ steht jetzt bei den Geburtstagen</string>
+    <string name="show_birthdays">Zeigen</string>
 </resources>

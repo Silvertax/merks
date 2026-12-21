@@ -82,15 +82,16 @@ class MainActivity : MerksActivity() {
         tabs = findViewById(R.id.tabs)
         setUpTabs()
 
+        // In the notes tab a note, in the birthdays tab a birthday: what is added goes where it was added.
         findViewById<View>(R.id.speak).setOnClickListener {
-            startActivity(Intent(this, RecordActivity::class.java))
+            startActivity(RecordActivity.takingIntent(this, taking()))
         }
         findViewById<View>(R.id.photo).setOnClickListener {
             startActivity(Intent(this, PhotoActivity::class.java))
         }
         // Typed instead of spoken: what, and when.
         findViewById<View>(R.id.write).setOnClickListener {
-            startActivity(EditActivity.newIntent(this))
+            startActivity(EditActivity.newIntent(this, taking()))
         }
         // A picture someone sent, a PDF, a calendar file: read like a photo.
         findViewById<View>(R.id.empty_import).setOnClickListener { startActivity(SettingsActivity.importIntent(this)) }
@@ -198,6 +199,21 @@ class MainActivity : MerksActivity() {
                 if (entries.isNotEmpty()) list.smoothScrollToPosition(0)
             }
         })
+    }
+
+    /**
+     * Whether [e] can be made a birthday: a single date still open, for the whole day, or a reminder
+     * that names such a day ("Annes Geburtstag" at 9).
+     */
+    private fun canBeBirthday(e: Entry): Boolean =
+        e.start != null && e.repeat == null && !e.done && e.kind != Kind.NOTE &&
+            ((e.kind == Kind.APPOINTMENT && e.allDay) || de.silvertax.merks.parse.Yearly.mentionsDay(e.title))
+
+    /** What is added from the tab shown: anything in the first, a note among the notes, a birthday among the birthdays. */
+    private fun taking() = when (tab) {
+        Tab.AGENDA -> Taking.ANYTHING
+        Tab.NOTES -> Taking.NOTE
+        Tab.BIRTHDAYS -> Taking.BIRTHDAY
     }
 
     /** Shows tab [t]; the list follows with the next [reload]. */
@@ -465,6 +481,21 @@ class MainActivity : MerksActivity() {
         }
         action(R.id.change_entry) { startActivity(RecordActivity.changeIntent(this, e.id)) }
         action(R.id.edit_entry) { startActivity(EditActivity.intent(this, e.id)) }
+        // A single whole day that is someone's: every year from now on, among the birthdays. For what
+        // went in as an appointment because it was not said to be a birthday ("Ronny 14. Februar").
+        v.findViewById<View>(R.id.birthday_entry).visibility =
+            if (canBeBirthday(e)) View.VISIBLE else View.GONE
+        action(R.id.birthday_entry) {
+            val birthday = Store.makeBirthday(this, e)
+            reload()
+            com.google.android.material.snackbar.Snackbar
+                .make(findViewById(android.R.id.content), getString(R.string.made_birthday, birthday.title), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                .setAction(R.string.show_birthdays) {
+                    select(Tab.BIRTHDAYS)
+                    reload()
+                }
+                .show()
+        }
         action(R.id.share_entry) { Share.send(this, Share.line(this, e, start)) }
         action(R.id.delete_entry) {
             Store.remove(this, e)

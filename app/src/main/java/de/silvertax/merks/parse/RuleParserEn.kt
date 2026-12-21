@@ -165,11 +165,49 @@ object RuleParserEn {
         if (n < 0) first.with(TemporalAdjusters.lastInMonth(DayOfWeek.of(weekday)))
         else first.with(TemporalAdjusters.dayOfWeekInMonth(n, DayOfWeek.of(weekday)))
 
+    // Days of the month as words next to a month's name ("the first of February", "February first"), as
+    // typed or as some speech recognition writes them: read as "1st of February", "February 1st".
+    private val ordinalWords = run {
+        val units = listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth")
+        val teens = listOf(
+            "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth",
+        )
+        val words = mutableListOf<Pair<String, Int>>()
+        units.forEachIndexed { i, w -> words += w to i + 1 }
+        teens.forEachIndexed { i, w -> words += w to i + 10 }
+        words += "twentieth" to 20
+        units.forEachIndexed { i, w -> words += "twenty[- ]?$w" to 21 + i }
+        words += "thirtieth" to 30
+        words += "thirty[- ]?first" to 31
+        words.sortedByDescending { it.first.length }
+    }
+    private val ORDINALS = ordinalWords.joinToString("|") { it.first }
+    private val ordinalOfMonth = re("$L($ORDINALS)(\\s+of\\s+(?:$MONTHS)\\.?)$R")
+    private val monthOrdinal = re("$L((?:$MONTHS)\\.?\\s+(?:the\\s+)?)($ORDINALS)$R")
+
+    private fun ordinalNumber(word: String): String {
+        val n = ordinalWords.first { Regex(it.first, RegexOption.IGNORE_CASE).matches(word) }.second
+        val suffix = when {
+            n in 11..13 -> "th"
+            n % 10 == 1 -> "st"
+            n % 10 == 2 -> "nd"
+            n % 10 == 3 -> "rd"
+            else -> "th"
+        }
+        return "$n$suffix"
+    }
+
+    /** Dates written in words, as the rules read them: "the first of February" → "the 1st of February". */
+    private fun plainDates(text: String): String {
+        val before = ordinalOfMonth.replace(text) { m -> ordinalNumber(m.groupValues[1]) + m.groupValues[2] }
+        return monthOrdinal.replace(before) { m -> m.groupValues[1] + ordinalNumber(m.groupValues[2]) }
+    }
+
     fun parse(text: String, now: LocalDateTime, monthFirst: Boolean = monthFirstHere()): Parsed = read(text, now, monthFirst).parsed
 
     /** [parse], and whether a day and a time were said: for a change, "at 10" keeps the day it had. */
     fun read(text: String, now: LocalDateTime, monthFirst: Boolean = monthFirstHere()): Reading {
-        val w = Work(text.trim())
+        val w = Work(plainDates(text.trim()))
         val morning = morningHint.containsMatchIn(text)
         val evening = eveningHint.containsMatchIn(text)
         val isReminder = reminderHint.containsMatchIn(text)

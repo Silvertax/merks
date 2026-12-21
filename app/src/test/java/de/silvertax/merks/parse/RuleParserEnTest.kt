@@ -275,4 +275,19 @@ class RuleParserEnTest {
         assertEquals(null, repeatOf("Mom's birthday dinner on Saturday"))
         assertEquals(null, repeatOf("Mom's birthday on Saturday at 3 pm"))
     }
+
+    // Dates in words, as typed or written by some speech recognition.
+
+    @Test fun dayOfMonthInWords() {
+        check("Ronny's birthday on February first", Kind.APPOINTMENT, "2027-02-01T00:00", "Ronny's birthday", allDay = true, repeat = yearly)
+        check("Ronny birthday the first of February", Kind.APPOINTMENT, "2027-02-01T00:00", "Ronny birthday", allDay = true, repeat = yearly)
+        check("Lea's birthday on the twenty-first of March", Kind.APPOINTMENT, "2027-03-21T00:00", "Lea's birthday", allDay = true, repeat = yearly)
+        // Not next to a month: words like any other.
+        check("First things first", Kind.NOTE, null, "First things first")
+    }
+
+    @Test fun birthdayTitlesWithoutLeftovers() {
+        check("It's Tom's birthday on May 5", Kind.APPOINTMENT, "2027-05-05T00:00", "Tom's birthday", allDay = true, repeat = yearly)
+        check("Ronny's birthday is on the 14th of February", Kind.APPOINTMENT, "2027-02-14T00:00", "Ronny's birthday", allDay = true, repeat = yearly)
+    }
 }

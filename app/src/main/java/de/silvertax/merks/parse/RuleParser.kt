@@ -165,11 +165,39 @@ object RuleParser {
         if (n < 0) first.with(TemporalAdjusters.lastInMonth(DayOfWeek.of(weekday)))
         else first.with(TemporalAdjusters.dayOfWeekInMonth(n, DayOfWeek.of(weekday)))
 
+    // Days of the month as words before a month's name ("am ersten Februar", "zehnten Juli"), as typed or
+    // as some speech recognition writes them: read as "1. Februar".
+    private val ordinalStems = listOf(
+        "erst" to 1, "zweit" to 2, "dritt" to 3, "viert" to 4, "fünft" to 5, "sechst" to 6, "siebent" to 7, "siebt" to 7,
+        "acht" to 8, "neunt" to 9, "zehnt" to 10, "elft" to 11, "zwölft" to 12, "dreizehnt" to 13, "vierzehnt" to 14,
+        "fünfzehnt" to 15, "sechzehnt" to 16, "siebzehnt" to 17, "achtzehnt" to 18, "neunzehnt" to 19, "zwanzigst" to 20,
+        "einundzwanzigst" to 21, "zweiundzwanzigst" to 22, "dreiundzwanzigst" to 23, "vierundzwanzigst" to 24,
+        "fünfundzwanzigst" to 25, "sechsundzwanzigst" to 26, "siebenundzwanzigst" to 27, "achtundzwanzigst" to 28,
+        "neunundzwanzigst" to 29, "dreißigst" to 30, "dreissigst" to 30, "einunddreißigst" to 31, "einunddreissigst" to 31,
+    ).sortedByDescending { it.first.length }
+    private val ordinalDay = re("$L(${ordinalStems.joinToString("|") { it.first }})(?:e|en|er|em|es)\\s+($MONTHS)$R")
+
+    // "am 1.2" without the dot at the end, as it is often typed; only after "am" and the like, where it is a date.
+    private val shortNumeric = re("$L((?:am|den|vom|ab|bis)\\s+)(\\d{1,2})\\.(\\d{1,2})(?![\\d.:]|\\s*uhr)(?![\\p{L}])")
+
+    /** Dates written in words or without their last dot, as the rules read them: "am ersten Februar" → "am 1. Februar". */
+    private fun plainDates(text: String): String {
+        val words = ordinalDay.replace(text) { m ->
+            val day = ordinalStems.first { it.first.equals(m.groupValues[1], ignoreCase = true) }.second
+            "$day. ${m.groupValues[2]}"
+        }
+        return shortNumeric.replace(words) { m ->
+            val day = m.groupValues[2].toInt()
+            val month = m.groupValues[3].toInt()
+            if (day in 1..31 && month in 1..12) "${m.groupValues[1]}$day.$month." else m.value
+        }
+    }
+
     fun parse(text: String, now: LocalDateTime): Parsed = read(text, now).parsed
 
     /** [parse], and whether a day and a time were said: for a change, "um 10" keeps the day it had. */
     fun read(text: String, now: LocalDateTime): Reading {
-        val w = Work(text.trim())
+        val w = Work(plainDates(text.trim()))
         val morning = morningHint.containsMatchIn(text)
         val evening = eveningHint.containsMatchIn(text)
         val isReminder = reminderHint.containsMatchIn(text)

@@ -94,13 +94,16 @@ object Plan {
     const val BIRTHDAY_DAYS = 7L
 
     /**
-     * A birthday, a wedding anniversary or another such day: once a year, all day, and named so, or
-     * taken over from a calendar of birthdays (whose titles may be just the name).
+     * A birthday, a wedding anniversary or another such day: once a year, all day (or a reminder on the
+     * day), and named so, or taken over from a calendar of birthdays (whose titles may be just the name).
      */
     fun isBirthday(e: Entry): Boolean {
         val r = e.repeat ?: return false
-        if (r.unit != RepeatUnit.YEAR || r.every != 1 || !e.allDay || e.kind == Kind.NOTE || e.start == null) return false
-        if (de.silvertax.merks.parse.Yearly.isDay(e.title)) return true
+        if (r.unit != RepeatUnit.YEAR || r.every != 1 || e.kind == Kind.NOTE || e.start == null) return false
+        // The day itself, or a reminder that rings on it; an appointment at a time is a visit or a party.
+        if (!e.allDay && e.kind != Kind.REMINDER) return false
+        // Coming back every year already: naming the day anywhere is enough ("Geburtstag Mia aus Berlin").
+        if (de.silvertax.merks.parse.Yearly.mentionsDay(e.title)) return true
         if (!e.raw.startsWith(Store.CALENDAR_MARK)) return false
         val calendar = e.raw.removePrefix(Store.CALENDAR_MARK).lowercase()
         return listOf("geburtstag", "birthday", "jahrestag", "anniversar", "kontakt", "contact").any { it in calendar }

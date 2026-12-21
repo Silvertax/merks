@@ -2,6 +2,19 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.25.0
+
+### New
+
+- **Adding goes where you are**: "Speak" and "Type" in the notes tab make a note, also with a day in it; in the birthdays tab they make a birthday. Say or write whose it is and the day ("Ronny February 14"): it becomes "Ronny's birthday", every year, for the whole day, also without the word "birthday" and when a time was said. Without a day or a name, Merks asks again. The typing screen there has only what fits: no day for a note; for a birthday the day, but no time and no rhythm.
+- **"Make it a birthday"** in the details of a single whole-day entry: every year from now on, in the birthdays tab. For days that went in as an appointment because they were not said to be birthdays.
+- **Dates in words**: "am ersten Februar", "zehnten Juli", "the first of February", "February first" are read as dates, and in German "am 1.2" without the last dot.
+
+### Changed
+
+- A yearly entry that names such a day anywhere counts as a birthday ("Geburtstag Mia Schmidt aus Berlin"), and so does a yearly reminder on the day ("Remind me of Anne's birthday on May 5").
+- Birthday titles lose words left over from the sentence: "Am 12. Mai hat Peter Geburtstag" is saved as "Peter Geburtstag", "It's Tom's birthday on May 5" as "Tom's birthday".
+
 ## 0.24.1
 
 ### Fixed

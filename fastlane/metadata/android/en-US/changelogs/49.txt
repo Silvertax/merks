@@ -1,0 +1,3 @@
+• In the notes tab everything becomes a note, in the birthdays tab a birthday: "Ronny February 14" is enough, typed too.
+• "Make it a birthday" in the details of a whole-day entry.
+• Dates in words like "the first of February" are understood.

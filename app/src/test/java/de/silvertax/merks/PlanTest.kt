@@ -382,6 +382,15 @@ class PlanTest {
         assertFalse(Plan.isBirthday(Entry(7, Kind.APPOINTMENT, "Geburtstag Oma", "x", at("2026-03-03T00:00"), null, true, null, at("2026-01-01T08:00"))))
     }
 
+    /** Coming back every year already: naming the day anywhere is enough; a reminder on the day counts too. */
+    @Test fun aYearlyDayNamedAnywhereIsABirthday() {
+        assertTrue(Plan.isBirthday(yearly("Geburtstag Mia Schmidt aus Berlin", "2026-10-08T00:00")))
+        assertTrue(Plan.isBirthday(yearly("Geburtstag Max, wird 70", "2027-01-03T00:00")))
+        assertTrue(Plan.isBirthday(yearly("Annes Geburtstag", "2027-05-05T09:00", allDay = false, kind = Kind.REMINDER)))
+        // An appointment at a time is a visit or a party, also every year.
+        assertFalse(Plan.isBirthday(yearly("Annes Geburtstag", "2027-05-05T15:00", allDay = false)))
+    }
+
     @Test fun aBirthdayJoinsTheAppointmentsAWeekBefore() {
         val oma = yearly("Geburtstag Oma", "1950-03-10T00:00")
         assertFalse(Plan.inAgenda(oma, at("2026-03-02T23:59"), zone))

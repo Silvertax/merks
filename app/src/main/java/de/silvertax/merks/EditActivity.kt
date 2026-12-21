@@ -39,6 +39,10 @@ class EditActivity : MerksActivity() {
     /** The entry being changed; none when writing a new one. */
     private var entry: Entry? = null
     private val isNew get() = entry == null
+
+    /** A new entry from the notes or the birthdays tab: a note whatever it says, or a birthday. */
+    internal var taking = Taking.ANYTHING
+        private set
     private lateinit var text: EditText
     private lateinit var noteText: EditText
 
@@ -75,10 +79,19 @@ class EditActivity : MerksActivity() {
                 return
             }
         }
+        if (isNew) taking = Taking.from(intent.getStringExtra(Taking.EXTRA))
         setContentView(R.layout.activity_edit)
         findViewById<MaterialToolbar>(R.id.toolbar).apply {
             setNavigationOnClickListener { finish() }
-            if (isNew) setTitle(R.string.write_title)
+            if (isNew) {
+                setTitle(
+                    when (taking) {
+                        Taking.ANYTHING -> R.string.write_title
+                        Taking.NOTE -> R.string.write_note_title
+                        Taking.BIRTHDAY -> R.string.write_birthday_title
+                    },
+                )
+            }
         }
         text = findViewById(R.id.edit_text)
         noteText = findViewById(R.id.edit_note_text)
@@ -86,10 +99,24 @@ class EditActivity : MerksActivity() {
         val e = entry
         if (e == null) {
             findViewById<TextInputLayout>(R.id.edit_text_box).apply {
-                hint = getString(R.string.write_what)
-                placeholderText = getString(R.string.write_example)
+                hint = getString(
+                    when (taking) {
+                        Taking.ANYTHING -> R.string.write_what
+                        Taking.NOTE -> R.string.write_note_what
+                        Taking.BIRTHDAY -> R.string.write_birthday_what
+                    },
+                )
+                placeholderText = getString(
+                    when (taking) {
+                        Taking.ANYTHING -> R.string.write_example
+                        Taking.NOTE -> R.string.write_note_example
+                        Taking.BIRTHDAY -> R.string.write_birthday_example
+                    },
+                )
             }
         }
+        // A note keeps every word as it is: nothing to read a day from.
+        if (taking == Taking.NOTE) asText = true
         if (savedInstanceState == null) {
             if (e != null) {
                 text.setText(e.title)
@@ -152,6 +179,8 @@ class EditActivity : MerksActivity() {
     internal val shownRepeat: Repeat?
         get() {
             val d = day ?: return null
+            // A birthday comes back every year, whatever else.
+            if (taking == Taking.BIRTHDAY) return Repeat(RepeatUnit.YEAR, 1)
             if (repeatChosen) return repeatChoice
             entry?.let { return it.repeat }
             recognized?.repeat?.let { return it }
@@ -169,7 +198,8 @@ class EditActivity : MerksActivity() {
         recognized = read?.takeIf { it.start != null }
         if (!whenChanged) {
             day = recognized?.start?.toLocalDate()
-            time = recognized?.takeIf { !it.allDay }?.start?.toLocalTime()
+            // A birthday is the whole day.
+            time = recognized?.takeIf { !it.allDay && taking != Taking.BIRTHDAY }?.start?.toLocalTime()
         }
         mark()
         show()
@@ -220,6 +250,10 @@ class EditActivity : MerksActivity() {
     }
 
     private fun show() {
+        // A note has no day; a birthday has one, but no time, and comes back every year anyway.
+        findViewById<View>(R.id.row_date).visibility = if (taking == Taking.NOTE) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.row_time).visibility = if (taking == Taking.ANYTHING) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.row_repeat).visibility = if (taking == Taking.ANYTHING) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.date_value).text = day?.let { Format.fullDate(this, it) } ?: getString(R.string.edit_no_date)
         findViewById<TextView>(R.id.time_value).text = time?.let { Format.clockTime(this, it) } ?: getString(R.string.edit_no_time)
         // Without a day there is nothing a time could belong to.
@@ -239,14 +273,21 @@ class EditActivity : MerksActivity() {
         findViewById<View>(R.id.edit_note_box).visibility =
             if ((e == null && day == null) || e?.kind == Kind.NOTE) View.GONE else View.VISIBLE
         if (e == null) {
-            // What will be saved, when the text names a day or time: without those words.
-            val title = newTitle()
+            // What will be saved, when the text names a day or time: without those words; a birthday
+            // with the word for it ("Geburtstag Ronny").
+            val typed = text.text.toString().trim()
+            val title = if (taking == Taking.BIRTHDAY) {
+                (recognized?.title ?: typed).let { Yearly.tidy(it) }.takeIf { it.isNotEmpty() }?.let { Store.birthdayTitle(this, it) }
+            } else {
+                newTitle().takeIf { recognized != null }
+            }
             findViewById<TextInputLayout>(R.id.edit_text_box).helperText =
-                if (recognized != null && title != text.text.toString().trim()) getString(R.string.write_saved_as, title) else null
+                if (title != null && title != typed && (recognized != null || taking == Taking.BIRTHDAY)) getString(R.string.write_saved_as, title) else null
             // Marked words meant as text: kept as they are with a tap, and read again with another.
             findViewById<android.widget.Button>(R.id.edit_as_text).apply {
                 setText(if (asText) R.string.write_read_again else R.string.write_as_text)
-                visibility = if (recognized != null || asText) View.VISIBLE else View.GONE
+                // A note keeps its words anyway; a birthday needs its day read.
+                visibility = if (taking == Taking.ANYTHING && (recognized != null || asText)) View.VISIBLE else View.GONE
             }
         }
         val overlap = asPlanned()?.let { Store.overlapWarning(this, it, others) }
@@ -257,6 +298,8 @@ class EditActivity : MerksActivity() {
         val note = when {
             // A series moves as a whole: the day chosen is its next date.
             e != null && shownRepeat != null -> getString(R.string.edit_series_day)
+            e == null && taking == Taking.NOTE -> null
+            e == null && taking == Taking.BIRTHDAY -> getString(if (day == null) R.string.write_birthday_needs_day else R.string.write_birthday_every_year)
             e == null && day == null -> getString(R.string.write_note_hint)
             e?.kind == Kind.NOTE -> getString(R.string.edit_note_hint)
             else -> null
@@ -275,7 +318,7 @@ class EditActivity : MerksActivity() {
     }
 
     internal fun setTime(picked: LocalTime?) {
-        if (day == null || (picked == null && needsTime)) return
+        if (day == null || (picked == null && needsTime) || taking == Taking.BIRTHDAY) return
         time = picked
         whenChanged = true
         show()
@@ -396,6 +439,10 @@ class EditActivity : MerksActivity() {
             return
         }
         box.error = null
+        if (taking == Taking.BIRTHDAY) {
+            saveBirthday(box)
+            return
+        }
         val title = newTitle()
         val read = recognized
         val d = day
@@ -409,6 +456,27 @@ class EditActivity : MerksActivity() {
         }
         val note = noteText.text.toString().takeIf { d != null }
         val saved = Store.save(this, parsed.copy(repeat = shownRepeat), Store.TYPED_MARK + typed, note)
+        Toast.makeText(this, getString(Format.savedLabel(this, saved)), Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    /** A birthday from the birthdays tab: whose and which day, every year; without either, said where it is missing. */
+    private fun saveBirthday(box: TextInputLayout) {
+        val d = day
+        if (d == null) {
+            box.error = getString(R.string.write_birthday_needs_day)
+            return
+        }
+        // With a day in the text, the rest of it is whose (none: asked for); with the day picked by hand, all of it.
+        val name = recognized?.title ?: text.text.toString().trim()
+        val birthday = Store.asBirthday(this, Parsed(Kind.APPOINTMENT, name, d.atStartOfDay(), null, true))
+        if (birthday == null) {
+            box.error = getString(R.string.write_birthday_who)
+            return
+        }
+        val typed = text.text.toString().trim()
+        val note = noteText.text.toString()
+        val saved = Store.save(this, birthday, Store.TYPED_MARK + typed, note)
         Toast.makeText(this, getString(Format.savedLabel(this, saved)), Toast.LENGTH_SHORT).show()
         finish()
     }
@@ -433,8 +501,9 @@ class EditActivity : MerksActivity() {
 
         fun intent(ctx: Context, id: Long): Intent = Intent(ctx, EditActivity::class.java).putExtra(ID, id)
 
-        /** Writes a new entry by hand. */
-        fun newIntent(ctx: Context): Intent = Intent(ctx, EditActivity::class.java)
+        /** Writes a new entry by hand; from the notes or the birthdays tab, that ([taking]). */
+        fun newIntent(ctx: Context, taking: Taking = Taking.ANYTHING): Intent =
+            Intent(ctx, EditActivity::class.java).putExtra(Taking.EXTRA, taking.name)
     }
 }
 

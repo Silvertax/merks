@@ -150,6 +150,14 @@
                     android:text="@string/note_add"
                     app:icon="@drawable/ic_note" />
 
+                <!-- A single day that is someone's: every year from now on, among the birthdays. -->
+                <Button
+                    android:id="@+id/birthday_entry"
+                    style="@style/Widget.Merks.Button.SheetRow"
+                    android:text="@string/make_birthday"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_cake" />
+
                 <Button
                     android:id="@+id/share_entry"
                     style="@style/Widget.Merks.Button.SheetRow"

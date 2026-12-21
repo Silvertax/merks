@@ -35,10 +35,33 @@ object Yearly {
         "organize", "organise", "book", "wrap", "make", "pick", "invite", "invitation", "visit", "drive", "bring",
     )
 
+    private fun words(title: String) = title.lowercase().split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+
+    /**
+     * Whether [title] names such a day anywhere ("Geburtstag Mia Schmidt aus Berlin"): for what comes
+     * back every year already, to tell a birthday from other yearly dates.
+     */
+    fun mentionsDay(title: String): Boolean = words(title).any { it in days }
+
+    /** Words that only joined the sentence, left at the front once its day was taken out ("Am 12. Mai hat Peter Geburtstag"). */
+    private val leading = setOf("hat", "ist", "der", "die", "das", "am", "has", "is", "the", "on", "it's", "it’s", "its")
+
+    /** The same at the end ("Kevins Geburtstag ist am 30.01."). */
+    private val trailing = setOf("ist", "is")
+
+    /** [title] without such words at its ends ("Hat Peter Geburtstag" → "Peter Geburtstag"), starting with a capital. */
+    fun tidy(title: String): String {
+        var words = title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        fun bare(w: String) = w.lowercase().trim(',', '.', ':')
+        while (words.size > 1 && bare(words.first()) in leading) words = words.drop(1)
+        while (words.size > 1 && bare(words.last()) in trailing) words = words.dropLast(1)
+        return words.joinToString(" ").replaceFirstChar { it.uppercase() }
+    }
+
     /** Whether [title] names such a day itself, so the entry repeats yearly. */
     fun isDay(title: String): Boolean {
         if (title.any { it.isDigit() }) return false
-        val words = title.lowercase().split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+        val words = words(title)
         if (words.none { it in days }) return false
         val rest = words.filter { it !in days && it !in fillers }
         // A few words for whose day it is: names and relations ("Tante Erika", "Mom").
@@ -51,6 +74,6 @@ object Yearly {
      */
     fun apply(p: Parsed, timeSaid: Boolean): Parsed {
         if (p.repeat != null || p.start == null || p.kind == Kind.NOTE || timeSaid || p.end != null) return p
-        return if (isDay(p.title)) p.copy(repeat = Repeat(RepeatUnit.YEAR, 1)) else p
+        return if (isDay(p.title)) p.copy(title = tidy(p.title), repeat = Repeat(RepeatUnit.YEAR, 1)) else p
     }
 }

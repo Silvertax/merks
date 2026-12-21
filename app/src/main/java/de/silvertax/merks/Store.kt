@@ -597,6 +597,35 @@ object Store {
     fun noteText(ctx: Context, said: String): String =
         tidyNote(said.trim().replace(if (Lang.isGerman(ctx)) NOTE_LEAD_DE else NOTE_LEAD_EN, ""))
 
+    /**
+     * [p] as a birthday, as said or typed in the birthdays tab: its day every year, all day long, with a
+     * title that names the day ("Ronny" becomes "Geburtstag Ronny"). Null without a day or without whose.
+     */
+    fun asBirthday(ctx: Context, p: Parsed): Parsed? {
+        val day = p.start?.toLocalDate() ?: return null
+        val name = Yearly.tidy(p.title).trim(' ', ',', '.', ':', ';', '-')
+        // Only a day was said: the rules call it "Termin", which says nothing about whose it is.
+        if (name.isEmpty() || name.lowercase() in PLACEHOLDER_TITLES) return null
+        return Parsed(Kind.APPOINTMENT, birthdayTitle(ctx, name), day.atStartOfDay(), null, true, Repeat(RepeatUnit.YEAR, 1))
+    }
+
+    // What the rules call an entry with nothing but its day and time ("14. Februar").
+    private val PLACEHOLDER_TITLES = setOf("termin", "erinnerung", "appointment", "reminder")
+
+    /** [name] as the title of a birthday: as it is when it names the day already, else "Geburtstag Ronny". */
+    fun birthdayTitle(ctx: Context, name: String): String =
+        if (Yearly.mentionsDay(name)) name else Lang.context(ctx).getString(R.string.birthday_of, name)
+
+    /** A birthday said in the birthdays tab ("Ronny 14. Februar"); null when no day or no name was understood. */
+    fun saveBirthday(ctx: Context, said: String): Entry? {
+        val p = asBirthday(ctx, sort(ctx, said)) ?: return null
+        return save(ctx, p, said)
+    }
+
+    /** [e], a single day, as a birthday from now on: every year, and in the birthdays tab. */
+    fun makeBirthday(ctx: Context, e: Entry): Entry =
+        edit(ctx, e, birthdayTitle(ctx, Yearly.tidy(e.title)), null, null, e.note, Repeat(RepeatUnit.YEAR, 1))
+
     /** A note said as one (the notes widget): the words as they are, no day or time read into them. */
     fun saveNote(ctx: Context, said: String): Entry? {
         val text = noteText(ctx, said).ifEmpty { return null }

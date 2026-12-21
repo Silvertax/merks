@@ -256,4 +256,34 @@ class RuleParserTest {
         assertEquals(Repeat(RepeatUnit.YEAR, 1), repeatOf("Jedes Jahr am 3. Dezember Geburtstag von Oma"))
         assertEquals(Repeat(RepeatUnit.MONTH, 1), repeatOf("Jeden Monat am 3. kleiner Hochzeitstag"))
     }
+
+    // Dates in words and without their last dot, as typed or written by some speech recognition.
+
+    @Test fun dayOfMonthInWords() {
+        check("Am ersten Februar hat Max Geburtstag", Kind.APPOINTMENT, "2027-02-01T00:00", "Max Geburtstag", allDay = true)
+        check("Heike Geburtstag am zehnten Juli", Kind.APPOINTMENT, "2027-07-10T00:00", "Heike Geburtstag", allDay = true)
+        check("Geburtstag Lea am einundzwanzigsten März", Kind.APPOINTMENT, "2027-03-21T00:00", "Geburtstag Lea", allDay = true)
+        check("Anke Geburtstag siebter Juni", Kind.APPOINTMENT, "2027-06-07T00:00", "Anke Geburtstag", allDay = true)
+        // Not before a month: words like any other.
+        check("Den ersten Schritt machen", Kind.NOTE, null, "Den ersten Schritt machen")
+    }
+
+    @Test fun shortDateAfterAm() {
+        check("Geburtstag Uwe am 1.2", Kind.APPOINTMENT, "2027-02-01T00:00", "Geburtstag Uwe", allDay = true)
+        check("Treffen am 3.4 um 15 Uhr", Kind.APPOINTMENT, "2027-04-03T15:00", "Treffen")
+        // A version number or a time stays what it is.
+        check("Version 1.2 installieren", Kind.NOTE, null, "Version 1.2 installieren")
+        check("Am 12.11. um 10.30 Uhr Friseur", Kind.APPOINTMENT, "2026-11-12T10:30", "Friseur")
+    }
+
+    /** What is left around a birthday once its day is taken out ("hat", "ist") does not stay in its title. */
+    @Test fun birthdayTitlesWithoutLeftovers() {
+        check("Am 12. Mai hat Peter Geburtstag", Kind.APPOINTMENT, "2027-05-12T00:00", "Peter Geburtstag", allDay = true)
+        check("Der 7. Juni ist Ankes Geburtstag", Kind.APPOINTMENT, "2027-06-07T00:00", "Ankes Geburtstag", allDay = true)
+        check("Kevins Geburtstag ist am 30.01.", Kind.APPOINTMENT, "2027-01-30T00:00", "Kevins Geburtstag", allDay = true)
+        check(
+            "Am 7. Juni ist der Geburtstag von meiner Schwester Anke", Kind.APPOINTMENT, "2027-06-07T00:00",
+            "Geburtstag von meiner Schwester Anke", allDay = true,
+        )
+    }
 }

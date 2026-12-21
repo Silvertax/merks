@@ -1,0 +1,3 @@
+• Im Reiter „Notizen“ wird alles eine Notiz, im Reiter „Geburtstage“ ein Geburtstag: „Ronny 14. Februar“ reicht, auch geschrieben.
+• „Als Geburtstag eintragen“ in den Details eines ganztägigen Termins.
+• Daten in Worten wie „am ersten Februar“ werden verstanden, ebenso „am 1.2“.

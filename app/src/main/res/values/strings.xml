@@ -496,4 +496,20 @@
     <string name="widget_pick_notes">All notes at a glance. Tap the microphone to speak a new one.</string>
     <string name="notes_sample_1">Buy bread and milk</string>
     <string name="notes_sample_2">Keep the apple pie recipe</string>
+    <!-- Adding in the notes and birthdays tabs, making a birthday of an entry -->
+    <string name="birthday_of">%1$s’s birthday</string>
+    <string name="birthday_new_hint">Say whose birthday it is and when, e.g. “Ronny on February 14”</string>
+    <string name="birthday_not_understood">Whose birthday, and when?</string>
+    <string name="write_note_title">New note</string>
+    <string name="write_note_what">Note</string>
+    <string name="write_note_example">e.g. Buy bread and milk</string>
+    <string name="write_birthday_title">New birthday</string>
+    <string name="write_birthday_what">Whose birthday, and when?</string>
+    <string name="write_birthday_example">e.g. Ronny February 14</string>
+    <string name="write_birthday_needs_day">A birthday needs its day: write it in or tap “Day”.</string>
+    <string name="write_birthday_every_year">Comes back every year and shows with what is coming up a week before.</string>
+    <string name="write_birthday_who">Whose birthday is it? Write the name in.</string>
+    <string name="make_birthday">Make it a birthday</string>
+    <string name="made_birthday">“%1$s” is now with the birthdays</string>
+    <string name="show_birthdays">Show</string>
 </resources>

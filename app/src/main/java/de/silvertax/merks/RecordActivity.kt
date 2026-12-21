@@ -37,8 +37,11 @@ class RecordActivity : MerksActivity() {
     /** The entry that gets a note, or null. */
     private var noteFor: Entry? = null
 
-    /** From the notes widget: what is said goes in as a note, also when a day is in it. */
-    private var asNote = false
+    /**
+     * What is said is to be, by where the recording was started: from the notes tab or the notes widget
+     * a note (also with a day in it), from the birthdays tab a birthday; otherwise whatever it says.
+     */
+    private var taking = Taking.ANYTHING
 
     /** The last result was a change (or a note), so "Undo" puts the old version back instead of deleting. */
     private var savedWasChange = false
@@ -84,7 +87,7 @@ class RecordActivity : MerksActivity() {
         change.setOnClickListener {
             changing = saved
             noteFor = null
-            asNote = false
+            taking = Taking.ANYTHING
             saved = null
             listen()
         }
@@ -93,7 +96,7 @@ class RecordActivity : MerksActivity() {
         note.setOnClickListener {
             noteFor = saved
             changing = null
-            asNote = false
+            taking = Taking.ANYTHING
             saved = null
             listen()
         }
@@ -132,7 +135,12 @@ class RecordActivity : MerksActivity() {
         val noteId = intent.getLongExtra(EXTRA_NOTE, -1L)
         changing = if (changeId > 0) db.get(changeId) else null
         noteFor = if (noteId > 0) db.get(noteId) else null
-        asNote = changeId <= 0 && noteId <= 0 && intent.getBooleanExtra(EXTRA_AS_NOTE, false)
+        taking = when {
+            changeId > 0 || noteId > 0 -> Taking.ANYTHING
+            // From a notes widget placed before the tabs: a note, as then.
+            intent.getBooleanExtra(EXTRA_AS_NOTE, false) -> Taking.NOTE
+            else -> Taking.from(intent.getStringExtra(Taking.EXTRA))
+        }
         if ((changeId > 0 && changing == null) || (noteId > 0 && noteFor == null)) {
             fail(getString(R.string.err_gone))
             show(done)
@@ -263,7 +271,8 @@ class RecordActivity : MerksActivity() {
         // When changing or adding a note, say what for and what to say.
         detail.text = noteFor?.let { getString(R.string.note_hint, it.title) }
             ?: changing?.let { getString(R.string.edit_hint, it.title) }
-            ?: getString(R.string.note_new_hint).takeIf { asNote }
+            ?: getString(R.string.note_new_hint).takeIf { taking == Taking.NOTE }
+            ?: getString(R.string.birthday_new_hint).takeIf { taking == Taking.BIRTHDAY }
             ?: ""
         show(stop)
         // Long pauses need more time in all; "until I tap Done" ends only when forgotten in a pocket.
@@ -415,8 +424,9 @@ class RecordActivity : MerksActivity() {
             text.isEmpty() -> fail(getString(R.string.err_nothing))
             target != null -> addNote(target, text)
             old != null -> sortAndChange(old, text)
-            asNote && Store.noteText(this, text).isEmpty() -> fail(getString(R.string.err_nothing))
-            asNote -> saveNote(text)
+            taking == Taking.NOTE && Store.noteText(this, text).isEmpty() -> fail(getString(R.string.err_nothing))
+            taking == Taking.NOTE -> saveNote(text)
+            taking == Taking.BIRTHDAY -> saveBirthday(text)
             else -> sortAndSave(text)
         }
     }
@@ -561,6 +571,11 @@ class RecordActivity : MerksActivity() {
     /** A new note from the notes widget: the words as they were said, nothing read into them. */
     private fun saveNote(text: String) = working(text, { Store.saveNote(this, text) }) { afterSaving(it) }
 
+    /** A birthday from the birthdays tab: who and on which day, every year; without either, asked again. */
+    private fun saveBirthday(text: String) = working(text, { Store.saveBirthday(this, text) }) { entry ->
+        if (entry == null) fail(getString(R.string.birthday_not_understood), getString(R.string.birthday_new_hint)) else afterSaving(entry)
+    }
+
     private fun afterSaving(entry: Entry?) {
         when {
             entry == null -> fail(getString(R.string.err_save))
@@ -578,15 +593,20 @@ class RecordActivity : MerksActivity() {
      * before anything is saved. A note has none; without a date the hint stays.
      */
     private fun showUnderstood() {
-        if (noteFor != null || asNote) return
+        if (noteFor != null || taking == Taking.NOTE) return
         val text = said.text.trim()
         val read = when {
             text.isEmpty() -> null
             changing != null -> understoodChange(changing!!, text)
+            // A birthday: whose, and the day it comes back on.
+            taking == Taking.BIRTHDAY -> Store.asBirthday(this, Store.readByRules(this, text))?.let { b ->
+                listOfNotNull("„${b.title}“", Format.understood(this, b, System.currentTimeMillis())).joinToString(" · ")
+            }
             else -> Format.understood(this, Store.readByRules(this, text), System.currentTimeMillis())
         }
         detail.text = read?.let { getString(R.string.understood, it) }
             ?: changing?.let { getString(R.string.edit_hint, it.title) }
+            ?: getString(R.string.birthday_new_hint).takeIf { taking == Taking.BIRTHDAY }
             ?: ""
     }
 
@@ -614,7 +634,7 @@ class RecordActivity : MerksActivity() {
         savedWasChange = how != Scheduler.Confirm.NEW
         changing = null
         noteFor = null
-        asNote = false
+        taking = Taking.ANYTHING
         status.setText(
             when (how) {
                 Scheduler.Confirm.NEW -> Format.savedLabel(this, e)
@@ -649,6 +669,7 @@ class RecordActivity : MerksActivity() {
         private const val HOTWORD_SOURCE = 1999
         private const val EXTRA_CHANGE = "change_id"
         private const val EXTRA_NOTE = "note_id"
+        // Kept for notes widgets placed with 0.24: their button still says so until they are drawn again.
         private const val EXTRA_AS_NOTE = "as_note"
 
         /** How long to think a "normal" pause allows before what was said is saved. */
@@ -699,7 +720,10 @@ class RecordActivity : MerksActivity() {
         /** Opens the recording to speak a note for entry [id], e.g. what to bring. */
         fun noteIntent(ctx: Context, id: Long): Intent = Intent(ctx, RecordActivity::class.java).putExtra(EXTRA_NOTE, id)
 
+        /** Opens the recording for [taking]: a note from the notes tab or widget, a birthday from the birthdays tab. */
+        fun takingIntent(ctx: Context, taking: Taking): Intent = Intent(ctx, RecordActivity::class.java).putExtra(Taking.EXTRA, taking.name)
+
         /** Opens the recording to speak a new note, as the notes widget's button does. */
-        fun newNoteIntent(ctx: Context): Intent = Intent(ctx, RecordActivity::class.java).putExtra(EXTRA_AS_NOTE, true)
+        fun newNoteIntent(ctx: Context): Intent = takingIntent(ctx, Taking.NOTE)
     }
 }
