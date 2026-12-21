@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import androidx.core.view.updateLayoutParams
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.R as M
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -681,6 +682,12 @@ class MainActivity : MerksActivity() {
                 else -> Triple(R.drawable.ic_note, M.attr.colorSurfaceContainerHigh, M.attr.colorOnSurfaceVariant)
             }
             val badge = v.findViewById<View>(R.id.badge)
+            // A note has no symbol: in its own tab it says nothing, and its text gets the whole width.
+            val isNote = e.start == null
+            badge.visibility = if (isNote) View.GONE else View.VISIBLE
+            v.findViewById<View>(R.id.texts).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginStart = if (isNote) 0 else (14 * resources.displayMetrics.density).toInt()
+            }
             // What has a date shows it in place of the symbol, so the day is found without reading the lines.
             val day = starts[e.id].takeIf { !e.done }
             // Mixed colours: an appointment's tile in the colour of its day, the same as in the widgets.
@@ -711,11 +718,15 @@ class MainActivity : MerksActivity() {
             v.findViewById<TextView>(R.id.entry_note).apply {
                 text = e.note
                 visibility = if (e.note.isNullOrBlank()) View.GONE else View.VISIBLE
-                // A small note symbol in front, in the colour of the text.
-                val icon = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_note)?.mutate()?.apply {
-                    val size = (18 * resources.displayMetrics.density).toInt()
-                    setBounds(0, 0, size, size)
-                    setTint(currentTextColor)
+                // A small note symbol in front, in the colour of the text; not for a note's own text.
+                val icon = if (isNote) {
+                    null
+                } else {
+                    androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_note)?.mutate()?.apply {
+                        val size = (18 * resources.displayMetrics.density).toInt()
+                        setBounds(0, 0, size, size)
+                        setTint(currentTextColor)
+                    }
                 }
                 setCompoundDrawablesRelative(icon, null, null, null)
             }

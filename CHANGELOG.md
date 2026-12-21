@@ -2,6 +2,12 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## Unreleased
+
+### Changed
+
+- **Notes without symbols**: in the notes tab a note has no symbol on the left any more, nor a small one in front of its text; there it said nothing, and the text gets the whole width. Appointments and reminders keep theirs.
+
 ## 0.26.1
 
 ### Fixed

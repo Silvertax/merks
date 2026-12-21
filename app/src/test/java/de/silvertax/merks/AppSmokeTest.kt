@@ -1809,11 +1809,13 @@ class AppSmokeTest {
         val month = java.time.format.DateTimeFormatter.ofPattern("MMM", Locale.GERMANY).format(day).trimEnd('.')
         assertEquals(month, dated.findViewById<TextView>(R.id.badge_month).text.toString())
 
-        for (title in listOf("Rezept abholen", "Milch kaufen")) {
-            if (title == "Milch kaufen") activity.showNotes()
-            assertEquals(title, View.GONE, row(title).findViewById<View>(R.id.badge_date).visibility)
-            assertEquals(title, View.VISIBLE, row(title).findViewById<View>(R.id.badge_icon).visibility)
-        }
+        // Ticked off: the tick in place of the date.
+        assertEquals(View.VISIBLE, row("Rezept abholen").findViewById<View>(R.id.badge).visibility)
+        assertEquals(View.GONE, row("Rezept abholen").findViewById<View>(R.id.badge_date).visibility)
+        assertEquals(View.VISIBLE, row("Rezept abholen").findViewById<View>(R.id.badge_icon).visibility)
+        // A note has no symbol at all, in its own tab: its text gets the room.
+        activity.showNotes()
+        assertEquals(View.GONE, row("Milch kaufen").findViewById<View>(R.id.badge).visibility)
     }
 
     @Test fun mainListShowsEntries() {

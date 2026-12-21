@@ -161,6 +161,25 @@ class TabsTest {
         assertEquals("Keine Notizen", main.emptyTitle())
     }
 
+    /** A note has no symbol, nor its text: the room is the text's. An appointment keeps both. */
+    @Test fun aNoteHasNoSymbols() {
+        val receipt = Store.save(app, Parsed(Kind.NOTE, "Einschreiben", null, null, false), Store.PHOTO_MARK + "Einlieferungsbeleg", "Sendungsnummer RT 1234 5678 9DE")
+        val visit = Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", today.plusDays(1).atTime(10, 0), null, false), "Zahnarzt", "Karte mitnehmen")
+        val main = main()
+        fun row(title: String) = main.rows().first { it.findViewById<TextView>(R.id.title).text == title }
+        fun startOf(v: View) = (v.findViewById<View>(R.id.texts).layoutParams as android.view.ViewGroup.MarginLayoutParams).marginStart
+        val appointment = row(visit.title)
+        assertEquals(View.VISIBLE, appointment.findViewById<View>(R.id.badge).visibility)
+        assertTrue(appointment.findViewById<TextView>(R.id.entry_note).compoundDrawablesRelative[0] != null)
+        assertTrue(startOf(appointment) > 0)
+        main.tap(1)
+        val note = row(receipt.title)
+        assertEquals(View.GONE, note.findViewById<View>(R.id.badge).visibility)
+        assertEquals(View.VISIBLE, note.findViewById<View>(R.id.entry_note).visibility)
+        assertEquals(null, note.findViewById<TextView>(R.id.entry_note).compoundDrawablesRelative[0])
+        assertEquals(0, startOf(note))
+    }
+
     @Test fun theNotesTabSharesTheNotes() {
         appointment("Zahnarzt", 1)
         note("Milch kaufen")
