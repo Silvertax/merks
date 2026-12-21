@@ -41,9 +41,11 @@ Two appointments at the same time? Merks says so: on the confirmation, while typ
 
 ## Appointments from a photo
 
-Got a letter or an appointment card? Tap "Photo" in the app or the "Photo" widget, and take a photo of it. Merks reads the date, the time and what it is about, and shows it to check: change the title, the day or the time, and add a note, then "Add to calendar" ("Save" when Merks is the calendar). A card with several treatments gives several appointments; untick the ones you don't want. The letter's own date, birthdays and dates that are over are left out. If no date was found, you can pick it yourself.
+Got a letter or an appointment card? Tap "Photo" in the app or the "Photo" widget, and take a photo of it. Merks reads the date, the time and what it is about, and shows it to check: change the title, the day or the time, and add a note, then "Add to calendar" ("Save" when Merks is the calendar). A card with several treatments gives several appointments; untick the ones you don't want. The letter's own date, birthdays and dates that are over are left out. If no date was found, you can pick it yourself, or keep what it says as a note.
 
-The photo is not kept: it is deleted as soon as it has been read, and it never lands in your gallery from Merks. Only the line the date came from stays with the entry, so you can see later where it was read.
+A photo can also become a note, e.g. a postal receipt or a parcel slip, which have no date for a calendar: "Save as a note" when no date was found, "Save as a note instead" next to the dates found, or "Photo" and "File" in the notes tab, which make a note straight away. The note gets a title and the text worth keeping, the lines that are plainly words and numbers (with an AI key, a short summary of what it is and its numbers, names and dates); change both as you like before saving.
+
+The photo is not kept: it is deleted as soon as it has been read, and it never lands in your gallery from Merks. Only the line the date came from stays with the entry, so you can see later where it was read; a photo kept as a note keeps the whole text read.
 
 Without an AI key, the phone reads the photo itself (Tesseract, built in). That works well for printed text; handwriting it can hardly read. A photo taken flat over a table that was saved lying on its side or upside down is turned and read again. With an AI key, the AI reads the photo, handwriting included; without internet, the phone reads it itself.
 

@@ -192,7 +192,8 @@ object PhotoScan {
             if (ai != null) return ai
             throw Unreadable(R.string.photo_ocr_failed)
         }
-        return if (offline.dates.isEmpty() && ai != null) ai else offline
+        // Neither saw a date: the AI's reading, with the phone's text for showing it or keeping it as a note.
+        return if (offline.dates.isEmpty() && ai != null) ai.copy(text = ai.text.ifBlank { offline.text }) else offline
     }
 
     private fun offline(ctx: Context, pictures: List<File>, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, now: LocalDateTime, screen: Boolean): PhotoFind {

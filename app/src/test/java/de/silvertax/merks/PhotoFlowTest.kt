@@ -13,6 +13,7 @@ import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.view.View
 import android.widget.CheckBox
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -167,9 +168,9 @@ class PhotoFlowTest {
     }
 
     /** Opens the photo screen, lets the camera take a photo and waits until it has been read. */
-    private fun photograph(parts: Parts): PhotoActivity {
+    private fun photograph(parts: Parts, intent: android.content.Intent? = null): PhotoActivity {
         PhotoScan.parts = parts
-        val activity = Robolectric.buildActivity(PhotoActivity::class.java).setup().get()
+        val activity = Robolectric.buildActivity(PhotoActivity::class.java, intent).setup().get()
         val asked = shadowOf(activity).peekNextStartedActivityForResult()
         assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, asked.intent.action)
         @Suppress("DEPRECATION")
@@ -965,5 +966,104 @@ class PhotoFlowTest {
             emptyList<Any>(),
             pm.queryIntentServices(Intent(android.speech.RecognitionService.SERVICE_INTERFACE).setPackage(app.packageName), 0),
         )
+    }
+
+    // A photo kept as a note: a receipt, a slip, with no date to put in a calendar. Made-up receipt.
+
+    private val yesterday get() = LocalDate.now().minusDays(1).format(DateTimeFormatter.ofPattern("dd.MM.yy"))
+    private val receipt get() =
+        """
+        Einlieferungsbeleg
+        Bitte Beleg gut aufbewahren!
+        Deutsche Post AG 01067 Dresden
+        12345678 1234 $yesterday 10:15
+        Sendungsnummer: RT 1234 5678 9DE
+        Einschreiben Einwurf
+        ® x
+        """.trimIndent()
+
+    private fun noteField(a: Activity) = a.findViewById<EditText>(R.id.photo_note).text.toString()
+    private fun titleField(a: Activity) = a.findViewById<EditText>(R.id.photo_title).text.toString()
+
+    @Test fun aReceiptWithoutADateIsKeptAsANote() {
+        val activity = photograph(Parts(first = receipt, second = receipt))
+        assertEquals(PhotoModel.Stage.NOTHING, model(activity).stage)
+        assertEquals("Kein Datum gefunden", status(activity))
+        assertTrue(visible(activity, R.id.as_note))
+        assertTrue(visible(activity, R.id.retake))
+        assertTrue(visible(activity, R.id.show_text))
+
+        activity.findViewById<View>(R.id.as_note).performClick()
+        assertEquals(PhotoModel.Stage.NOTE, model(activity).stage)
+        assertTrue(visible(activity, R.id.review))
+        // No dates to tick: a title and the text worth keeping.
+        assertFalse(visible(activity, R.id.when_label))
+        assertFalse(visible(activity, R.id.dates))
+        assertEquals("Einlieferungsbeleg", titleField(activity))
+        assertEquals(
+            "Einlieferungsbeleg\nBitte Beleg gut aufbewahren!\nDeutsche Post AG 01067 Dresden\n12345678 1234 $yesterday 10:15\n" +
+                "Sendungsnummer: RT 1234 5678 9DE\nEinschreiben Einwurf",
+            noteField(activity),
+        )
+        assertEquals("Als Notiz speichern", activity.findViewById<Button>(R.id.save).text.toString())
+
+        activity.findViewById<EditText>(R.id.photo_title).setText("Einschreiben ans Amt")
+        activity.findViewById<EditText>(R.id.photo_note).setText("Sendungsnummer: RT 1234 5678 9DE")
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        assertEquals("Notiz gemerkt", status(activity))
+        val e = Db(app).all().single()
+        assertEquals(Kind.NOTE, e.kind)
+        assertEquals("Einschreiben ans Amt", e.title)
+        assertEquals("Sendungsnummer: RT 1234 5678 9DE", e.note)
+        assertNull(e.start)
+        // The whole text read stays with it, as where it came from.
+        assertEquals(Store.PHOTO_MARK + receipt, e.raw)
+    }
+
+    @Test fun fromTheNotesTabAPhotoIsANoteEvenWithADate() {
+        val intent = android.content.Intent(app, PhotoActivity::class.java).putExtra(Taking.EXTRA, Taking.NOTE.name)
+        val activity = photograph(Parts(first = card), intent)
+        // Straight to the note: the date stays in its text.
+        assertEquals(PhotoModel.Stage.NOTE, model(activity).stage)
+        assertTrue(noteField(activity).contains("um 10:30 Uhr"))
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        val e = Db(app).all().single()
+        assertEquals(Kind.NOTE, e.kind)
+        assertNull(e.start)
+    }
+
+    @Test fun withDatesFoundItCanStillBeANote() {
+        val activity = photograph(Parts(first = card))
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertTrue(visible(activity, R.id.review_as_note))
+        activity.findViewById<View>(R.id.review_as_note).performClick()
+        assertEquals(PhotoModel.Stage.NOTE, model(activity).stage)
+        assertFalse(visible(activity, R.id.review_as_note))
+        assertEquals("Als Notiz speichern", activity.findViewById<Button>(R.id.save).text.toString())
+    }
+
+    @Test fun theAiSummaryIsTheNote() {
+        Prefs.setApiKey(app, "sk-ant-test")
+        val summary = "Sendungsnummer RT 1234 5678 9DE\nEingeliefert am $yesterday um 10:15"
+        val ai = AiPhotoResult(PhotoFind("Einschreiben Einwurf", null, emptyList(), byAi = true, summary = summary), null)
+        val activity = photograph(Parts(first = receipt, second = receipt, ai = ai))
+        assertEquals(PhotoModel.Stage.NOTHING, model(activity).stage)
+        // The phone's own reading is there to see as well.
+        assertTrue(visible(activity, R.id.show_text))
+        activity.findViewById<View>(R.id.as_note).performClick()
+        assertEquals("Einschreiben Einwurf", titleField(activity))
+        assertEquals(summary, noteField(activity))
+    }
+
+    @Test fun aNoteBeingSavedSurvivesARestart() {
+        val activity = photograph(Parts(first = receipt, second = receipt))
+        activity.findViewById<View>(R.id.as_note).performClick()
+        val state = android.os.Bundle()
+        model(activity).save(state)
+        val again = PhotoModel().apply { restore(state) }
+        assertEquals(PhotoModel.Stage.NOTE, again.stage)
+        assertEquals(receipt, again.find!!.text)
     }
 }

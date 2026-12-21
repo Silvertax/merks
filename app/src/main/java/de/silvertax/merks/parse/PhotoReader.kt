@@ -46,9 +46,11 @@ data class PhotoFind(
     val title: String,
     val note: String?,
     val dates: List<PhotoDate>,
-    /** The text read on the phone; empty when the AI read the photo. */
+    /** The text read on the phone; empty when the AI read the photo and the phone did not. */
     val text: String = "",
     val byAi: Boolean = false,
+    /** Without an appointment: what is worth keeping from it as a note, in the AI's words. */
+    val summary: String? = null,
 )
 
 /**

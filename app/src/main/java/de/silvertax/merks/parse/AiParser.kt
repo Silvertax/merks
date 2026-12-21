@@ -145,7 +145,7 @@ object AiParser {
             You read $what and find the appointments in it, for a calendar.
             Current local time: ${now.withSecond(0).withNano(0)} ($weekday), time zone ${zone.id}.
             Reply with one JSON object and nothing else, compact on one line, without indentation:
-            {"title":string,"note":string|null,"appointments":[{"title":string,"start":string,"end":string,"all_day":boolean,"detail":string,"marked":boolean,"source":string}]}
+            {"title":string,"note":string|null,"summary":string|null,"appointments":[{"title":string,"start":string,"end":string,"all_day":boolean,"detail":string,"marked":boolean,"source":string}]}
             In an appointment "start" and "marked" are required: leave out every other field that is null or false.
             - appointments: each date the reader is to attend (a visit, a treatment, a group, a course, an event), in time order. List every one, also in a table, a timetable or a weekly plan with dozens of entries; never move an appointment into the note. Several treatment dates on one card are several appointments. Leave out the letter's own date, birth dates, validity or expiry dates, opening hours and dates that are over. A deadline ("register by ...") is no appointment: put it into the note.
             - A weekly plan names weekdays: take the dates from the calendar week written on it (e.g. "KW 12" is ISO week 12), otherwise from the current or coming week. What is over today is left out, what is still to come today is kept.
@@ -156,6 +156,7 @@ object AiParser {
             - marked: look at each entry on its own. true if the reader marked it by hand: a coloured highlighter stroke over or behind its words (often yellow, green, blue or pink), a circle around it, a tick or an underline. false if it is plain print on plain paper. On a plan people mark the entries that are theirs, usually only some of them, so check every entry; if nothing at all is marked, true for all.
             - note: what to bring or to know for all of them, e.g. to come fasting, in the language of the $it, at most two short lines; null if there is nothing.
             - source: the words in the $it the date was read from, as written, at most 60 characters. Leave it out for an appointment with its own title.
+            - summary: only when there is no appointment in it, what is worth keeping from it as a note: what it is, and its numbers, names, amounts and dates as written (e.g. a tracking number on a postal receipt), in the language of the $it, at most four short lines; null otherwise.
             - If nothing is readable or there is no appointment in it, reply with an empty list.
         """.trimIndent() + if (extra.isEmpty()) "" else "\n$extra"
     }
@@ -213,6 +214,7 @@ object AiParser {
                 note = if (o.isNull("note")) null else o.optString("note").trim().ifEmpty { null },
                 dates = dates,
                 byAi = true,
+                summary = if (o.isNull("summary")) null else o.optString("summary").trim().take(600).ifEmpty { null },
             )
         }
     } catch (e: Exception) {

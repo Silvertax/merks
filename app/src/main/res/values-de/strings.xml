@@ -504,4 +504,11 @@
     <string name="make_birthday">Als Geburtstag eintragen</string>
     <string name="made_birthday">„%1$s“ steht jetzt bei den Geburtstagen</string>
     <string name="show_birthdays">Zeigen</string>
+    <!-- A photo kept as a note -->
+    <string name="photo_as_note">Als Notiz speichern</string>
+    <string name="photo_as_note_instead">Stattdessen als Notiz speichern</string>
+    <string name="photo_note_label">Wird als Notiz gespeichert. Kürz den Text ruhig auf das, was du brauchst.</string>
+    <string name="photo_note_text">Text</string>
+    <string name="photo_note_title">Notiz vom Foto</string>
+    <string name="photo_save_note">Als Notiz speichern</string>
 </resources>

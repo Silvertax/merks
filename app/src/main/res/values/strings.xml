@@ -512,4 +512,11 @@
     <string name="make_birthday">Make it a birthday</string>
     <string name="made_birthday">“%1$s” is now with the birthdays</string>
     <string name="show_birthdays">Show</string>
+    <!-- A photo kept as a note -->
+    <string name="photo_as_note">Save as a note</string>
+    <string name="photo_as_note_instead">Save as a note instead</string>
+    <string name="photo_note_label">Saved as a note. Cut the text down to what you need, if you like.</string>
+    <string name="photo_note_text">Text</string>
+    <string name="photo_note_title">Note from a photo</string>
+    <string name="photo_save_note">Save as a note</string>
 </resources>

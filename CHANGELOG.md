@@ -2,6 +2,17 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.26.0
+
+### New
+
+- **Photos and files as notes**: what a photo, a picture or a PDF says can be kept as a note, e.g. a postal receipt or a parcel slip, which have no date for a calendar. "Save as a note" is offered when no date was found, "Save as a note instead" next to the dates found, and in the notes tab "Photo" and "File" make a note straight away. The note gets a title and the text worth keeping: the lines that are plainly words and numbers (scraps of logos and of what shows through thin paper stay out), or with an AI key a short summary of what it is and its numbers, names and dates. Both can be changed before saving; the whole text read stays with the note as where it came from.
+- A note with a text of its own, as a photo kept as a note has, can have that text changed with "Change in writing".
+
+### Changed
+
+- When neither the AI nor the phone finds a date on a photo, the text the phone read can still be shown.
+
 ## 0.25.0
 
 ### New

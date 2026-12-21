@@ -86,8 +86,9 @@ class MainActivity : MerksActivity() {
         findViewById<View>(R.id.speak).setOnClickListener {
             startActivity(RecordActivity.takingIntent(this, taking()))
         }
+        // From the notes tab, what is read is kept as a note (a receipt, a slip), dates or not.
         findViewById<View>(R.id.photo).setOnClickListener {
-            startActivity(Intent(this, PhotoActivity::class.java))
+            startActivity(Intent(this, PhotoActivity::class.java).apply { if (tab == Tab.NOTES) putExtra(Taking.EXTRA, Taking.NOTE.name) })
         }
         // Typed instead of spoken: what, and when.
         findViewById<View>(R.id.write).setOnClickListener {
@@ -96,7 +97,7 @@ class MainActivity : MerksActivity() {
         // A picture someone sent, a PDF, a calendar file: read like a photo.
         findViewById<View>(R.id.empty_import).setOnClickListener { startActivity(SettingsActivity.importIntent(this)) }
         findViewById<View>(R.id.from_file).setOnClickListener {
-            startActivity(PhotoActivity.pickIntent(this))
+            startActivity(PhotoActivity.pickIntent(this).apply { if (tab == Tab.NOTES) putExtra(Taking.EXTRA, Taking.NOTE.name) })
         }
         findViewById<View>(R.id.settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))

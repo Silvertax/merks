@@ -246,6 +246,21 @@ class AddingByTabTest {
         assertNull(e.start)
     }
 
+    /** A photo kept as a note has a text of its own: it can be changed with the rest. */
+    @Test fun aPhotoNoteKeepsItsTextWhenChanged() {
+        val receipt = Store.save(app, Parsed(Kind.NOTE, "Einschreiben", null, null, false), Store.PHOTO_MARK + "Einlieferungsbeleg", "Sendungsnummer RT 1234 5678 9DE")
+        val plain = Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
+        fun edit(e: Entry) = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, e.id)).setup().get()
+        val withText = edit(receipt)
+        assertEquals(View.VISIBLE, withText.findViewById<View>(R.id.edit_note_box).visibility)
+        assertEquals("Sendungsnummer RT 1234 5678 9DE", withText.findViewById<EditText>(R.id.edit_note_text).text.toString())
+        withText.findViewById<EditText>(R.id.edit_note_text).setText("Sendungsnummer RT 1234 5678 9DE, abgegeben in Dresden")
+        withText.findViewById<View>(R.id.save).performClick()
+        assertEquals("Sendungsnummer RT 1234 5678 9DE, abgegeben in Dresden", Db(app).get(receipt.id)!!.note)
+        // A note that is all text has no second field.
+        assertEquals(View.GONE, edit(plain).findViewById<View>(R.id.edit_note_box).visibility)
+    }
+
     // An appointment that is someone's day, made a birthday afterwards.
 
     @Test fun aSingleDayCanBeMadeABirthday() {

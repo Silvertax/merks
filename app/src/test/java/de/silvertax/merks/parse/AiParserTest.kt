@@ -122,6 +122,17 @@ class AiParserTest {
         assertEquals(f.title, f.dates[0].toParsed(f.title).title)
     }
 
+    /** Without an appointment, a summary of what is worth keeping, for a note (a made-up receipt). */
+    @Test fun aPhotoWithoutAppointmentsHasASummary() {
+        val reply = """{"title":"Einschreiben Einwurf","note":null,"summary":"Sendungsnummer RT 1234 5678 9DE\nEingeliefert am 03.03.26 um 10:15, Deutsche Post 01067 Dresden","appointments":[]}"""
+        val f = AiParser.photoFromJson(reply, photoNow)!!
+        assertTrue(f.dates.isEmpty())
+        assertEquals("Einschreiben Einwurf", f.title)
+        assertEquals("Sendungsnummer RT 1234 5678 9DE\nEingeliefert am 03.03.26 um 10:15, Deutsche Post 01067 Dresden", f.summary)
+        assertNull(AiParser.photoFromJson("""{"title":"Zahnarzt","summary":null,"appointments":[]}""", photoNow)!!.summary)
+        assertNull(AiParser.photoFromJson("""{"title":"Zahnarzt","appointments":[]}""", photoNow)!!.summary)
+    }
+
     /** A long list that ran into the answer's length limit: what is complete is kept. */
     @Test fun aReplyCutOffInTheMiddleKeepsItsCompleteAppointments() {
         val reply = """{"title":"Kursplan","note":null,"appointments":[{"title":"A","start":"2026-11-16T08:00","detail":"Raum 1"},{"title":"B","start":"2026-11-17T08:00","end":"2026-11-17T09:00","marked":false},{"title":"C","start":"2026-11-1"""

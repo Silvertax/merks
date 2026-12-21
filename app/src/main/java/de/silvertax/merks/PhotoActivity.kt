@@ -30,8 +30,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
+import de.silvertax.merks.parse.Kind
+import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.PhotoDate
 import de.silvertax.merks.parse.PhotoFind
+import de.silvertax.merks.parse.PhotoNote
 import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
 import org.json.JSONArray
@@ -72,6 +75,7 @@ class PhotoActivity : MerksActivity() {
     private lateinit var done: Button
     private lateinit var showText: Button
     private lateinit var undo: Button
+    private lateinit var asNote: Button
 
     private lateinit var review: View
     private lateinit var label: TextView
@@ -104,6 +108,7 @@ class PhotoActivity : MerksActivity() {
         done = findViewById(R.id.done)
         showText = findViewById(R.id.show_text)
         undo = findViewById(R.id.undo)
+        asNote = findViewById(R.id.as_note)
         review = findViewById(R.id.review)
         label = findViewById(R.id.review_label)
         titleBox = findViewById(R.id.photo_title_box)
@@ -122,10 +127,13 @@ class PhotoActivity : MerksActivity() {
         showText.setOnClickListener { showRead() }
         findViewById<View>(R.id.review_show_text).setOnClickListener { showRead() }
         undo.setOnClickListener { undoAll() }
+        // What was read kept as a note instead, e.g. a postal receipt: nothing to put in a calendar.
+        asNote.setOnClickListener { model.toNote(); show() }
+        findViewById<View>(R.id.review_as_note).setOnClickListener { model.toNote(); show() }
         findViewById<Button>(R.id.save).apply {
             // With Merks as the calendar, nothing goes into the phone's calendar.
             if (Prefs.ownCalendar(this@PhotoActivity)) setText(R.string.photo_save_own)
-            setOnClickListener { saveAll() }
+            setOnClickListener { if (model.stage == PhotoModel.Stage.NOTE) saveNote() else saveAll() }
         }
 
         // After a rebuild an open picker has lost who listens to it.
@@ -144,7 +152,7 @@ class PhotoActivity : MerksActivity() {
                     else -> openCamera()
                 }
             }
-            PhotoModel.Stage.SAVING -> if (!model.busy) model.stage = PhotoModel.Stage.REVIEW
+            PhotoModel.Stage.SAVING -> if (!model.busy) model.stage = if (model.noting) PhotoModel.Stage.NOTE else PhotoModel.Stage.REVIEW
             else -> {}
         }
         show()
@@ -163,6 +171,8 @@ class PhotoActivity : MerksActivity() {
 
     /** What this screen was opened for: something passed on from another app, picking a file, or the camera. */
     private fun begin() {
+        // From the notes tab: what is read becomes a note.
+        if (Taking.from(intent.getStringExtra(Taking.EXTRA)) == Taking.NOTE) model.taking = Taking.NOTE
         val (uris, text) = passedOn(intent)
         val shared = intent.action in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         when {
@@ -287,15 +297,16 @@ class PhotoActivity : MerksActivity() {
     }
 
     private fun only(vararg visible: View) {
-        for (b in listOf(retake, byHand, done, showText, undo)) b.visibility = if (b in visible) View.VISIBLE else View.GONE
+        for (b in listOf(retake, asNote, byHand, done, showText, undo)) b.visibility = if (b in visible) View.VISIBLE else View.GONE
     }
 
     @SuppressLint("SetTextI18n") // only the title and the dates of what was saved, one per line
     private fun show() {
         val stage = model.stage
         val find = model.find
-        review.visibility = if (stage == PhotoModel.Stage.REVIEW) View.VISIBLE else View.GONE
-        message.visibility = if (stage == PhotoModel.Stage.REVIEW) View.GONE else View.VISIBLE
+        val form = stage == PhotoModel.Stage.REVIEW || stage == PhotoModel.Stage.NOTE
+        review.visibility = if (form) View.VISIBLE else View.GONE
+        message.visibility = if (form) View.GONE else View.VISIBLE
         progress.visibility = if (stage == PhotoModel.Stage.READING || stage == PhotoModel.Stage.SAVING) View.VISIBLE else View.GONE
         val camera = model.source == PhotoModel.Source.CAMERA
         icon.setImageResource(
@@ -309,11 +320,13 @@ class PhotoActivity : MerksActivity() {
         // Nothing to take again from a screen or a text: they were as they were.
         val again = model.source == PhotoModel.Source.CAMERA || model.source == PhotoModel.Source.FILE
         findViewById<MaterialToolbar>(R.id.toolbar).setTitle(
-            when (model.source) {
-                PhotoModel.Source.CAMERA -> R.string.photo_title
-                PhotoModel.Source.FILE -> R.string.photo_title_file
-                PhotoModel.Source.TEXT -> R.string.photo_title_text
-                PhotoModel.Source.SCREEN -> R.string.photo_title_screen
+            when {
+                // Kept as a note, or read for one from the notes tab.
+                stage == PhotoModel.Stage.NOTE || (model.taking == Taking.NOTE && stage != PhotoModel.Stage.REVIEW) -> R.string.photo_note_title
+                model.source == PhotoModel.Source.CAMERA -> R.string.photo_title
+                model.source == PhotoModel.Source.FILE -> R.string.photo_title_file
+                model.source == PhotoModel.Source.TEXT -> R.string.photo_title_text
+                else -> R.string.photo_title_screen
             },
         )
         retake.setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
@@ -358,7 +371,10 @@ class PhotoActivity : MerksActivity() {
                     PhotoModel.Source.SCREEN -> getString(R.string.photo_tip_screen)
                 }
                 val tryAgain = if (again) retake else null
-                if (find != null && find.text.isNotBlank()) only(*listOfNotNull(tryAgain, byHand, showText).toTypedArray()) else only(*listOfNotNull(tryAgain, byHand).toTypedArray())
+                // Something read, but no date in it: it can still be kept, as a note.
+                val keep = if (find != null && model.noteWorthy(find)) asNote else null
+                val text = if (find != null && find.text.isNotBlank()) showText else null
+                only(*listOfNotNull(keep, tryAgain, byHand, text).toTypedArray())
             }
             PhotoModel.Stage.SAVED -> {
                 val entries = model.saved.mapNotNull { Db(this).get(it) }
@@ -366,7 +382,13 @@ class PhotoActivity : MerksActivity() {
                     entries.size == 1 -> getString(Format.savedLabel(this, entries[0]))
                     else -> resources.getQuantityString(R.plurals.photo_saved, entries.size, entries.size)
                 }
-                detail.text = (listOfNotNull(entries.firstOrNull()?.title) + entries.map { Format.whenText(this, it) }).joinToString("\n")
+                // A note has no date to tell: its title, and the first of its text.
+                val note = entries.singleOrNull()?.takeIf { it.kind == Kind.NOTE }
+                detail.text = if (note != null) {
+                    listOfNotNull(note.title, note.note?.lines()?.firstOrNull()).joinToString("\n")
+                } else {
+                    (listOfNotNull(entries.firstOrNull()?.title) + entries.map { Format.whenText(this, it) }).joinToString("\n")
+                }
                 only(done, undo)
                 handler.postDelayed(close, CLOSE_AFTER_MS)
             }
@@ -380,11 +402,65 @@ class PhotoActivity : MerksActivity() {
                 }
             }
             PhotoModel.Stage.REVIEW -> fillReview()
+            PhotoModel.Stage.NOTE -> fillNote()
         }
+    }
+
+    /**
+     * The read text as a note: a title and the text worth keeping, both to change before saving. The
+     * AI's summary when it gave one, else the lines that are plainly words.
+     */
+    private fun fillNote() {
+        val f = model.find ?: return
+        if (!model.filled) {
+            val text = model.noteText(f)
+            titleText.setText(f.title.ifBlank { PhotoNote.title(f.text) }.ifBlank { getString(R.string.photo_note_title) })
+            noteText.setText(text)
+            model.filled = true
+        }
+        label.setText(R.string.photo_note_label)
+        titleBox.visibility = View.VISIBLE
+        findViewById<View>(R.id.when_label).visibility = View.GONE
+        rows.removeAllViews()
+        rows.visibility = View.GONE
+        findViewById<View>(R.id.more_dates).visibility = View.GONE
+        findViewById<TextInputLayout>(R.id.photo_note_box).hint = getString(R.string.photo_note_text)
+        noteText.maxLines = 14
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.save).apply {
+            setText(R.string.photo_save_note)
+            setIconResource(R.drawable.ic_note)
+        }
+        findViewById<View>(R.id.review_as_note).visibility = View.GONE
+        sourceHint.text = if (f.byAi) getString(R.string.photo_by_ai) else ""
+        sourceHint.visibility = if (sourceHint.text.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.review_show_text).visibility = if (f.text.isBlank()) View.GONE else View.VISIBLE
+    }
+
+    private fun saveNote() {
+        val title = titleText.text.toString().trim()
+        val text = noteText.text.toString().trim()
+        if (title.isEmpty() && text.isEmpty()) {
+            titleBox.error = getString(R.string.edit_empty)
+            return
+        }
+        titleBox.error = null
+        model.storeNote(this, title.ifEmpty { PhotoNote.title(text).ifEmpty { text.lines().first() } }, text)
+        show()
     }
 
     private fun fillReview() {
         val f = model.find ?: return
+        // Back from nothing: the parts a note leaves out are there again.
+        findViewById<View>(R.id.when_label).visibility = View.VISIBLE
+        rows.visibility = View.VISIBLE
+        findViewById<TextInputLayout>(R.id.photo_note_box).hint = getString(R.string.edit_note_field)
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.save).apply {
+            // With Merks as the calendar, nothing goes into the phone's calendar.
+            setText(if (Prefs.ownCalendar(this@PhotoActivity)) R.string.photo_save_own else R.string.photo_save)
+            setIconResource(R.drawable.ic_event)
+        }
+        // With dates found, it can still be kept as a note instead.
+        findViewById<View>(R.id.review_as_note).visibility = if (model.noteWorthy(f)) View.VISIBLE else View.GONE
         // Only the first time: afterwards the fields hold what was typed, also after turning the phone.
         if (!model.filled) {
             titleText.setText(f.title.ifEmpty { getString(R.string.photo_default_title) })
@@ -614,13 +690,19 @@ class PhotoActivity : MerksActivity() {
 
 /** What the photo screen is doing. Outlives turning the phone, and is saved for a restart. */
 class PhotoModel : ViewModel() {
-    enum class Stage { START, CAMERA, PICKING, READING, REVIEW, NOTHING, SAVING, SAVED, FAILED }
+    enum class Stage { START, CAMERA, PICKING, READING, REVIEW, NOTHING, SAVING, SAVED, FAILED, NOTE }
 
     /** Where it came from: the camera, a file, a text another app passed on, or the screen. */
     enum class Source { CAMERA, FILE, TEXT, SCREEN }
 
     var stage = Stage.START
     var source = Source.CAMERA
+
+    /** From the notes tab: what is read becomes a note, dates or not. */
+    var taking = Taking.ANYTHING
+
+    /** What is being saved is a note, not dates: where to go back to when saving was cut off. */
+    var noting = false
 
     /** What came from elsewhere, kept for reading it once more after Android ended the app. */
     var uris: List<Uri> = emptyList()
@@ -746,7 +828,57 @@ class PhotoModel : ViewModel() {
                     dates += f.dates
                     filled = false
                     showAll = false
-                    stage = if (f.dates.isEmpty()) Stage.NOTHING else Stage.REVIEW
+                    stage = when {
+                        taking == Taking.NOTE && noteWorthy(f) -> Stage.NOTE
+                        f.dates.isEmpty() -> Stage.NOTHING
+                        else -> Stage.REVIEW
+                    }
+                }
+                onDone?.invoke()
+            }
+        }.start()
+    }
+
+    /** Whether [f] holds anything to keep as a note: a summary, a title or text read. */
+    fun noteWorthy(f: PhotoFind) = !f.summary.isNullOrBlank() || f.title.isNotBlank() || PhotoNote.clean(f.text).isNotEmpty()
+
+    /** The text a note of [f] starts with: the AI's summary, else the lines that are plainly words. */
+    fun noteText(f: PhotoFind): String =
+        f.summary?.takeIf { it.isNotBlank() } ?: PhotoNote.clean(f.text).ifEmpty { f.note.orEmpty() }
+
+    /** Shows what was read as a note to save instead. */
+    fun toNote() {
+        filled = false
+        stage = Stage.NOTE
+    }
+
+    private fun mark() = when (source) {
+        Source.CAMERA -> Store.PHOTO_MARK
+        Source.SCREEN -> Store.SCREEN_MARK
+        else -> Store.FILE_MARK
+    }
+
+    /** Saves a note with [title] and [text]; the whole text read stays with it, as where it came from. */
+    fun storeNote(ctx: Context, title: String, text: String) {
+        val app = ctx.applicationContext
+        val read = find?.text?.trim().orEmpty().ifEmpty { text }.take(PhotoNote.MAX * 2)
+        val from = mark() + read.ifEmpty { title }
+        noting = true
+        stage = Stage.SAVING
+        busy = true
+        Thread {
+            val id = try {
+                Store.save(app, Parsed(Kind.NOTE, title, null, null, false), from, text.ifEmpty { null }).id
+            } catch (e: Exception) {
+                null
+            }
+            main.post {
+                busy = false
+                if (id == null) {
+                    fail(R.string.err_save)
+                } else {
+                    saved = listOf(id)
+                    stage = Stage.SAVED
                 }
                 onDone?.invoke()
             }
@@ -757,11 +889,8 @@ class PhotoModel : ViewModel() {
     fun store(ctx: Context, title: String, note: String) {
         val app = ctx.applicationContext
         val picked = dates.filter { it.chosen }
-        val mark = when (source) {
-            Source.CAMERA -> Store.PHOTO_MARK
-            Source.SCREEN -> Store.SCREEN_MARK
-            else -> Store.FILE_MARK
-        }
+        val mark = mark()
+        noting = false
         stage = Stage.SAVING
         busy = true
         Thread {
@@ -796,6 +925,8 @@ class PhotoModel : ViewModel() {
         val o = JSONObject()
             .put("stage", stage.name)
             .put("source", source.name)
+            .put("taking", taking.name)
+            .put("noting", noting)
             .put("uris", JSONArray(uris.map { it.toString() }))
             .put("shared", shared ?: JSONObject.NULL)
             .put("failure", failure)
@@ -807,6 +938,7 @@ class PhotoModel : ViewModel() {
             .put("dates", JSONArray(dates.map { dateJson(it) }))
         if (f != null) {
             o.put("title", f.title).put("note", f.note ?: JSONObject.NULL).put("text", f.text).put("ai", f.byAi)
+                .put("summary", f.summary ?: JSONObject.NULL)
         }
         out.putString(STATE, o.toString())
     }
@@ -815,6 +947,8 @@ class PhotoModel : ViewModel() {
         val o = from.getString(STATE)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
         stage = runCatching { Stage.valueOf(o.getString("stage")) }.getOrDefault(Stage.START)
         source = runCatching { Source.valueOf(o.getString("source")) }.getOrDefault(Source.CAMERA)
+        taking = Taking.from(o.optString("taking"))
+        noting = o.optBoolean("noting")
         uris = o.optJSONArray("uris")?.let { a -> (0 until a.length()).map { Uri.parse(a.getString(it)) } }.orEmpty()
         shared = if (o.isNull("shared")) null else o.optString("shared")
         failure = o.optInt("failure")
@@ -830,6 +964,7 @@ class PhotoModel : ViewModel() {
                 dates.toList(),
                 o.optString("text"),
                 o.optBoolean("ai"),
+                if (o.isNull("summary")) null else o.optString("summary").ifEmpty { null },
             )
         }
         // Once filled, the fields keep what was typed: Android puts it back by itself.

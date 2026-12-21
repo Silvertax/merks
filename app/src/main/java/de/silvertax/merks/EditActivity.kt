@@ -269,9 +269,10 @@ class EditActivity : MerksActivity() {
         }
         findViewById<TextView>(R.id.repeat_value).text = repeatName(shownRepeat)
         val e = entry
-        // A note is all text already; the extra field is for appointments and reminders.
+        // A note is all text already; the extra field is for appointments and reminders, and for a
+        // note that has a text of its own (a photo kept as a note).
         findViewById<View>(R.id.edit_note_box).visibility =
-            if ((e == null && day == null) || e?.kind == Kind.NOTE) View.GONE else View.VISIBLE
+            if ((e == null && day == null) || (e?.kind == Kind.NOTE && e.note.isNullOrBlank())) View.GONE else View.VISIBLE
         if (e == null) {
             // What will be saved, when the text names a day or time: without those words; a birthday
             // with the word for it ("Geburtstag Ronny").
@@ -418,7 +419,8 @@ class EditActivity : MerksActivity() {
         // Asked again: the entry may have been ticked off or moved by a notification meanwhile.
         val current = Db(this).get(e.id)
         if (current != null) {
-            val note = if (e.kind == Kind.NOTE) current.note else noteText.text.toString()
+            // A note keeps its own text, changed here only when it has one shown (a photo kept as a note).
+            val note = if (e.kind == Kind.NOTE && e.note.isNullOrBlank()) current.note else noteText.text.toString()
             // Another rhythm starts at the date shown, the next one; otherwise the series keeps its first date.
             val moved = whenChanged || (repeatChosen && repeatChoice != current.repeat)
             Store.edit(this, current, title, day.takeIf { moved }, time, note, shownRepeat)
