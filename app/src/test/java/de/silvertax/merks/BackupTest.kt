@@ -88,8 +88,110 @@ class BackupTest {
         Db(app).replace(e.copy(calendarEventId = 4711))
         val content = Backup.read(ByteArrayInputStream(backup()))!!
         assertEquals(4711L, content.entries.single().calendarEventId)
+        // The calendar is not allowed yet: nothing to compare with, and nothing that could be changed there.
         Backup.restore(app, content)
+        assertFalse(Links.sure(app))
+        // Allowed now: number 4711 is no appointment here, or someone else's.
+        PhoneCalendar.onPhone()
+        CalendarSync.run(app)
+        assertTrue(Links.sure(app))
         assertNull(Db(app).all().single().calendarEventId)
+        assertNull(Db(app).all().single().calendarState)
+    }
+
+    /** On this phone the links stay; one whose number belongs to something else now is dropped or found again. */
+    @Test fun calendarLinksStayOnlyWhereTheyFit() {
+        val phone = PhoneCalendar.onPhone()
+        val day = LocalDate.now().plusDays(5)
+        val yoga = Store.save(app, Parsed(Kind.APPOINTMENT, "Yoga", day.atTime(9, 0), null, false), "Yoga gesagt")
+        val chor = Store.save(app, Parsed(Kind.APPOINTMENT, "Chor", day.atTime(19, 0), null, false), "Chor gesagt")
+        val file = Backup.read(ByteArrayInputStream(backup()))!!
+        Backup.restore(app, file)
+        fun linkOf(title: String) = Db(app).all().single { it.title == title }.calendarEventId
+        assertEquals(yoga.calendarEventId, linkOf("Yoga"))
+
+        // A new phone: the same number is a stranger's appointment there, and Merks's own has another one.
+        phone.change(yoga.calendarEventId!!) { put(android.provider.CalendarContract.Events.TITLE, "Omas Termin") }
+        val synced = phone.add("Yoga", yoga.start!!) { put(android.provider.CalendarContract.Events.DESCRIPTION, "Yoga gesagt") }
+        phone.drop(chor.calendarEventId!!)
+        Backup.restore(app, file)
+        assertEquals(synced, linkOf("Yoga"))
+        assertNull(linkOf("Chor"))
+        assertTrue(Prefs.searchLinks(app) > System.currentTimeMillis())
+        // The stranger's stays as it was.
+        assertTrue("Omas Termin" in phone.titles())
+    }
+
+    /** Written at home, read on holiday: the birthday stays on its day, the alarm at its hour, the visit at its moment. */
+    @Test fun anotherTimeZoneMovesNoDay() {
+        val home = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
+            val day = LocalDate.now().plusDays(20)
+            Store.save(app, Parsed(Kind.APPOINTMENT, "Geburtstag Mia", day.atStartOfDay(), null, true, Repeat(RepeatUnit.YEAR, 1)), "x")
+            Store.save(app, Parsed(Kind.REMINDER, "Tabletten", day.atTime(8, 0), null, false), "x")
+            val visit = Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", day.atTime(10, 0), null, false), "x")
+            val file = Backup.read(ByteArrayInputStream(backup()))!!
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Atlantic/Canary"))
+            Backup.restore(app, file)
+            val all = Db(app).all().associateBy { it.title }
+            fun local(ms: Long?) = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms!!), java.time.ZoneId.systemDefault())
+            assertEquals(day.atStartOfDay(), local(all["Geburtstag Mia"]!!.start))
+            assertEquals(day.atTime(8, 0), local(all["Tabletten"]!!.start))
+            assertEquals(visit.start, all["Zahnarzt"]!!.start)
+        } finally {
+            java.util.TimeZone.setDefault(home)
+        }
+    }
+
+    /** Only added: what is here stays, with its settings, and nothing comes twice. */
+    @Test fun aBackupCanJustBeAdded() {
+        val day = LocalDate.now().plusDays(3)
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Yoga", day.atTime(10, 0), null, false), "x")
+        Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "x")
+        Prefs.setAccent(app, Appearance.RED)
+        val file = Backup.read(ByteArrayInputStream(backup()))!!
+        Db(app).all().first { it.kind == Kind.NOTE }.let { Db(app).delete(it.id) }
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Friseur", day.atTime(12, 0), null, false), "x")
+        Prefs.setAccent(app, Appearance.TEAL)
+        assertEquals(1, Backup.add(app, file))
+        assertEquals(listOf("Friseur", "Milch kaufen", "Yoga"), Db(app).all().map { it.title }.sorted())
+        assertEquals(Appearance.TEAL, Prefs.accent(app))
+        assertEquals(0, Backup.add(app, file))
+        // It reminds as well.
+        val alarms = shadowOf(app.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager)
+        assertEquals(2, alarms.scheduledAlarms.size)
+    }
+
+    /** "Für andere Apps sichtbar" comes along only where its calendar can be made. */
+    @Test fun theOwnCalendarIsMadeAgainOrOff() {
+        Prefs.setOwnCalendar(app, true)
+        Prefs.setShowToOthers(app, true)
+        val file = Backup.read(ByteArrayInputStream(backup()))!!
+        assertEquals(true, file.settings["show_to_others"])
+        Prefs.setShowToOthers(app, false)
+        // No permission for the calendar on this phone yet.
+        Backup.restore(app, file)
+        assertTrue(Prefs.ownCalendar(app))
+        assertFalse(Prefs.showToOthers(app))
+        PhoneCalendar.onPhone()
+        Backup.restore(app, file)
+        assertTrue(Prefs.showToOthers(app))
+        assertNotNull(MerksCalendar.find(app))
+    }
+
+    /** Something goes wrong half way: everything is as it was. */
+    @Test fun allOrNothing() {
+        Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "x")
+        val before = Db(app).all()
+        val broken = runCatching {
+            Db(app).batch {
+                for (e in Db(app).all()) Db(app).delete(e.id)
+                error("no room left")
+            }
+        }
+        assertTrue(broken.isFailure)
+        assertEquals(before, Db(app).all())
     }
 
     @Test fun otherFilesAreNoBackup() {

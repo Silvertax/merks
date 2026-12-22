@@ -82,6 +82,9 @@ object Format {
         }
     }
 
+    /** The time of an occurrence, with its end: "10:00 Uhr", "10:00–10:45 Uhr". */
+    fun clockText(ctx: Context, e: Entry, start: Long): String = clock(ctx, e, zoned(start))
+
     /** "Sonntag" / "Sunday". */
     fun weekday(ctx: Context, day: LocalDate): String = pattern(ctx, "EEEE").format(day)
 
@@ -332,18 +335,28 @@ object Format {
 
     /**
      * "When" beside a widget's date tile, which already shows the day: "Heute, 18:00 Uhr", "Morgen",
-     * "10:00–11:00 Uhr", "Ganztägig", or "bis Fr., 20. Nov." for days off that have already begun.
+     * "Morgen, 10:00–11:00", "10:00–11:00 Uhr", "Ganztägig", or "bis Fr., 20. Nov." for days off that have
+     * already begun. In larger print ([tight]) shorter, "Morgen, 10:00", and in very large print ([bare])
+     * only the time.
      */
-    fun tileWhen(ctx: Context, e: Entry, start: Long, now: Long): String {
+    fun tileWhen(ctx: Context, e: Entry, start: Long, now: Long, tight: Boolean = false, bare: Boolean = false): String {
         val c = Lang.context(ctx)
         val t = zoned(start)
         val days = ChronoUnit.DAYS.between(zoned(now).toLocalDate(), t.toLocalDate())
         if (days < 0) return compactDay(ctx, e, start, now)
-        val time = if (e.allDay) null else clock(ctx, e, t)
         val day = when (days) {
             0L -> c.getString(R.string.due_today)
             1L -> c.getString(R.string.due_tomorrow)
             else -> null
+        }
+        val end = endOf(e, t)
+        val time = when {
+            e.allDay -> null
+            bare -> return startClock(ctx, start)
+            tight && day != null -> startClock(ctx, start)
+            // With the day in front there is no room for all of it: "Uhr" goes, or the end where the hours are longer.
+            day != null && end != null -> if (Lang.isGerman(ctx) || DateFormat.is24HourFormat(ctx)) clocks(ctx, e, start) else time(ctx, t)
+            else -> clock(ctx, e, t)
         }
         return listOfNotNull(day, time).joinToString(", ").ifEmpty { c.getString(R.string.widget_all_day) }
     }

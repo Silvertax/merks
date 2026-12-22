@@ -377,7 +377,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Scheduler.ACTION_LOOK_AHEAD,
             // Android 12: "Alarms & reminders" was allowed (again) in the phone's settings; then to the minute.
-            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
         )
     }
 }

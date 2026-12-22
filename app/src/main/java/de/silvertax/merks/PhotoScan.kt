@@ -19,14 +19,13 @@ import de.silvertax.merks.parse.BirthdayReader
 import de.silvertax.merks.parse.IcsReader
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.OcrWord
+import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.PhotoDate
 import de.silvertax.merks.parse.PhotoFind
 import de.silvertax.merks.parse.PhotoReader
 import de.silvertax.merks.parse.Pixels
 import de.silvertax.merks.parse.PlanReader
 import de.silvertax.merks.parse.ScreenReader
-import de.silvertax.merks.parse.RuleParser
-import de.silvertax.merks.parse.RuleParserEn
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDateTime
@@ -395,22 +394,32 @@ object PhotoScan {
         if (IcsReader.isCalendar(clean)) return IcsReader.read(clean, now, zone)
         val ai = Store.askAi(ctx) { key, model -> parts.aiText(key, model, clean, now, zone) }?.find
         if (ai != null && ai.dates.isNotEmpty()) return ai.copy(text = clean)
-        val found = PhotoReader.read(clean, now)
-        if (found.dates.isNotEmpty()) return found.copy(text = clean)
-        val spoken = if (Lang.isGerman(ctx)) RuleParser.parse(clean, now) else RuleParserEn.parse(clean, now)
-        val start = spoken.start
-        if (spoken.kind != Kind.NOTE && start != null && start.isAfter(now)) {
-            val date = PhotoDate(
-                start.toLocalDate(),
-                start.toLocalTime().takeUnless { spoken.allDay },
-                spoken.end?.takeIf { !spoken.allDay && it.toLocalDate() == start.toLocalDate() }?.toLocalTime(),
-                spoken.end?.toLocalDate()?.takeIf { spoken.allDay && it.isAfter(start.toLocalDate()) },
-                source = clean.take(100),
-                repeat = spoken.repeat,
-            )
-            return PhotoFind(spoken.title, null, listOf(date), clean)
+        val spoken = Store.readAllByRules(ctx, clean, now).filter { p ->
+            p.kind != Kind.NOTE && p.start != null && (if (p.allDay) !p.start.toLocalDate().isBefore(now.toLocalDate()) else p.start.isAfter(now))
         }
-        return (ai ?: found).copy(text = clean)
+        val found = PhotoReader.read(clean, now)
+        // A line or two that name several, as one says it: as a letter, they would be one date.
+        val several = spoken.size > 1 && spoken.size >= found.dates.size && clean.length <= 300
+        if (found.dates.isNotEmpty() && !several) return found.copy(text = clean)
+        return when (spoken.size) {
+            0 -> (ai ?: found).copy(text = clean)
+            1 -> PhotoFind(spoken[0].title, null, listOf(dateOf(spoken[0], clean)), clean)
+            // Several in one message: each with its own name.
+            else -> PhotoFind("", null, spoken.map { dateOf(it, clean).copy(title = it.title) }, clean)
+        }
+    }
+
+    /** What the rules for speaking read, as a date to check before it is saved. */
+    private fun dateOf(p: Parsed, source: String): PhotoDate {
+        val start = p.start!!
+        return PhotoDate(
+            start.toLocalDate(),
+            start.toLocalTime().takeUnless { p.allDay },
+            p.end?.takeIf { !p.allDay && it.isBefore(start.plusHours(18)) }?.toLocalTime(),
+            p.end?.toLocalDate()?.takeIf { p.allDay && it.isAfter(start.toLocalDate()) },
+            source = source.take(100),
+            repeat = p.repeat,
+        )
     }
 
 

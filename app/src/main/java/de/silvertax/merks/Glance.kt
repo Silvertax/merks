@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.widget.RemoteViews
 import java.time.ZoneId
 
@@ -169,13 +170,29 @@ class NextWidget : AppWidgetProvider() {
         /** Narrow: two more. */
         internal fun stackList2MinH(fs: Float) = 145f * fs + 54.5f
 
-        /** The steps of height at which the look changes; with the two widths 16 layouts, as many as Android takes. */
-        internal fun heights(fs: Float) =
+        private fun steps(fs: Float) =
             listOf(MIN, lowMinH(fs), tileMinH(fs), labelMinH(fs), list1MinH(fs), list2MinH(fs), stackList1MinH(fs), stackList2MinH(fs))
+
+        /** The steps of height at which the look changes; in very large print first those of the smaller one. */
+        internal fun heights(fs: Float): List<Float> {
+            if (fs <= UpNextViews.LARGE) return steps(fs)
+            return steps(UpNextViews.LARGE).filter { it < tileMinH(fs) } + steps(fs).filter { it >= tileMinH(fs) }
+        }
+
+        /** Both widths with each step of height, each look once; Android takes at most 16. */
+        internal fun sizes(fs: Float): List<SizeF> =
+            listOf(MIN, TILE_MIN_W).flatMap { w -> heights(fs).map { h -> SizeF(w, h) } }.distinctBy { (it.width >= TILE_MIN_W) to lookFor(it.width, it.height, fs) }
 
         /** [w] and [h] in dp; an unknown size (0) gets the look of the preview. */
         fun lookFor(w: Float, h: Float, fontScale: Float = 1f): UpNextViews.Look {
-            val fs = fontScale
+            val look = lookAt(w, h, fontScale)
+            if (fontScale <= UpNextViews.LARGE) return look
+            // Day and time in one line, or all in one, would be cut short in very large print.
+            if (look.low || look.oneLine) return lookAt(w, h, UpNextViews.LARGE).copy(print = UpNextViews.LARGE)
+            return look.copy(bare = look.tile)
+        }
+
+        private fun lookAt(w: Float, h: Float, fs: Float): UpNextViews.Look {
             val wide = w <= 0f || w >= TILE_MIN_W
             if (h <= 0f) return UpNextViews.Look(tile = wide, label = wide, compact = !wide)
             if (h < lowMinH(fs)) return UpNextViews.Look(tile = false, oneLine = true, shortDay = !wide, compact = !wide)
@@ -216,7 +233,7 @@ class NextWidget : AppWidgetProvider() {
                     // The home screen picks what fits the real size, in both orientations.
                     manager.updateAppWidget(
                         id,
-                        UpNextViews.responsive(listOf(MIN, TILE_MIN_W), heights(fs)) { w, h -> views(ctx, next, now, lookFor(w, h, fs)) },
+                        UpNextViews.responsive(sizes(fs)) { w, h -> views(ctx, next, now, lookFor(w, h, fs)) },
                     )
                 } else {
                     val (w, h) = size(ctx, manager.getAppWidgetOptions(id))

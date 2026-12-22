@@ -62,6 +62,7 @@ class RecordActivity : MerksActivity() {
     private lateinit var undo: Button
     private lateinit var change: Button
     private lateinit var note: Button
+    private lateinit var keep: Button
     private lateinit var pulse: View
     private lateinit var mic: android.widget.ImageView
     private lateinit var words: android.widget.ScrollView
@@ -102,6 +103,8 @@ class RecordActivity : MerksActivity() {
             listen()
         }
         // Right after saving: say what goes with it, e.g. what to bring.
+        // A question taken for one by mistake is saved after all.
+        keep = findViewById(R.id.keep)
         note = findViewById(R.id.note)
         note.setOnClickListener {
             noteFor = saved
@@ -247,7 +250,7 @@ class RecordActivity : MerksActivity() {
     }
 
     private fun show(vararg visible: View) {
-        for (b in listOf(stop, retry, done, undo, change, note)) b.visibility = if (b in visible) View.VISIBLE else View.GONE
+        for (b in listOf(stop, retry, done, undo, change, note, keep)) b.visibility = if (b in visible) View.VISIBLE else View.GONE
     }
 
     /** Only language and region, e.g. "de-DE": recognisers stumble over extras such as "-u-fw-mon". */
@@ -535,8 +538,29 @@ class RecordActivity : MerksActivity() {
             taking == Taking.NOTE && Store.noteText(this, text).isEmpty() -> fail(getString(R.string.err_nothing))
             taking == Taking.NOTE -> saveNote(text)
             taking == Taking.BIRTHDAY -> saveBirthday(text)
-            else -> sortAndSave(text)
+            else -> answerOrSave(text)
         }
+    }
+
+    /** "Was steht morgen an?" is answered, not saved; everything else is a new entry. */
+    private fun answerOrSave(text: String) {
+        val answer = Answers.to(this, text)
+        if (answer == null) {
+            sortAndSave(text)
+            return
+        }
+        status.text = answer.heading
+        spoken.text = getString(R.string.quoted, text)
+        detail.text = answer.lines.joinToString("\n")
+        words.scrollTo(0, 0)
+        tell(answer.heading, answer.lines.joinToString(". "))
+        keep.setOnClickListener {
+            handler.removeCallbacksAndMessages(null)
+            sortAndSave(text)
+        }
+        show(retry, done, keep)
+        (retry as TextView).setText(R.string.answer_ask_again)
+        handler.postDelayed({ finish() }, readingTime(15_000 + 2000 * answer.lines.size.coerceAtMost(12)))
     }
 
     /** Calls of an earlier recogniser, or after the recording ended, are ignored. */
@@ -767,13 +791,18 @@ class RecordActivity : MerksActivity() {
             changing != null -> understoodChange(changing!!, text)
             // A birthday: whose, and the day it comes back on.
             taking == Taking.BIRTHDAY -> Store.readAllByRules(this, text).mapNotNull { Store.asBirthday(this, it) }.joinToString("\n") { b ->
-                listOfNotNull("„${b.title}“", Format.understood(this, b, System.currentTimeMillis())).joinToString(" · ")
+                listOfNotNull(getString(R.string.quoted, b.title), Format.understood(this, b, System.currentTimeMillis())).joinToString(" · ")
             }.ifEmpty { null }
             else -> {
+                // A question: the answer is there while it is still being asked.
+                Answers.to(this, text)?.let { a ->
+                    detail.text = a.text
+                    return
+                }
                 val found = Store.readAllByRules(this, text)
                 // Several in one go: each with its name, so it is seen that they are kept apart.
                 if (found.size == 1) Format.understood(this, found.single(), System.currentTimeMillis())
-                else found.joinToString("\n") { p -> listOfNotNull(Format.understood(this, p, System.currentTimeMillis()), "„${p.title}“").joinToString(" · ") }
+                else found.joinToString("\n") { p -> listOfNotNull(Format.understood(this, p, System.currentTimeMillis()), getString(R.string.quoted, p.title)).joinToString(" · ") }
             }
         }
         detail.text = read?.let { getString(R.string.understood, it) }
@@ -795,7 +824,7 @@ class RecordActivity : MerksActivity() {
         if (r.remove) return getString(if (r.oneDate && e.repeat != null) R.string.understood_left_out else R.string.understood_delete)
         val after = r.entry
         return listOfNotNull(
-            "„${after.title}“".takeIf { after.title != before.title },
+            getString(R.string.quoted, after.title).takeIf { after.title != before.title },
             Format.understood(this, after, System.currentTimeMillis())
                 .takeIf { after.start != before.start || after.allDay != before.allDay || after.repeat != before.repeat },
             Format.leads(this, after.remind).takeIf { after.remind != before.remind },

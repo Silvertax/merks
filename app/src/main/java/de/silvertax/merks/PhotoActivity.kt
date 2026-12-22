@@ -80,6 +80,7 @@ class PhotoActivity : MerksActivity() {
     private lateinit var review: View
     private lateinit var label: TextView
     private lateinit var titleBox: TextInputLayout
+    private lateinit var noteBox: TextInputLayout
     private lateinit var titleText: EditText
     private lateinit var noteText: EditText
     private lateinit var rows: LinearLayout
@@ -115,6 +116,7 @@ class PhotoActivity : MerksActivity() {
         review = findViewById(R.id.review)
         label = findViewById(R.id.review_label)
         titleBox = findViewById(R.id.photo_title_box)
+        noteBox = findViewById(R.id.photo_note_box)
         titleText = findViewById(R.id.photo_title)
         noteText = findViewById(R.id.photo_note)
         rows = findViewById(R.id.dates)
@@ -484,14 +486,14 @@ class PhotoActivity : MerksActivity() {
             noteText.setText(typed?.second ?: model.noteText(f))
             model.filled = true
         }
-        findViewById<View>(R.id.photo_note_box).visibility = View.VISIBLE
+        noteBox.visibility = View.VISIBLE
         label.setText(R.string.photo_note_label)
         titleBox.visibility = View.VISIBLE
         findViewById<View>(R.id.when_label).visibility = View.GONE
         rows.removeAllViews()
         rows.visibility = View.GONE
         findViewById<View>(R.id.more_dates).visibility = View.GONE
-        findViewById<TextInputLayout>(R.id.photo_note_box).hint = getString(R.string.photo_note_text)
+        noteBox.hint = getString(R.string.photo_note_text)
         noteText.maxLines = 14
         findViewById<com.google.android.material.button.MaterialButton>(R.id.save).apply {
             setText(R.string.photo_save_note)
@@ -525,7 +527,7 @@ class PhotoActivity : MerksActivity() {
         // Back from nothing: the parts a note leaves out are there again.
         findViewById<View>(R.id.when_label).visibility = View.VISIBLE
         rows.visibility = View.VISIBLE
-        findViewById<TextInputLayout>(R.id.photo_note_box).hint = getString(R.string.edit_note_field)
+        noteBox.hint = getString(R.string.edit_note_field)
         findViewById<com.google.android.material.button.MaterialButton>(R.id.save).apply {
             // With Merks as the calendar, nothing goes into the phone's calendar.
             setText(if (birthdays) R.string.photo_save_birthdays else if (Prefs.ownCalendar(this@PhotoActivity)) R.string.photo_save_own else R.string.photo_save)
@@ -538,7 +540,7 @@ class PhotoActivity : MerksActivity() {
             setIconResource(R.drawable.ic_note)
         }
         // A birthday needs no note.
-        findViewById<View>(R.id.photo_note_box).visibility = if (birthdays) View.GONE else View.VISIBLE
+        noteBox.visibility = if (birthdays) View.GONE else View.VISIBLE
         // Only the first time: afterwards the fields hold what was typed, also after turning the phone.
         if (!model.filled) {
             val typed = model.typed[PhotoModel.Stage.REVIEW]
@@ -1135,6 +1137,8 @@ class PhotoModel : ViewModel() {
         if (f != null) {
             o.put("title", f.title).put("note", f.note ?: JSONObject.NULL).put("text", f.text).put("ai", f.byAi)
                 .put("summary", f.summary ?: JSONObject.NULL)
+                // What the page itself had marked, apart from what is ticked by now.
+                .put("marked", JSONArray(f.dates.map { it.chosen }))
         }
         out.putString(STATE, o.toString())
     }
@@ -1155,10 +1159,11 @@ class PhotoModel : ViewModel() {
         dates.clear()
         o.optJSONArray("dates")?.let { a -> for (i in 0 until a.length()) dates += dateFrom(a.getJSONObject(i)) }
         if (o.has("title")) {
+            val marked = o.optJSONArray("marked")
             find = PhotoFind(
                 o.getString("title"),
                 if (o.isNull("note")) null else o.getString("note"),
-                dates.toList(),
+                dates.mapIndexed { i, d -> d.copy(chosen = marked?.optBoolean(i, true) ?: d.chosen, known = false) },
                 o.optString("text"),
                 o.optBoolean("ai"),
                 if (o.isNull("summary")) null else o.optString("summary").ifEmpty { null },

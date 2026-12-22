@@ -304,17 +304,34 @@ class SettingsActivity : MerksActivity() {
             .withLocale(Lang.locale(this))
             .format(java.time.Instant.ofEpochMilli(content.saved).atZone(ZoneId.systemDefault()))
         val n = content.entries.size
+        // On a phone where Merks is in use already, the backup can also just be added to it.
+        val used = Db(this).all().isNotEmpty()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.backup_restore_title)
-            .setMessage(resources.getQuantityString(R.plurals.backup_restore_text, n, day, n))
-            .setPositiveButton(R.string.backup_restore_go) { _, _ ->
-                Backup.restore(this, content)
-                Toast.makeText(this, R.string.backup_restored, Toast.LENGTH_SHORT).show()
-                // Design, colour or language may come back different.
-                recreate()
+            .setMessage(resources.getQuantityString(if (used) R.plurals.backup_restore_choice else R.plurals.backup_restore_text, n, day, n))
+            .setPositiveButton(if (used) R.string.backup_replace else R.string.backup_restore_go) { _, _ ->
+                bring(getString(R.string.backup_restored)) { Backup.restore(it, content); null }
+            }
+            .apply {
+                if (used) setNeutralButton(R.string.backup_add) { _, _ ->
+                    bring("") { app -> Backup.add(app, content).let { resources.getQuantityString(R.plurals.backup_added, it, it) } }
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** Runs [work] away from the screen (the calendar is asked about each entry), then says what came of it. */
+    private fun bring(done: String, work: (android.content.Context) -> String?) {
+        val app = applicationContext
+        Thread {
+            val said = runCatching { work(app) ?: done }.getOrDefault(getString(R.string.backup_restore_failed))
+            runOnUiThread {
+                Toast.makeText(app, said, Toast.LENGTH_LONG).show()
+                // Design, colour or language may come back different.
+                if (!isDestroyed) recreate()
+            }
+        }.start()
     }
 
     /** The update to install at once, when this screen was opened by "Update now" in the list; only once. */

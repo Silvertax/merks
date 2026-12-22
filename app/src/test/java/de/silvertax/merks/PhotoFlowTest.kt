@@ -699,7 +699,7 @@ class PhotoFlowTest {
     }
 
     @Test fun aMessagePassedOnAsTextIsRead() {
-        val text = "Hallo Frau Lukomski, Ihr nächster Termin ist am ${day.format(dotted)} um 10:30 Uhr. Praxis Dr. Neupert"
+        val text = "Hallo Frau Muster, Ihr nächster Termin ist am ${day.format(dotted)} um 10:30 Uhr. Praxis Dr. Neupert"
         val activity = passOn(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), Parts())
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
         assertEquals("Termin aus Text", toolbarTitle(activity))
@@ -1112,6 +1112,18 @@ class PhotoFlowTest {
         assertTrue(activity.findViewById<TextView>(R.id.detail).text.contains("Gleichzeitig: „Friseur“"))
     }
 
+    /** A message that names two: each is found, with its own name. */
+    @Test fun twoAppointmentsInOneMessage() {
+        fakeCalendar()
+        val text = "Morgen um 10 Zahnarzt und um 14 Uhr Friseur"
+        val activity = passOn(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), Parts())
+        assertEquals(listOf("Zahnarzt", "Friseur"), model(activity).dates.map { it.title })
+        assertEquals(listOf(LocalTime.of(10, 0), LocalTime.of(14, 0)), model(activity).dates.map { it.time })
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        assertEquals(setOf("Zahnarzt", "Friseur"), Db(app).all().map { it.title }.toSet())
+    }
+
     /** From the birthdays tab a photo of a list becomes birthdays, with the year of birth where it stands there. */
     @Test fun aListOfBirthdaysFromTheBirthdaysTab() {
         fakeCalendar()
@@ -1161,6 +1173,16 @@ class PhotoFlowTest {
         val state = android.os.Bundle()
         PhotoModel().apply { stage = PhotoModel.Stage.REVIEW; dates += date }.save(state)
         assertEquals(date, PhotoModel().apply { restore(state) }.dates.single())
+        // Unticked because it is in Merks already is not "not marked on the page".
+        val both = android.os.Bundle()
+        PhotoModel().apply {
+            stage = PhotoModel.Stage.REVIEW
+            find = PhotoFind("", null, listOf(date.copy(chosen = true, known = false)), "x")
+            dates += date
+        }.save(both)
+        val again = PhotoModel().apply { restore(both) }
+        assertFalse(again.dates.single().chosen)
+        assertTrue(again.find!!.dates.single().chosen)
     }
 
     @Test fun theAiSummaryIsTheNote() {

@@ -403,6 +403,10 @@ object Prefs {
     fun searchLinks(ctx: Context): Long = p(ctx).getLong("search_links", 0L)
     fun setSearchLinks(ctx: Context, until: Long) = p(ctx).edit().putLong("search_links", until).apply()
 
+    /** Entries came from a backup: their links to the phone's calendar are checked before they are used. */
+    fun checkLinks(ctx: Context): Boolean = p(ctx).getBoolean("check_links", false)
+    fun setCheckLinks(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("check_links", on).apply()
+
     fun askedPermissions(ctx: Context): Boolean = p(ctx).getBoolean("asked", false)
     fun setAskedPermissions(ctx: Context) = p(ctx).edit().putBoolean("asked", true).apply()
 }

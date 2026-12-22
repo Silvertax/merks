@@ -379,12 +379,12 @@ class MainActivity : MerksActivity() {
 
     /** Android's own question while it still asks, else the page of its settings. */
     private fun allowReminders() {
-        val permission = Manifest.permission.POST_NOTIFICATIONS
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            shouldShowRequestPermissionRationale(permission)
-        ) {
-            requestPermissions(arrayOf(permission), 2)
-            return
+        if (Build.VERSION.SDK_INT >= 33) {
+            val permission = Manifest.permission.POST_NOTIFICATIONS
+            if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED && shouldShowRequestPermissionRationale(permission)) {
+                requestPermissions(arrayOf(permission), 2)
+                return
+            }
         }
         openSettings(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
     }

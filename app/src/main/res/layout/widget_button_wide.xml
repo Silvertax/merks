@@ -29,7 +29,7 @@
         android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:autoSizeMaxTextSize="19sp"
-        android:autoSizeMinTextSize="12sp"
+        android:autoSizeMinTextSize="8sp"
         android:autoSizeTextType="uniform"
         android:fontFamily="sans-serif"
         android:gravity="center_vertical"

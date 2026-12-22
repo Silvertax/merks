@@ -448,10 +448,21 @@
     <string name="backup_not_one">Diese Datei ist keine Merks-Sicherung.</string>
     <string name="backup_restore_title">Sicherung wiederherstellen?</string>
     <string name="backup_restore_go">Wiederherstellen</string>
+    <string name="backup_replace">Ersetzen</string>
+    <string name="backup_add">Nur dazunehmen</string>
     <string name="backup_restored">Wiederhergestellt.</string>
+    <string name="backup_restore_failed">Das hat nicht geklappt. Es ist alles wie vorher.</string>
     <plurals name="backup_saved">
         <item quantity="one">%d Eintrag gesichert.</item>
         <item quantity="other">%d Einträge gesichert.</item>
+    </plurals>
+    <plurals name="backup_added">
+        <item quantity="one">%d Eintrag dazugekommen.</item>
+        <item quantity="other">%d Einträge dazugekommen.</item>
+    </plurals>
+    <plurals name="backup_restore_choice">
+        <item quantity="one">Sicherung vom %1$s mit %2$d Eintrag. „Ersetzen“ tauscht alles aus, was jetzt in Merks steht, auch die Einstellungen. „Nur dazunehmen“ lässt alles hier und holt, was fehlt.</item>
+        <item quantity="other">Sicherung vom %1$s mit %2$d Einträgen. „Ersetzen“ tauscht alles aus, was jetzt in Merks steht, auch die Einstellungen. „Nur dazunehmen“ lässt alles hier und holt, was fehlt.</item>
     </plurals>
     <plurals name="backup_restore_text">
         <item quantity="one">Sicherung vom %1$s mit %2$d Eintrag. Sie ersetzt alles, was jetzt in Merks steht.</item>
@@ -588,6 +599,18 @@
     <string name="turning">wird %1$d</string>
     <string name="birthday_new_hint">Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar“</string>
     <string name="birthday_not_understood">Wessen Geburtstag, und wann?</string>
+    <string name="answer_found">Das steht in Merks:</string>
+    <string name="answer_none">Dazu steht nichts in Merks.</string>
+    <string name="answer_none_day">Für %1$s ist nichts eingetragen.</string>
+    <string name="answer_none_range">Vom %1$s bis %2$s ist nichts eingetragen.</string>
+    <string name="answer_none_next">Es steht nichts an.</string>
+    <string name="answer_keep">Trotzdem merken</string>
+    <string name="answer_ask_again">Noch einmal sprechen</string>
+    <string name="quoted">„%1$s“</string>
+    <plurals name="answer_more">
+        <item quantity="one">… und %1$d weiterer</item>
+        <item quantity="other">… und %1$d weitere</item>
+    </plurals>
     <string name="write_note_title">Neue Notiz</string>
     <string name="write_note_what">Notiz</string>
     <string name="write_note_example">z. B. Brot und Milch kaufen</string>

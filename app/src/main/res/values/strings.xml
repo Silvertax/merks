@@ -456,10 +456,21 @@
     <string name="backup_not_one">This file is not a Merks backup.</string>
     <string name="backup_restore_title">Restore the backup?</string>
     <string name="backup_restore_go">Restore</string>
+    <string name="backup_replace">Replace</string>
+    <string name="backup_add">Only add</string>
     <string name="backup_restored">Restored.</string>
+    <string name="backup_restore_failed">That did not work. Everything is as it was before.</string>
     <plurals name="backup_saved">
         <item quantity="one">%d entry backed up.</item>
         <item quantity="other">%d entries backed up.</item>
+    </plurals>
+    <plurals name="backup_added">
+        <item quantity="one">%d entry added.</item>
+        <item quantity="other">%d entries added.</item>
+    </plurals>
+    <plurals name="backup_restore_choice">
+        <item quantity="one">Backup of %1$s with %2$d entry. “Replace” puts it in place of everything in Merks now, with its settings. “Only add” leaves everything here and takes what is missing.</item>
+        <item quantity="other">Backup of %1$s with %2$d entries. “Replace” puts it in place of everything in Merks now, with its settings. “Only add” leaves everything here and takes what is missing.</item>
     </plurals>
     <plurals name="backup_restore_text">
         <item quantity="one">Backup from %1$s with %2$d entry. It replaces everything that is in Merks now.</item>
@@ -596,6 +607,18 @@
     <string name="turning">turns %1$d</string>
     <string name="birthday_new_hint">Say whose birthday it is and when, e.g. “Ronny on February 14”</string>
     <string name="birthday_not_understood">Whose birthday, and when?</string>
+    <string name="answer_found">In Merks:</string>
+    <string name="answer_none">There is nothing about that in Merks.</string>
+    <string name="answer_none_day">Nothing is planned for %1$s.</string>
+    <string name="answer_none_range">Nothing is planned from %1$s to %2$s.</string>
+    <string name="answer_none_next">Nothing is coming up.</string>
+    <string name="answer_keep">Save it anyway</string>
+    <string name="answer_ask_again">Speak again</string>
+    <string name="quoted">“%1$s”</string>
+    <plurals name="answer_more">
+        <item quantity="one">… and %1$d more</item>
+        <item quantity="other">… and %1$d more</item>
+    </plurals>
     <string name="write_note_title">New note</string>
     <string name="write_note_what">Note</string>
     <string name="write_note_example">e.g. Buy bread and milk</string>

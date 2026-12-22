@@ -319,9 +319,20 @@ object Links {
         } catch (e: Exception) {
             0L
         }
-        // Entries older than the app on this phone came from another one.
-        if (entries.any { it.created < installed }) verify(ctx, entries)
+        // Entries older than the app on this phone came from another one; those from a backup may have.
+        if (entries.any { it.created < installed } || Prefs.checkLinks(ctx)) verify(ctx, entries)
+        Prefs.setCheckLinks(ctx, false)
         runCatching { done.createNewFile() }
+    }
+
+    /**
+     * Entries came from a backup, maybe from another phone: their links are checked now, or once the
+     * calendar is allowed. Until then none of them is used.
+     */
+    fun afterBackup(ctx: Context) {
+        Prefs.setCheckLinks(ctx, true)
+        marker(ctx).delete()
+        check(ctx)
     }
 
     /** Keeps of [entries] only the links that fit: the same title at the same time. The others are looked for. */

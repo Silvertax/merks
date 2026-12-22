@@ -226,7 +226,7 @@ object AiParser {
                 val date = if (allDay) {
                     PhotoDate(start.toLocalDate(), lastDay = end?.toLocalDate()?.takeIf { it.isAfter(start.toLocalDate()) })
                 } else {
-                    PhotoDate(start.toLocalDate(), start.toLocalTime(), end?.takeIf { it.toLocalDate() == start.toLocalDate() && it.isAfter(start) }?.toLocalTime())
+                    PhotoDate(start.toLocalDate(), start.toLocalTime(), end?.takeIf { it.isAfter(start) && it.isBefore(start.plusHours(18)) }?.toLocalTime())
                 }
                 val over = if (allDay) date.day.isBefore(now.toLocalDate()) else start.isBefore(now)
                 if (over) return@mapNotNull null
@@ -525,8 +525,11 @@ object AiParser {
         val title = o.optString("title").trim()
         if (title.isEmpty()) return null
         if (kind == Kind.NOTE || start == null) return Parsed(Kind.NOTE, title, null, null, false)
+        val whole = o.optBoolean("all_day")
+        // A reminder rings at a time: 9 in the morning when there is none.
+        if (kind == Kind.REMINDER) return Parsed(kind, title, if (whole) start.toLocalDate().atTime(9, 0) else start, null, false, repeat(o), remind(o))
         val end = dateTime(o, "end")?.takeIf { it.isAfter(start) }
-        return Parsed(kind, title, start, end, kind == Kind.APPOINTMENT && o.optBoolean("all_day"), repeat(o), remind(o))
+        return Parsed(kind, title, start, end, whole, repeat(o), remind(o))
     }
 
     private fun repeat(o: JSONObject): Repeat? {

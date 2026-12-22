@@ -239,7 +239,7 @@ class PhotoReaderTest {
 
     @Test
     fun recipientIsNoTitle() {
-        val f = read("Frau\nGisela Lukomski\nMeißner Straße 101\n01445 Radebeul\nIhr Termin: 17.12.2026, 11:20 Uhr")
+        val f = read("Frau\nErika Muster\nMusterstraße 1\n01234 Musterstadt\nIhr Termin: 17.12.2026, 11:20 Uhr")
         assertEquals("", f.title)
         val g = read("Herrn Paul Krause\nAugenarztpraxis Dr. Weiß\nTermin 17.12.2026 11:20 Uhr")
         assertEquals("Augenarztpraxis Dr. Weiß", g.title)

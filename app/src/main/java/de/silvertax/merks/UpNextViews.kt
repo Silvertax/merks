@@ -24,7 +24,9 @@ object UpNextViews {
      * entries are listed below. [low]: too little height for three lines, so the day and the time
      * share one line, written short if [shortDay]; [oneLine]: even the title shares it. [compact]:
      * narrow, so slightly smaller print, and the following entries with their day above the title
-     * instead of beside it.
+     * instead of beside it. [print]: a size of print of its own in place of the phone's, where that is so
+     * large that only a line cut short would fit (see [LARGE]). [bare]: beside the tile only the time, as
+     * the tile says the day and in very large print there is no room for more.
      */
     data class Look(
         val tile: Boolean,
@@ -35,7 +37,15 @@ object UpNextViews {
         val oneLine: Boolean = false,
         val shortDay: Boolean = false,
         val compact: Boolean = false,
+        val print: Float? = null,
+        val bare: Boolean = false,
     )
+
+    /**
+     * The largest print a small widget is drawn with. Android offers up to twice the usual size; there a
+     * small widget would hold "Tomorrow, …" and nothing else, so it says all of it a little smaller.
+     */
+    const val LARGE = 1.3f
 
     /** A following entry: in one line with day, title and time, or narrow with the day above the title. */
     private class Row(val row: Int, val day: Int, val title: Int, val time: Int, val stack: Int, val stackDay: Int, val stackTitle: Int)
@@ -85,7 +95,7 @@ object UpNextViews {
 
         val whenText = when {
             first == null -> null
-            look.tile -> Format.tileWhen(ctx, first.entry, first.start, now)
+            look.tile -> Format.tileWhen(ctx, first.entry, first.start, now, tight = (look.print ?: ctx.resources.configuration.fontScale) > 1.1f, bare = look.bare)
             look.low || look.oneLine -> Format.compactWhen(ctx, first.entry, first.start, now, short = look.shortDay && !first.entry.allDay)
             else -> Format.compactTime(ctx, first.entry, first.start)
         }
@@ -103,7 +113,7 @@ object UpNextViews {
         val days = rest.map { Format.rowDay(ctx, it.start, now) }
         val dayColumn = maxOf(
             (54 * ctx.resources.displayMetrics.density).toInt(),
-            days.maxOfOrNull { kotlin.math.ceil(rowDayPaint(ctx).measureText(it)).toInt() + 1 } ?: 0,
+            days.maxOfOrNull { kotlin.math.ceil(rowDayPaint(ctx, look).measureText(it)).toInt() + 1 } ?: 0,
         )
         for ((i, row) in rowViews.withIndex()) {
             val u = rest.getOrNull(i)
@@ -124,9 +134,18 @@ object UpNextViews {
             rv.setViewVisibility(row.time, visible(time != null))
         }
 
-        val sp = TypedValue.COMPLEX_UNIT_SP
-        rv.setTextViewTextSize(R.id.next_title, sp, if (look.oneLine) 14f else if (look.low) 15f else if (look.compact) 16f else 17f)
-        rv.setTextViewTextSize(R.id.next_when, sp, if (look.low || look.compact) 13f else 14f)
+        // Set each time, as the home screen may reuse the views of the last update.
+        fun size(sp: Float, vararg ids: Int) = ids.forEach { print(ctx, rv, it, sp, look.print) }
+        size(if (look.oneLine) 14f else if (look.low) 15f else if (look.compact) 16f else 17f, R.id.next_title)
+        size(if (look.low || look.compact) 13f else 14f, R.id.next_when)
+        size(22f, R.id.next_badge_day)
+        size(12f, R.id.next_badge_weekday, R.id.next_badge_month)
+        size(13f, R.id.next_label, R.id.next_day, R.id.next_note)
+        for (row in rowViews) {
+            size(13f, row.day, row.time)
+            size(14f, row.title, row.stackTitle)
+            size(12f, row.stackDay)
+        }
 
         WidgetTheme.paint(ctx, rv) {
             // In the mixed mode each day has its own colour, the same as on the date tiles in the list.
@@ -151,6 +170,18 @@ object UpNextViews {
         }
     }
 
+    /** Sets the size of a text: [sp] in the phone's print, or in [print] where the widget has its own. */
+    fun print(ctx: Context, rv: RemoteViews, id: Int, sp: Float, print: Float?) =
+        if (print == null) rv.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp)
+        else rv.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, pixels(ctx, sp, print))
+
+    /** [sp] in pixels, in the phone's print or in [print]: from Android 14 on that is more than a multiplication. */
+    private fun pixels(ctx: Context, sp: Float, print: Float?): Float {
+        val c = if (print == null) ctx
+        else ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { fontScale = print })
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, c.resources.displayMetrics)
+    }
+
     /** The note to an entry in one line, or null without one. */
     internal fun noteLine(e: Entry): String? =
         e.note?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString(" · ")?.takeIf { it.isNotEmpty() }
@@ -158,9 +189,9 @@ object UpNextViews {
     private fun visible(yes: Boolean) = if (yes) View.VISIBLE else View.GONE
 
     /** Measures the day in front of a following entry as the home screen will draw it (layout widget_next_more). */
-    private fun rowDayPaint(ctx: Context) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    private fun rowDayPaint(ctx: Context, look: Look) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, ctx.resources.displayMetrics)
+        textSize = pixels(ctx, 13f, look.print)
     }
 
     /** A tap on the widget opens the list, on what is coming up. */

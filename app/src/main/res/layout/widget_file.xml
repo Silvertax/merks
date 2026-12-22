@@ -35,7 +35,7 @@
         android:layout_height="28dp"
         android:layout_marginTop="6dp"
         android:autoSizeMaxTextSize="17sp"
-        android:autoSizeMinTextSize="10sp"
+        android:autoSizeMinTextSize="7sp"
         android:autoSizeTextType="uniform"
         android:fontFamily="sans-serif"
         android:gravity="center"

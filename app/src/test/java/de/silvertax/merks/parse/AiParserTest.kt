@@ -209,6 +209,65 @@ class AiParserTest {
         assertEquals(course.repeat, moved.entry.repeat)
     }
 
+    /** One memo, several appointments; each with its own reminders and rhythm where they were said. */
+    @Test fun severalEntriesInOneReply() {
+        val found = AiParser.entriesFromJson(
+            """{"entries":[
+              {"type":"appointment","title":"Zahnarzt","start":"2027-01-14T10:00","end":"2027-01-14T10:45","all_day":false,"repeat":null,"remind":[120,-1]},
+              {"type":"appointment","title":"Stammtisch","start":"2027-01-05T19:00","end":null,"all_day":false,"repeat":{"unit":"nth_weekday","every":1,"until":"2027-12-31"}},
+              {"type":"reminder","title":"Tabletten nehmen","start":"2027-01-10T00:00","all_day":true,"repeat":{"unit":"day","every":1,"until":null}},
+              {"type":"note","title":"Milch kaufen","start":null},
+              {"type":"appointment","title":"","start":"2027-01-14T10:00"}
+            ]}""",
+        )
+        assertEquals(listOf("Zahnarzt", "Stammtisch", "Tabletten nehmen", "Milch kaufen"), found.map { it.title })
+        assertEquals(LocalDateTime.of(2027, 1, 14, 10, 45), found[0].end)
+        assertEquals(setOf(120, Ahead.EVE), found[0].remind!!.toSet())
+        assertEquals(Repeat(RepeatUnit.NTH_WEEKDAY, 1, java.time.LocalDate.of(2027, 12, 31)), found[1].repeat)
+        assertNull(found[1].remind)
+        // Without a time a reminder rings at nine, not at midnight.
+        assertEquals(LocalDateTime.of(2027, 1, 10, 9, 0), found[2].start)
+        assertFalse(found[2].allDay)
+        assertEquals(Kind.NOTE, found[3].kind)
+        // The plain form, for one entry, still counts.
+        assertEquals("Friseur", AiParser.entriesFromJson("""{"type":"appointment","title":"Friseur","start":"2027-01-14T10:00"}""").single().title)
+        assertTrue(AiParser.entriesFromJson("no idea").isEmpty())
+    }
+
+    @Test fun noReminderIsNotTheSameAsNothingSaid() {
+        fun remind(value: String) = AiParser.entriesFromJson("""{"type":"appointment","title":"x","start":"2027-01-14T10:00","remind":$value}""").single().remind
+        assertEquals(emptyList<Int>(), remind("[]"))
+        assertNull(remind("null"))
+        assertNull(remind("[\"bald\"]"))
+    }
+
+    @Test fun aChangeReplyCanDelete() {
+        val now = Parsed(Kind.APPOINTMENT, "Yoga", LocalDateTime.of(2027, 1, 14, 18, 0), null, false, Repeat(RepeatUnit.WEEK, 1))
+        val all = AiParser.changeFromJson("""{"delete":true}""", now)!!
+        assertTrue(all.remove && !all.oneDate)
+        val one = AiParser.changeFromJson("""{"delete_next":true}""", now)!!
+        assertTrue(one.remove && one.oneDate)
+    }
+
+    /** What is not mentioned stays: own reminder times too. */
+    @Test fun aChangeKeepsTheReminders() {
+        val now = Parsed(Kind.APPOINTMENT, "Yoga", LocalDateTime.of(2027, 1, 14, 18, 0), null, false, remind = listOf(30))
+        val moved = AiParser.changeFromJson("""{"type":"appointment","title":"Yoga","start":"2027-01-15T18:00","all_day":false}""", now)!!.entry
+        assertEquals(listOf(30), moved.remind)
+        val other = AiParser.changeFromJson("""{"type":"appointment","title":"Yoga","start":"2027-01-14T18:00","all_day":false,"remind":[60]}""", now)!!.entry
+        assertEquals(listOf(60), other.remind)
+    }
+
+    /** A party on a poster that ends after midnight keeps its end. */
+    @Test fun aNightOnAPosterKeepsItsEnd() {
+        val find = AiParser.photoFromJson(
+            """{"title":"Tanzabend","appointments":[{"start":"2027-01-16T20:00","end":"2027-01-17T01:00"}]}""", LocalDateTime.of(2027, 1, 1, 12, 0),
+        )!!
+        val date = find.dates.single()
+        assertEquals(java.time.LocalTime.of(1, 0), date.end)
+        assertEquals(LocalDateTime.of(2027, 1, 17, 1, 0), date.toParsed("x").end)
+    }
+
     @Test fun noChangeIsNoAnswer() {
         assertNull(AiParser.changeFromJson("""{"unclear":true}""", cleaning))
         assertNull(AiParser.changeFromJson("""{"type":"appointment","title":"Putzen","start":"2026-12-20T00:00","end":null,"all_day":true,"repeat":null}""", cleaning))

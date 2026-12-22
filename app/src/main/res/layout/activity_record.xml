@@ -110,6 +110,13 @@
                 app:icon="@drawable/ic_note" />
 
             <Button
+                android:id="@+id/keep"
+                style="@style/Widget.Merks.Button.Quiet"
+                android:text="@string/answer_keep"
+                android:visibility="gone"
+                app:icon="@drawable/ic_add" />
+
+            <Button
                 android:id="@+id/undo"
                 style="@style/Widget.Merks.Button.Quiet"
                 android:text="@string/undo"

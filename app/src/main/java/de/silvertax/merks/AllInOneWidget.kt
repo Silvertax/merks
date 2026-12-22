@@ -35,7 +35,11 @@ class AllInOneWidget : AppWidgetProvider() {
          * round buttons. [head]: what comes next, or null when only the buttons fit. [words]: the
          * button to speak has room for its word. [file]: there is room for the button to read a file.
          */
-        data class Look(val tall: Boolean, val head: UpNextViews.Look?, val words: Boolean = false, val file: Boolean = false, val tight: Boolean = false)
+        data class Look(
+            val tall: Boolean, val head: UpNextViews.Look?, val words: Boolean = false, val file: Boolean = false, val tight: Boolean = false,
+            /** A size of print of its own, see [UpNextViews.Look.print]. */
+            val print: Float? = null,
+        )
 
         private const val MIN = 40f
 
@@ -75,21 +79,36 @@ class AllInOneWidget : AppWidgetProvider() {
         /** And two. */
         internal fun tallList2MinH(fs: Float) = 118.5f * fs + 118.5f
 
-        /** The steps of height at which the look changes. */
-        internal fun heights(fs: Float) =
+        private fun steps(fs: Float) =
             listOf(rowLowMinH(fs), rowFullMinH(fs), tallLowMinH(fs), narrowTallLowMinH(fs), tallMinH(fs), tallList1MinH(fs), tallList2MinH(fs)).sorted()
+
+        /** The steps of height at which the look changes; in very large print first those of the smaller one. */
+        internal fun heights(fs: Float): List<Float> {
+            if (fs <= UpNextViews.LARGE) return steps(fs)
+            val large = minOf(tallLowMinH(fs), narrowTallLowMinH(fs))
+            return (steps(UpNextViews.LARGE).filter { it < maxOf(tallLowMinH(fs), narrowTallLowMinH(fs)) } + steps(fs).filter { it >= large }).sorted()
+        }
 
         /**
          * Each width with each step of height, but a step that looks the same as the one below it only once:
-         * narrow, the steps of the entries below change nothing. Android takes at most 16.
+         * narrow, the steps of the entries below change nothing. Android takes at most 16; very large print
+         * has more steps, so there an entry below comes only with the full width, and only one.
          */
         internal fun sizes(fs: Float): List<SizeF> =
             listOf(MIN, HEAD_MIN_W, WIDE_W).flatMap { w -> heights(fs).map { h -> SizeF(w, h) } }
+                .filter { fs <= UpNextViews.LARGE || (lookFor(it.width, it.height, fs).head?.rows ?: 0) <= (if (it.width >= WIDE_W) 1 else 0) }
                 .distinctBy { it.width to lookFor(it.width, it.height, fs) }
 
         /** [w] and [h] in dp; an unknown size (0) gets the look of the preview. */
         fun lookFor(w: Float, h: Float, fontScale: Float = 1f): Look {
-            val fs = fontScale
+            val look = lookAt(w, h, fontScale)
+            if (fontScale <= UpNextViews.LARGE) return look
+            // In very large print the buttons alone, or a line cut short beside them: a little smaller it says all.
+            if (!look.tall) return lookAt(w, h, UpNextViews.LARGE).let { it.copy(head = it.head?.copy(print = UpNextViews.LARGE), print = UpNextViews.LARGE) }
+            return look.copy(head = look.head?.let { it.copy(bare = it.tile) })
+        }
+
+        private fun lookAt(w: Float, h: Float, fs: Float): Look {
             if (w <= 0f || h <= 0f) return Look(tall = true, head = UpNextViews.Look(tile = true, label = true), words = true, file = true)
             val tile = w >= HEAD_MIN_W
             if (h >= (if (tile) tallLowMinH(fs) else narrowTallLowMinH(fs))) {
@@ -143,6 +162,7 @@ class AllInOneWidget : AppWidgetProvider() {
                     setViewVisibility(R.id.all_gap, if (look.tight) View.GONE else View.VISIBLE)
                     val words = if (look.words) View.VISIBLE else View.GONE
                     setTextViewText(R.id.all_speak_label, texts.getString(R.string.speak))
+                    UpNextViews.print(ctx, this, R.id.all_speak_label, 16f, look.print)
                     setViewVisibility(R.id.all_speak_label, words)
                     if (look.file) {
                         setOnClickPendingIntent(R.id.all_file, ButtonWidget.open(ctx, PhotoActivity.pickIntent(ctx)))

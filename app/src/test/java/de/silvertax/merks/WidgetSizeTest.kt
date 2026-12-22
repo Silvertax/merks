@@ -33,8 +33,8 @@ class WidgetSizeTest {
     private lateinit var next: List<Plan.Upcoming>
     private val now = System.currentTimeMillis()
 
-    /** Normal print up to the largest the phone offers in its settings. */
-    private val scales = listOf(1f, 1.15f, 1.3f, 1.5f)
+    /** Normal print up to the largest the phone offers in its settings, twice the size from Android 14 on. */
+    private val scales = listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)
 
     @Before fun longTitles() {
         val today = LocalDate.now()
@@ -74,7 +74,10 @@ class WidgetSizeTest {
      * comes next over the long buttons with "File", only closer together. Android takes at most 16 layouts.
      */
     @Test fun twoLowRowsKeepTheLongButtons() {
-        for (fs in scales) assertTrue("print $fs", AllInOneWidget.sizes(fs).size <= 16)
+        for (fs in scales) {
+            assertTrue("print $fs: ${AllInOneWidget.sizes(fs).size}", AllInOneWidget.sizes(fs).size <= 16)
+            assertTrue("print $fs: ${NextWidget.sizes(fs).size}", NextWidget.sizes(fs).size <= 16)
+        }
         for (fs in listOf(1f, 1.15f, 1.3f)) {
             val look = AllInOneWidget.lookFor(345f, 170f, fs)
             assertTrue("print $fs: $look", look.tall && look.file && look.tight && look.head?.tile == true && look.head?.label == false)
@@ -84,6 +87,33 @@ class WidgetSizeTest {
         // Narrow, without the date tile, it needs a little more.
         assertTrue(AllInOneWidget.lookFor(160f, 170f, 1f).let { it.tall && it.tight && it.head?.tile == false })
         assertTrue(AllInOneWidget.lookFor(160f, 150f, 1f).let { !it.tall && it.head == null })
+    }
+
+    /** In the largest print a small widget still says what comes next and when, a little smaller, and not cut short. */
+    @Test fun theLargestPrintStillSaysWhen() {
+        val soon = listOf(Plan.Upcoming(next.first().entry.copy(title = "Zahnarzt"), next.first().start))
+        val c = printed(2f)
+        val d = c.resources.displayMetrics.density
+        fun whenOf(rv: RemoteViews, w: Float, h: Float): TextView {
+            val v = rv.apply(c, null)
+            v.measure(View.MeasureSpec.makeMeasureSpec((w * d).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((h * d).toInt(), View.MeasureSpec.EXACTLY))
+            v.layout(0, 0, (w * d).toInt(), (h * d).toInt())
+            return v.findViewById(R.id.next_when)
+        }
+        for ((w, h) in listOf(250f to 110f, 250f to 170f, 345f to 160f, 161f to 110f, 161f to 180f)) {
+            val look = NextWidget.lookFor(w, h, 2f)
+            val text = whenOf(NextWidget.views(c, soon, now, look), w, h)
+            assertTrue("${w}x$h: $look", text.isShown || text.visibility == View.VISIBLE)
+            assertTrue("${w}x$h: ${text.text}", text.text.contains("10:00"))
+            assertEquals("${w}x$h: ${text.text}", 0, text.layout.getEllipsisCount(0))
+        }
+        for ((w, h) in listOf(379f to 216f, 379f to 150f, 250f to 216f, 161f to 216f)) {
+            val look = AllInOneWidget.lookFor(w, h, 2f)
+            assertTrue("${w}x$h: $look", look.head != null)
+            val text = whenOf(AllInOneWidget.views(c, soon, now, look), w, h)
+            assertTrue("${w}x$h: ${text.text}", text.text.contains("10:00"))
+            assertEquals("${w}x$h: ${text.text}", 0, text.layout.getEllipsisCount(0))
+        }
     }
 
     @Test fun allInOneFitsEveryStep() {

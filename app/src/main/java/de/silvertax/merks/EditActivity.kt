@@ -71,6 +71,9 @@ class EditActivity : MerksActivity() {
     internal var recognized: Parsed? = null
         private set
 
+    /** A question typed instead of an entry: what Merks has to say to it. */
+    private var answer: Answers.Answer? = null
+
     /** A text that names several appointments ("morgen um 10 Zahnarzt und um 12 Friseur"): all of them; else empty. */
     internal var several: List<Parsed> = emptyList()
         private set
@@ -261,7 +264,9 @@ class EditActivity : MerksActivity() {
     /** The typed text, read like spoken words; the day and time it names fill the rows, unless set by hand. */
     private fun recognize() {
         val typed = text.text.toString().trim()
-        val all = if (typed.isEmpty() || asText) emptyList() else Store.readAllByRules(this, typed, LocalDateTime.now()).filter { it.start != null }
+        // "Was steht morgen an?" is answered below the text; saved all the same, it stays a note.
+        answer = if (typed.isEmpty() || asText || taking != Taking.ANYTHING || whenChanged) null else Answers.to(this, typed)
+        val all = if (typed.isEmpty() || asText || answer != null) emptyList() else Store.readAllByRules(this, typed, LocalDateTime.now()).filter { it.start != null }
         several = all.takeIf { it.size > 1 && !whenChanged }.orEmpty()
         recognized = if (several.isEmpty()) all.firstOrNull() else null
         if (!whenChanged) {
@@ -386,7 +391,9 @@ class EditActivity : MerksActivity() {
             text = overlap
             visibility = if (overlap == null) View.GONE else View.VISIBLE
         }
+        val said = answer
         val note = when {
+            said != null -> said.text
             several.isNotEmpty() -> resources.getQuantityString(R.plurals.write_several, several.size, several.size) +
                 severalAsSaved().joinToString("") { p -> "\n• " + listOfNotNull(p.title, Format.understood(this, p, System.currentTimeMillis())).joinToString(" · ") }
             // A series moves as a whole: the day chosen is its next date.
@@ -400,6 +407,12 @@ class EditActivity : MerksActivity() {
         findViewById<TextView>(R.id.edit_note).apply {
             this.text = note
             visibility = if (note == null) View.GONE else View.VISIBLE
+            // What will be saved, or an answer, is there to be read, not a hint in small print.
+            val look = android.util.TypedValue()
+            val large = said != null || several.isNotEmpty()
+            theme.resolveAttribute(if (large) com.google.android.material.R.attr.textAppearanceBodyLarge else com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
+            setTextColor(MaterialColors.getColor(this, if (large) com.google.android.material.R.attr.colorOnSurface else com.google.android.material.R.attr.colorOnSurfaceVariant))
         }
     }
 
