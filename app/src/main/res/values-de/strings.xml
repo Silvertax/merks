@@ -90,9 +90,18 @@
     <string name="edit_no_date">Kein Tag</string>
     <string name="edit_no_time">Ohne Uhrzeit (ganztägig)</string>
     <string name="edit_remove_time">Uhrzeit entfernen</string>
+    <string name="edit_end">Bis</string>
+    <string name="edit_no_end">Ohne Ende</string>
+    <string name="edit_one_day">Nur an diesem Tag</string>
+    <string name="edit_end_change">Ändern …</string>
+    <string name="edit_remind">Erinnern</string>
+    <string name="edit_remind_default">Wie eingestellt: %1$s</string>
+    <string name="edit_remind_as_set">Wie eingestellt</string>
+    <string name="edit_remind_on_time">zur Uhrzeit</string>
     <string name="edit_save">Speichern</string>
     <string name="edit_empty">Bitte einen Text eingeben.</string>
     <string name="edit_repeat">Wiederholen</string>
+    <string name="edit_repeat_end">Ende festlegen …</string>
     <string name="repeat_never">Nie</string>
     <string name="edit_series_day">Der gewählte Tag ist das nächste Mal, die Serie geht von dort aus weiter.</string>
     <string name="edit_note_hint">Mit einem Tag wird aus der Notiz ein Termin.</string>
@@ -137,6 +146,9 @@
     <string name="settings_updates_hint">Fragt bei GitHub nach der neuesten Version: bei jedem Öffnen der App (wenn unten eingeschaltet) oder wenn du auf den Knopf tippst. Installiert wird erst, wenn du auf „Jetzt aktualisieren“ tippst. Dabei werden keine persönlichen Daten gesendet.</string>
     <string name="update_later">Später</string>
     <string name="update_banner">Version %1$s ist da.</string>
+    <string name="remind_banner_off">Merks darf keine Erinnerungen zeigen. Du würdest nicht merken, wenn etwas ansteht.</string>
+    <string name="remind_banner_late">Erinnerungen können zu spät kommen: Das Handy lässt Merks nicht auf die Minute klingeln.</string>
+    <string name="remind_banner_on">Einschalten</string>
     <string name="settings_auto_updates">Beim Öffnen nach Updates suchen</string>
 
 
@@ -252,9 +264,20 @@
     <string name="photo_save">In den Kalender eintragen</string>
     <string name="photo_retake">Nochmal fotografieren</string>
     <string name="photo_by_hand">Datum selbst wählen</string>
+    <string name="photo_birthday_by_hand">Geburtstag selbst schreiben</string>
+    <plurals name="photo_found_birthdays">
+        <item quantity="one">Diesen Geburtstag habe ich gefunden. Bitte kurz prüfen:</item>
+        <item quantity="other">%1$d Geburtstage gefunden. Bitte kurz prüfen:</item>
+    </plurals>
+    <plurals name="photo_known_some">
+        <item quantity="one">%1$d davon steht schon in Merks.</item>
+        <item quantity="other">%1$d davon stehen schon in Merks.</item>
+    </plurals>
     <string name="photo_show_text">Gelesenen Text zeigen</string>
     <string name="photo_text_title">Text auf dem Foto</string>
     <string name="photo_no_date">Kein Datum gefunden</string>
+    <string name="photo_no_birthday">Kein Geburtstag gefunden</string>
+    <string name="photo_tip_birthdays">Merks sucht in jeder Zeile einen Namen und einen Tag, z. B. „Anna 12. April“.</string>
     <string name="photo_no_text">Kein Text zu erkennen</string>
     <string name="photo_tip">Tipp: Handy ruhig halten, so nah, dass der Text das Bild füllt, und bei gutem Licht fotografieren.</string>
     <string name="photo_tip_handwriting">Handschrift kann das Handy ohne KI kaum lesen.</string>
@@ -263,6 +286,9 @@
     <string name="photo_ocr_failed">Das Lesen von Text klappt auf diesem Handy leider nicht.</string>
     <string name="photo_pick_one">Bitte mindestens einen Termin anhaken.</string>
     <string name="photo_change">Datum oder Uhrzeit ändern</string>
+    <string name="photo_change_text">Text ändern</string>
+    <string name="photo_change_when">Tag und Uhrzeit ändern</string>
+    <string name="photo_known">Steht schon in Merks</string>
     <string name="photo_all_day">ganztägig</string>
     <string name="photo_until">bis %1$s</string>
     <string name="photo_by_ai">Von der KI gelesen.</string>
@@ -330,6 +356,8 @@
     <string name="leads_none">Keine Erinnerung</string>
     <string name="reminds">Erinnert %1$s</string>
     <string name="reminds_not">Erinnert nicht</string>
+    <string name="next_reminder">Nächste Erinnerung: %1$s</string>
+    <string name="reminders_off">Erinnerungen sind auf diesem Handy ausgeschaltet</string>
     <string name="own_calendar_leave_title">Aus dem Kalender nehmen?</string>
     <string name="own_calendar_leave_yes">Aus dem Kalender nehmen</string>
     <string name="own_calendar_leave_no">Im Kalender lassen</string>
@@ -360,6 +388,7 @@
     <string name="untitled_appointment">Termin</string>
     <string name="saved_appointment_own">Termin gemerkt</string>
     <string name="photo_save_own">Eintragen</string>
+    <string name="photo_save_birthdays">Geburtstage speichern</string>
     <plurals name="own_calendar_leave_text">
         <item quantity="one">Merks hat %d Termin in den Kalender des Handys eingetragen. Soll er dort raus? Sonst kann der Kalender noch zusätzlich erinnern. In Merks bleibt er.</item>
         <item quantity="other">Merks hat %d Termine in den Kalender des Handys eingetragen. Sollen sie dort raus? Sonst kann der Kalender noch zusätzlich erinnern. In Merks bleiben sie.</item>
@@ -391,6 +420,7 @@
     <string name="from_file">Aus Bild oder Datei</string>
     <string name="photo_title_file">Termin aus Datei</string>
     <string name="photo_title_text">Termin aus Text</string>
+    <string name="photo_title_birthdays">Geburtstage aus einer Liste</string>
     <string name="photo_reading_file">Ich lese die Datei …</string>
     <string name="photo_reading_text">Ich lese den Text …</string>
     <string name="photo_pick_other">Andere Datei wählen</string>
@@ -406,6 +436,7 @@
     <string name="section_this_week">Diese Woche</string>
     <string name="section_next_week">Nächste Woche</string>
     <string name="section_later">Später</string>
+    <string name="section_later_in">Später im %1$s</string>
     <string name="section_notes">Notizen</string>
     <string name="section_done">Erledigt</string>
     <string name="section_backup">Sichern</string>
@@ -437,8 +468,26 @@
     <string name="settings_mascot_widget">Auch auf dem „Sprechen“-Knopf der Widgets</string>
     <string name="note_done">Erledigt: „%1$s“ entfernen</string>
     <string name="note_taken_off">„%1$s“ entfernt</string>
+    <string name="ticked_off">Erledigt: %1$s</string>
+    <string name="deleted">Gelöscht: %1$s</string>
+    <string name="left_out">%1$s fällt aus: %2$s</string>
+    <string name="delete_series_title">„%1$s“ löschen?</string>
+    <string name="delete_one_date">Nur %1$s</string>
+    <string name="delete_series">Die ganze Serie</string>
+    <string name="gone_title">Im Kalender gelöscht</string>
+    <string name="gone_text">%1$s\n\nAuch aus Merks entfernen?</string>
+    <string name="gone_remove">Entfernen</string>
+    <string name="gone_keep">Behalten</string>
     <string name="edit_empty_delete">Kein Text mehr da. Diesen Eintrag löschen?</string>
     <string name="edit_keep">Behalten</string>
+    <string name="edit_unsaved_title">Noch nicht gespeichert</string>
+    <string name="edit_unsaved_text">Soll das Eingegebene gespeichert werden?</string>
+    <string name="photo_unsaved_text">Soll das Gefundene gespeichert werden?</string>
+    <string name="edit_discard">Verwerfen</string>
+    <plurals name="write_several">
+        <item quantity="one">Das wird %1$d Eintrag:</item>
+        <item quantity="other">Das werden %1$d Einträge:</item>
+    </plurals>
     <string name="write">Selbst schreiben</string>
     <string name="write_title">Selbst schreiben</string>
     <string name="write_what">Was?</string>
@@ -485,6 +534,8 @@
     <string name="photo_reading_screen">Ich lese den Bildschirm …</string>
     <string name="photo_tip_screen">Merks liest, was beim Drücken auf dem Bildschirm stand. War der Termin nicht ganz zu sehen, scrolle hin und drücke noch einmal lange auf die Leiste.</string>
     <string name="photo_text_title_screen">Text auf dem Bildschirm</string>
+    <string name="photo_copy">Kopieren</string>
+    <string name="photo_copied">Kopiert</string>
     <string name="screen_unreadable">Der Bildschirm ließ sich nicht lesen. Manche Apps, etwa die der Bank, lassen keine Bilder von ihrem Bildschirm zu.</string>
     <string name="read_from_screen">Vom Bildschirm gelesen: „%1$s“</string>
     <string name="settings_screen">Termine vom Bildschirm</string>
@@ -534,6 +585,7 @@
     <string name="notes_sample_2">Rezept für Apfelkuchen aufheben</string>
     <!-- Adding in the notes and birthdays tabs, making a birthday of an entry -->
     <string name="birthday_of">Geburtstag %1$s</string>
+    <string name="turning">wird %1$d</string>
     <string name="birthday_new_hint">Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar“</string>
     <string name="birthday_not_understood">Wessen Geburtstag, und wann?</string>
     <string name="write_note_title">Neue Notiz</string>
@@ -551,6 +603,8 @@
     <!-- A photo kept as a note -->
     <string name="photo_as_note">Als Notiz speichern</string>
     <string name="photo_as_note_instead">Stattdessen als Notiz speichern</string>
+    <string name="photo_back_to_dates">Zurück zu den gefundenen Terminen</string>
+    <string name="photo_as_dates_instead">Stattdessen als Termin eintragen</string>
     <string name="photo_note_label">Wird als Notiz gespeichert. Kürz den Text ruhig auf das, was du brauchst.</string>
     <string name="photo_note_text">Text</string>
     <string name="photo_note_title">Notiz vom Foto</string>

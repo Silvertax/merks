@@ -53,7 +53,8 @@ class MainActivity : MerksActivity() {
     private var shownDay: java.time.LocalDate? = null
     private val tick = object : Runnable {
         override fun run() {
-            if (java.time.LocalDate.now() != shownDay) reload() else adapter.notifyDataSetChanged()
+            // Also what is over by now leaves the top.
+            reload()
             ticker.postDelayed(this, 60_000L)
         }
     }
@@ -65,21 +66,45 @@ class MainActivity : MerksActivity() {
     private lateinit var tabs: TabLayout
     private lateinit var widgets: WidgetPicker
 
+    // What has to be said (reminders switched off, a new version), and the place for it at the top of the list.
+    private lateinit var notices: View
+    private lateinit var noticeHead: android.widget.FrameLayout
+
+    /**
+     * Whether a line of the list holds the title beside the time: not with large print or on a small phone,
+     * where the time goes below it. In widths of a letter, so to say: the room divided by the size of the print.
+     */
+    private val wideLines by lazy {
+        val c = resources.configuration
+        val list = if (sideways) c.screenWidthDp * 3 / 5 else c.screenWidthDp
+        // "10:00 AM" is wider than "10:00".
+        list / c.fontScale >= (if (Lang.isGerman(this) || android.text.format.DateFormat.is24HourFormat(this)) 330 else 360)
+    }
+
+    /** Held sideways, with the buttons beside the list (see layout-w560dp-land). */
+    private val sideways get() = resources.configuration.let { it.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && it.screenWidthDp >= 560 }
+
     // When the list was left: something added meanwhile (spoken, from a widget) is shown in its tab.
     private var leftAt = Long.MAX_VALUE
 
-    // A note tapped in the notes widget: opened once the list is there.
+    // An entry tapped in the notes widget or on its reminder, or open when the screen was turned: opened once the list is there.
     private var openEntry: Long? = null
+
+    /** The entry whose details are open. */
+    private var shownEntry: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        val slot = findViewById<ViewGroup>(R.id.notices_slot)
+        notices = layoutInflater.inflate(R.layout.main_notices, slot, false).also { slot.addView(it) }
+        noticeHead = android.widget.FrameLayout(this)
         list = findViewById(R.id.list)
         empty = findViewById(R.id.empty)
         list.adapter = adapter
         tab = savedInstanceState?.getString(STATE_TAB)?.let { name -> Tab.entries.find { it.name == name } }
             ?: tabFrom(intent) ?: Tab.AGENDA
-        if (savedInstanceState == null) openEntry = entryFrom(intent)
+        openEntry = if (savedInstanceState == null) entryFrom(intent) else savedInstanceState.getLong(STATE_ENTRY, -1L).takeIf { it > 0 }
         tabs = findViewById(R.id.tabs)
         setUpTabs()
 
@@ -87,9 +112,10 @@ class MainActivity : MerksActivity() {
         findViewById<View>(R.id.speak).setOnClickListener {
             startActivity(RecordActivity.takingIntent(this, taking()))
         }
-        // From the notes tab, what is read is kept as a note (a receipt, a slip), dates or not.
+        // From the notes tab, what is read is kept as a note (a receipt, a slip), dates or not; from the
+        // birthdays tab as birthdays (a list of them).
         findViewById<View>(R.id.photo).setOnClickListener {
-            startActivity(Intent(this, PhotoActivity::class.java).apply { if (tab == Tab.NOTES) putExtra(Taking.EXTRA, Taking.NOTE.name) })
+            startActivity(Intent(this, PhotoActivity::class.java).putExtra(Taking.EXTRA, taking().name))
         }
         // Typed instead of spoken: what, and when.
         findViewById<View>(R.id.write).setOnClickListener {
@@ -98,7 +124,7 @@ class MainActivity : MerksActivity() {
         // A picture someone sent, a PDF, a calendar file: read like a photo.
         findViewById<View>(R.id.empty_import).setOnClickListener { startActivity(SettingsActivity.importIntent(this)) }
         findViewById<View>(R.id.from_file).setOnClickListener {
-            startActivity(PhotoActivity.pickIntent(this).apply { if (tab == Tab.NOTES) putExtra(Taking.EXTRA, Taking.NOTE.name) })
+            startActivity(PhotoActivity.pickIntent(this).putExtra(Taking.EXTRA, taking().name))
         }
         findViewById<View>(R.id.settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -109,6 +135,9 @@ class MainActivity : MerksActivity() {
         if (savedInstanceState == null && intent?.action == ACTION_WRITE) startActivity(EditActivity.newIntent(this))
         tones = Appearance.tones(this)
         if (tones.size > 1) mixButtons()
+        Fit.alike(listOf(findViewById(R.id.photo), findViewById(R.id.write), findViewById(R.id.from_file)))
+        // Today's date before the logo, where there is not room for both: beside the list in large print.
+        findViewById<View>(R.id.logo).visibility = if (sideways && resources.configuration.let { it.screenWidthDp * 2 / 5 / it.fontScale } < 260) View.GONE else View.VISIBLE
         // Everything that is coming up as a text, e.g. for the family chat.
         // From the notes or the birthdays tab: those.
         findViewById<View>(R.id.share).setOnClickListener {
@@ -147,16 +176,55 @@ class MainActivity : MerksActivity() {
         showOpenEntry()
     }
 
-    /** A note tapped in the notes widget: its details, as if tapped here. */
+    /** The entry asked for (from the notes widget, a reminder): its details, as if tapped here, in the tab it is in. */
     private fun showOpenEntry() {
         val id = openEntry ?: return
         openEntry = null
-        entries.find { it.id == id }?.let { details(it) }
+        val e = all.find { it.id == id } ?: return
+        if (entries.none { it.id == id }) {
+            select(tabOf(e, System.currentTimeMillis(), ZoneId.systemDefault()))
+            reload()
+        }
+        entries.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { list.setSelection(it + list.headerViewsCount) }
+        details(e)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_TAB, tab.name)
+        shownEntry?.let { outState.putLong(STATE_ENTRY, it) }
+    }
+
+    // A swipe to the side over the list goes to the next tab.
+    private val swipe by lazy {
+        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(from: android.view.MotionEvent?, to: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val dx = to.rawX - (from ?: return false).rawX
+                val dy = to.rawY - from.rawY
+                val far = 72 * resources.displayMetrics.density
+                if (kotlin.math.abs(dx) < far || kotlin.math.abs(dx) < 2 * kotlin.math.abs(dy)) return false
+                val next = Tab.entries.getOrNull(tab.ordinal + if (dx < 0) 1 else -1) ?: return false
+                tabs.getTabAt(next.ordinal)?.select()
+                return true
+            }
+        })
+    }
+    private var swiping = false
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            val over = if (entries.isEmpty()) empty else list
+            val at = android.graphics.Rect().also { over.getGlobalVisibleRect(it) }
+            swiping = tabs.visibility == View.VISIBLE && over.isShown && at.contains(ev.rawX.toInt(), ev.rawY.toInt())
+        }
+        if (swiping && swipe.onTouchEvent(ev)) {
+            // The finger went to another tab: what it started on is not tapped.
+            val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     /** The three tabs: symbol, how many, name; the number beside the symbol, as a count. */
@@ -167,22 +235,33 @@ class MainActivity : MerksActivity() {
         val ink = states(selected, other)
         val pill = states(selected, MaterialColors.getColor(tabs, M.attr.colorSurfaceContainerHighest))
         val pillText = states(MaterialColors.getColor(tabs, M.attr.colorOnPrimary), other)
+        // The symbol and its number grow a little with large print, as far as there is room for them.
+        val grow = resources.configuration.fontScale.coerceIn(1f, 1.35f) * resources.displayMetrics.density
         for (t in Tab.entries) {
             val view = layoutInflater.inflate(R.layout.tab_main, tabs, false)
+            view.findViewById<View>(R.id.tab_top).updateLayoutParams { height = (24 * grow).toInt() }
             view.findViewById<ImageView>(R.id.tab_icon).apply {
                 setImageResource(tabIcon(t))
                 imageTintList = ink
+                updateLayoutParams {
+                    width = (24 * grow).toInt()
+                    height = width
+                }
             }
             view.findViewById<TextView>(R.id.tab_label).apply {
                 setText(tabName(t))
                 setTextColor(ink)
             }
             view.findViewById<TextView>(R.id.tab_count).apply {
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 12 * grow)
+                minWidth = (20 * grow).toInt()
+                updateLayoutParams { height = (20 * grow).toInt() }
                 backgroundTintList = pill
                 setTextColor(pillText)
             }
             tabs.addTab(tabs.newTab().setCustomView(view).setTag(t).setContentDescription(tabName(t)), t == tab)
         }
+        Fit.alike(Tab.entries.map { tabs.getTabAt(it.ordinal)!!.customView!!.findViewById(R.id.tab_label) })
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(chosen: TabLayout.Tab) {
                 val t = chosen.tag as? Tab ?: return
@@ -261,20 +340,124 @@ class MainActivity : MerksActivity() {
         // Opening the app looks for a new version; the notice shows what was found, even offline.
         showUpdate()
         Updater.checkNow(this) { runOnUiThread { if (!isDestroyed) showUpdate() } }
+        // What was changed in the phone's calendar meanwhile comes along.
+        Upkeep.onChange = onChange
+        Upkeep.lookAtCalendar(this)
     }
+
+    /** Entries changed in the background (the calendar, a reminder made up for): shown right away. */
+    private val onChange: () -> Unit = { if (!isDestroyed) reload() }
+
+    override fun onStop() {
+        if (Upkeep.onChange === onChange) Upkeep.onChange = null
+        super.onStop()
+    }
+
+    /**
+     * Reminders that cannot be seen or come late, said where it is noticed, with the way to switch them on:
+     * otherwise one waits for them in vain. "Later" puts it off for a week. While it shows, the notice about
+     * an update waits.
+     */
+    private fun showReminderTrouble() {
+        val off = !Scheduler.canRemind(this)
+        val late = !off && !Scheduler.exact(this)
+        val now = System.currentTimeMillis()
+        val banner = findViewById<View>(R.id.remind_banner)
+        val waiting = (off || late) && Prefs.askedPermissions(this) && !Prefs.reminderTroubleLater(this, now) &&
+            all.any { !it.done && Plan.nextTrigger(it, now, Prefs.leads(this), ZoneId.systemDefault()) != null }
+        banner.visibility = if (waiting) View.VISIBLE else View.GONE
+        if (!waiting) return
+        findViewById<View>(R.id.update_banner).visibility = View.GONE
+        findViewById<TextView>(R.id.remind_banner_text).setText(if (off) R.string.remind_banner_off else R.string.remind_banner_late)
+        findViewById<View>(R.id.remind_on).setOnClickListener { if (off) allowReminders() else allowExact() }
+        findViewById<View>(R.id.remind_later).setOnClickListener {
+            Prefs.setReminderTroubleLater(this, System.currentTimeMillis())
+            banner.visibility = View.GONE
+            showUpdate()
+        }
+    }
+
+    /** Android's own question while it still asks, else the page of its settings. */
+    private fun allowReminders() {
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            shouldShowRequestPermissionRationale(permission)
+        ) {
+            requestPermissions(arrayOf(permission), 2)
+            return
+        }
+        openSettings(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+    }
+
+    private fun allowExact() {
+        if (Build.VERSION.SDK_INT < 31) return
+        openSettings(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun openSettings(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
+        }
+    }
+
+    // The question about what was deleted in the phone's calendar; one at a time.
+    private var goneDialog: androidx.appcompat.app.AlertDialog? = null
+
+    /** Deleted in the phone's calendar: gone here too, or kept? Until answered it stays, and reminds. */
+    private fun askAboutGone() {
+        val gone = all.filter { it.calendarState == CalendarSync.GONE }
+        if (gone.isEmpty() || goneDialog?.isShowing == true || shownEntry != null) return
+        val names = gone.joinToString("\n") { "• " + it.title + ", " + Format.whenText(this, it, starts[it.id]) }
+        fun answer(remove: Boolean) {
+            for (e in gone) if (remove) Store.remove(this, e) else Db(this).setCalendar(e.id, null, null)
+            reload()
+        }
+        goneDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.gone_title)
+            .setMessage(getString(R.string.gone_text, names))
+            .setPositiveButton(R.string.gone_remove) { _, _ -> answer(true) }
+            .setNegativeButton(R.string.gone_keep) { _, _ -> answer(false) }
+            .setOnCancelListener { answer(false) }
+            .show()
+    }
+
+    private fun snack(text: CharSequence) = com.google.android.material.snackbar.Snackbar
+        .make(findViewById(android.R.id.content), text, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+        // Above the big buttons, not over them.
+        .setAnchorView(R.id.buttons)
 
     /** "Version … is out": "Update now" goes on in the settings, where the download is shown; "Later" waits a day. */
     private fun showUpdate() {
         val banner = findViewById<View>(R.id.update_banner)
         val info = Updater.pending(this)
-        banner.visibility = if (info == null) View.GONE else View.VISIBLE
+        banner.visibility = if (info == null || findViewById<View>(R.id.remind_banner).visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        placeNotices()
         if (info == null) return
         findViewById<TextView>(R.id.update_banner_text).text = getString(R.string.update_banner, info.tag.removePrefix("v"))
         findViewById<View>(R.id.update_now).setOnClickListener { startActivity(SettingsActivity.updateIntent(this, info)) }
         findViewById<View>(R.id.update_later).setOnClickListener {
             Prefs.setUpdateLater(this, info.tag)
             banner.visibility = View.GONE
+            placeNotices()
         }
+    }
+
+    /**
+     * Puts the notices at the top of the list, so they scroll with it and take no room from it on a small
+     * screen; above the welcome while there is nothing in the list.
+     */
+    private fun placeNotices() {
+        val any = listOf(R.id.remind_banner, R.id.update_banner).any { notices.findViewById<View>(it).visibility == View.VISIBLE }
+        val inList = any && entries.isNotEmpty()
+        val place = if (inList) noticeHead else findViewById<ViewGroup>(R.id.notices_slot)
+        if (notices.parent !== place) {
+            (notices.parent as? ViewGroup)?.removeView(notices)
+            place.addView(notices)
+        }
+        if (inList && list.headerViewsCount == 0) list.addHeaderView(noticeHead, null, false)
+        if (!inList && list.headerViewsCount > 0) list.removeHeaderView(noticeHead)
     }
 
     override fun onResume() {
@@ -282,8 +465,11 @@ class MainActivity : MerksActivity() {
         reload()
         showOpenEntry()
         Glance.refresh(this)
-        // Only until a widget is on the home screen; then it waits in the settings, out of the way.
-        findViewById<View>(R.id.add_widget).visibility = if (WidgetPicker.anyPlaced(this)) View.GONE else View.VISIBLE
+        // Only until a widget is on the home screen; then it waits in the settings, out of the way. There
+        // too when the list needs the room: on a small screen or with large print.
+        val roomy = resources.configuration.let { it.screenHeightDp / it.fontScale >= 640 }
+        findViewById<View>(R.id.add_widget).visibility =
+            if (WidgetPicker.anyPlaced(this) || !(roomy || all.isEmpty())) View.GONE else View.VISIBLE
         ticker.postDelayed(tick, 60_000L)
     }
 
@@ -343,16 +529,21 @@ class MainActivity : MerksActivity() {
                 // a time that is near comes before an all-day entry that has begun). Then the rest, and
                 // what is ticked off but not over yet.
                 hero = Plan.nextUp(upcoming, now, zone, limit = 1).firstOrNull()?.entry
-                val rest = upcoming.filter { it.id != hero?.id }
-                entries = listOfNotNull(hero) + rest + all.filter { it.done && it.start != null && Plan.inAgenda(it, now, zone) }
+                // What rang and is not ticked off yet comes right after it, before the rest of the day.
+                val (over, rest) = upcoming.filter { it.id != hero?.id }.partition { Plan.isOver(it, now, zone) }
+                val (rang, missed) = over.partition { it.kind == Kind.REMINDER }
+                entries = listOfNotNull(hero) + rang + missed + rest + all.filter { it.done && it.start != null && Plan.inAgenda(it, now, zone) }
                 // A heading where a new part of the list begins: today, tomorrow, this week, next week,
                 // later, ticked off. So a date further away is seen to be further away. Only with two
                 // parts or more; the card for what comes next has its own, and the one after it always gets one.
                 val firstDay = java.time.temporal.WeekFields.of(Lang.locale(this)).firstDayOfWeek
                 val sections = entries.map { Plan.section(it, starts[it.id], now, zone, firstDay) }
                 val from = if (hero != null) 1 else 0
-                heads = if (hero == null && sections.distinct().size < 2) emptyMap() else
-                    sections.withIndex().filter { (i, s) -> i >= from && (i == from || sections[i - 1] != s) }.associate { (i, s) -> i to sectionName(s) }
+                val today = LocalDate.now(zone)
+                // What is far ahead goes by its months, as among the birthdays.
+                val names = sections.mapIndexed { i, s -> if (s == Plan.Section.LATER) laterName(starts[entries[i].id]!!, today, zone) else sectionName(s) }
+                heads = if (hero == null && names.distinct().size < 2) emptyMap() else
+                    names.withIndex().filter { (i, s) -> i >= from && (i == from || names[i - 1] != s) }.associate { (i, s) -> i to s }
             }
             // Newest first, as they were said; no headings.
             Tab.NOTES -> entries = notes
@@ -372,6 +563,16 @@ class MainActivity : MerksActivity() {
         showEmpty()
         showMascot()
         list.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        showReminderTrouble()
+        placeNotices()
+        askAboutGone()
+    }
+
+    /** "Später im Dezember", "Januar 2027": the heading for what is further away than next week. */
+    private fun laterName(start: Long, today: LocalDate, zone: ZoneId): String {
+        val day = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
+        val month = Format.monthHeading(this, day, withYear = day.year != today.year)
+        return if (day.year == today.year && day.month == today.month) getString(R.string.section_later_in, month) else month
     }
 
     /**
@@ -448,7 +649,7 @@ class MainActivity : MerksActivity() {
         val start = starts[e.id]
         v.findViewById<TextView>(R.id.entry_title).text = e.title
         v.findViewById<TextView>(R.id.entry_when).apply {
-            text = start?.let { Format.whenText(this@MainActivity, e, it) }
+            text = start?.let { listOfNotNull(Format.whenText(this@MainActivity, e, it), Format.turning(this@MainActivity, e, it)).joinToString(" · ") }
             visibility = if (start == null) View.GONE else View.VISIBLE
         }
         v.findViewById<TextView>(R.id.entry_about).apply {
@@ -459,6 +660,21 @@ class MainActivity : MerksActivity() {
                 Kind.NOTE -> R.drawable.ic_note
             }
             withIcon(this, icon)
+        }
+        // When it rings next, so nobody has to wonder; and when it cannot.
+        v.findViewById<TextView>(R.id.entry_reminder).apply {
+            val at = Plan.nextTrigger(e, System.currentTimeMillis(), Prefs.leads(this@MainActivity), ZoneId.systemDefault())
+            val quiet = !Scheduler.canRemind(this@MainActivity)
+            text = when {
+                e.done || e.kind == Kind.NOTE -> null
+                at != null && quiet -> getString(R.string.reminders_off)
+                at != null -> getString(R.string.next_reminder, Format.dueText(this@MainActivity, e.copy(allDay = false), at, System.currentTimeMillis()))
+                e.remind?.isEmpty() == true || (e.kind == Kind.APPOINTMENT && e.remind == null && Prefs.leads(this@MainActivity).isEmpty()) -> getString(R.string.reminds_not)
+                else -> null
+            }
+            visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            if (at != null && quiet) setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorError))
+            withIcon(this, R.drawable.ic_bell)
         }
         // Another appointment at the same time, so a double booking is noticed.
         val overlap = if (e.done || start == null) null else
@@ -492,8 +708,7 @@ class MainActivity : MerksActivity() {
         action(R.id.birthday_entry) {
             val birthday = Store.makeBirthday(this, e)
             reload()
-            com.google.android.material.snackbar.Snackbar
-                .make(findViewById(android.R.id.content), getString(R.string.made_birthday, birthday.title), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+            snack(getString(R.string.made_birthday, birthday.title))
                 .setAction(R.string.show_birthdays) {
                     select(Tab.BIRTHDAYS)
                     reload()
@@ -501,10 +716,7 @@ class MainActivity : MerksActivity() {
                 .show()
         }
         action(R.id.share_entry) { Share.send(this, Share.line(this, e, start)) }
-        action(R.id.delete_entry) {
-            Store.remove(this, e)
-            reload()
-        }
+        action(R.id.delete_entry) { delete(e) }
         // A note on its own can join one of the coming appointments instead, a birthday too (the present).
         val attachTo = coming.filter { it.kind != Kind.NOTE && it.id != e.id }
         v.findViewById<com.google.android.material.button.MaterialButton>(R.id.note_entry).apply {
@@ -521,16 +733,60 @@ class MainActivity : MerksActivity() {
             visibility = if (e.start != null && e.repeat == null) View.VISIBLE else View.GONE
             setText(if (e.done) R.string.mark_open else R.string.action_done)
         }
-        action(R.id.done_entry) {
-            val db = Db(this)
-            db.setDone(e.id, !e.done)
-            db.setSnooze(e.id, null)
-            Scheduler.dismiss(this, e.id)
-            db.get(e.id)?.let { Scheduler.schedule(this, it) }
-            Glance.refresh(this)
-            reload()
+        action(R.id.done_entry) { tick(e, !e.done) }
+        shownEntry = e.id
+        sheet.setOnDismissListener {
+            shownEntry = null
+            if (!isChangingConfigurations && !isFinishing) askAboutGone()
         }
         sheet.show()
+    }
+
+    /** Ticks [e] off, or opens it again. */
+    private fun tick(e: Entry, done: Boolean) {
+        val db = Db(this)
+        db.setDone(e.id, done)
+        db.setSnooze(e.id, null)
+        Scheduler.dismiss(this, e.id)
+        db.get(e.id)?.let { Scheduler.schedule(this, it) }
+        Glance.refresh(this)
+        reload()
+    }
+
+    /** Deletes [e], with a moment to bring it back; of a series, only its next date if that is what is meant. */
+    private fun delete(e: Entry) {
+        fun all() {
+            Store.remove(this, e)
+            reload()
+            snack(getString(R.string.deleted, e.title)).setAction(R.string.undo) {
+                Store.bringBack(this, e)
+                reload()
+            }.show()
+        }
+        val start = starts[e.id]
+        // A birthday is not called off for a year.
+        if (e.repeat == null || start == null || Plan.isBirthday(e)) {
+            all()
+            return
+        }
+        val day = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.delete_series_title, e.title))
+            .setItems(arrayOf(getString(R.string.delete_one_date, Format.dayText(this, day)), getString(R.string.delete_series))) { _, which ->
+                if (which == 1) {
+                    all()
+                } else {
+                    val before = Db(this).get(e.id) ?: return@setItems
+                    val after = Store.leaveOut(this, before, day)
+                    reload()
+                    snack(getString(R.string.left_out, e.title, Format.dayText(this, day))).setAction(R.string.undo) {
+                        Store.restore(this, Db(this).get(after.id) ?: after, before)
+                        reload()
+                    }.show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /** [view] with a small [icon] in front, at the size of its line and in the colour of its text. */
@@ -578,14 +834,18 @@ class MainActivity : MerksActivity() {
     private fun takeOff(note: Entry) {
         Store.remove(this, note)
         reload()
-        com.google.android.material.snackbar.Snackbar
-            .make(findViewById(android.R.id.content), getString(R.string.note_taken_off, note.title), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+        snack(getString(R.string.note_taken_off, note.title))
             .setAction(R.string.undo) {
-                Db(this).insert(note)
-                Glance.refresh(this)
+                Store.bringBack(this, note)
                 reload()
             }
             .show()
+    }
+
+    /** Ticks off a reminder that rang, right on its card, with the same moment. */
+    private fun tickOff(e: Entry) {
+        tick(e, done = true)
+        snack(getString(R.string.ticked_off, e.title)).setAction(R.string.undo) { tick(e, done = false) }.show()
     }
 
     /** A note spoken on its own goes with one of the coming appointments, e.g. what to bring there. */
@@ -606,6 +866,15 @@ class MainActivity : MerksActivity() {
             .show()
     }
 
+    /** A card of the list; the time stands beside the title, or below it where the lines are short. */
+    private fun newRow(parent: ViewGroup): View = layoutInflater.inflate(R.layout.item_entry, parent, false).also { v ->
+        if (wideLines) return@also
+        val time = v.findViewById<View>(R.id.entry_time)
+        (time.parent as ViewGroup).removeView(time)
+        time.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = 0 }
+        v.findViewById<ViewGroup>(R.id.texts).addView(time, 1)
+    }
+
     private val adapter = object : BaseAdapter() {
         override fun getCount() = entries.size
         override fun getItem(position: Int) = entries[position]
@@ -613,14 +882,15 @@ class MainActivity : MerksActivity() {
         override fun getItemId(position: Int) = entries.getOrNull(position)?.id ?: -1L
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val v = convertView ?: layoutInflater.inflate(R.layout.item_entry, parent, false)
+            val v = convertView ?: newRow(parent)
             val e = entries[position]
             v.findViewById<TextView>(R.id.section).apply {
                 val head = heads[position]
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, head != null)
                 text = head
                 visibility = if (head == null) View.GONE else View.VISIBLE
                 // The very first heading sits close under the top.
-                setPadding(paddingLeft, if (position == 0) 0 else (12 * resources.displayMetrics.density).toInt(), paddingRight, paddingBottom)
+                setPadding(paddingLeft, if (position == 0 && list.headerViewsCount == 0) 0 else (12 * resources.displayMetrics.density).toInt(), paddingRight, paddingBottom)
             }
             val card = v.findViewById<com.google.android.material.card.MaterialCardView>(R.id.card)
             card.setOnClickListener { details(e) }
@@ -639,13 +909,15 @@ class MainActivity : MerksActivity() {
             }
             v.findViewById<TextView>(R.id.title).apply {
                 text = e.title
+                // A note is all text: more of it is read right here.
+                maxLines = if (e.start == null) 6 else 3
                 val look = android.util.TypedValue()
                 theme.resolveAttribute(if (isHero) M.attr.textAppearanceTitleLarge else M.attr.textAppearanceTitleMedium, look, true)
                 androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
                 setTextColor(MaterialColors.getColor(this, M.attr.colorOnSurface))
             }
             // The time large beside it; the line below only says what the tile, the time and the heading do not.
-            val clock = start?.takeIf { !e.allDay && !e.done }?.let { Format.startClock(this@MainActivity, it) }
+            val clock = start?.takeIf { !e.allDay && !e.done }?.let { if (wideLines) Format.startClock(this@MainActivity, it) else Format.clocks(this@MainActivity, e, it) }
             v.findViewById<TextView>(R.id.entry_time).apply {
                 text = clock
                 visibility = if (clock == null) View.GONE else View.VISIBLE
@@ -656,7 +928,7 @@ class MainActivity : MerksActivity() {
                 // Among the birthdays, which all come back every year: how long until it is there.
                 val birthday = tab == Tab.BIRTHDAYS && start != null
                 val line = android.text.SpannableStringBuilder(
-                    capital(if (birthday) Format.countdown(this@MainActivity, e, start!!, System.currentTimeMillis()) else Format.cardLine(this@MainActivity, e, start)),
+                    capital(if (birthday) listOfNotNull(Format.countdown(this@MainActivity, e, start!!, System.currentTimeMillis()), Format.turning(this@MainActivity, e, start)).joinToString(" · ") else Format.cardLine(this@MainActivity, e, start, endShown = !wideLines)),
                 )
                 if (e.repeat != null && !e.done && !birthday) {
                     val repeat = Format.repeatText(this@MainActivity, e.repeat, start ?: e.start ?: 0L)
@@ -733,11 +1005,13 @@ class MainActivity : MerksActivity() {
                 setCompoundDrawablesRelative(icon, null, null, null)
             }
             // What has no date, the notes, goes with one tap, as an appointment goes by itself once it is over.
+            // So does a reminder that rang.
             v.findViewById<View>(R.id.note_done).apply {
                 val plain = e.start == null && !e.done
-                visibility = if (plain) View.VISIBLE else View.GONE
+                val rang = e.kind == Kind.REMINDER && Plan.isOver(e, System.currentTimeMillis(), ZoneId.systemDefault())
+                visibility = if (plain || rang) View.VISIBLE else View.GONE
                 contentDescription = getString(R.string.note_done, e.title)
-                setOnClickListener { if (plain) takeOff(e) }
+                setOnClickListener { if (plain) takeOff(e) else if (rang) tickOff(e) }
             }
             card.alpha = if (e.done) 0.6f else 1f
             return v
@@ -755,6 +1029,7 @@ class MainActivity : MerksActivity() {
         const val EXTRA_ENTRY = "de.silvertax.merks.extra.ENTRY"
 
         private const val STATE_TAB = "tab"
+        private const val STATE_ENTRY = "entry"
 
         /**
          * The list on tab [t], e.g. from a widget. Already open on top: it switches there; else it opens

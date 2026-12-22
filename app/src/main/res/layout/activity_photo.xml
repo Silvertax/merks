@@ -22,122 +22,128 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- Reading, nothing found, saved: a message with the buttons that fit. -->
-        <LinearLayout
+        <!-- Reading, nothing found, saved: a message with the buttons that fit; it scrolls where it is too much. -->
+        <ScrollView
             android:id="@+id/message"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:paddingHorizontal="24dp"
-            android:paddingBottom="16dp">
+            android:fillViewport="true">
 
-            <ImageView
-                android:id="@+id/message_icon"
-                android:layout_width="112dp"
-                android:layout_height="112dp"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/circle_bg"
-                android:backgroundTint="?attr/colorPrimary"
-                android:importantForAccessibility="no"
-                android:padding="28dp"
-                android:src="@drawable/ic_camera"
-                app:tint="?attr/colorOnPrimary" />
-
-            <TextView
-                android:id="@+id/status"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:gravity="center"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                android:textColor="?attr/colorOnSurface" />
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="24dp"
+                android:paddingBottom="16dp">
 
-            <com.google.android.material.progressindicator.LinearProgressIndicator
-                android:id="@+id/progress"
-                android:layout_width="200dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:indeterminate="true"
-                android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/message_icon"
+                    android:layout_width="@dimen/round_icon"
+                    android:layout_height="@dimen/round_icon"
+                    android:layout_marginTop="@dimen/round_icon_top"
+                    android:background="@drawable/circle_bg"
+                    android:backgroundTint="?attr/colorPrimary"
+                    android:importantForAccessibility="no"
+                    android:padding="@dimen/round_icon_padding"
+                    android:src="@drawable/ic_camera"
+                    app:tint="?attr/colorOnPrimary" />
 
-            <ScrollView
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="12dp"
-                android:layout_weight="1">
+                <TextView
+                    android:id="@+id/status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:gravity="center"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progress"
+                    android:layout_width="200dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:indeterminate="true"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/detail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="16dp"
                     android:gravity="center"
                     android:lineSpacingMultiplier="1.15"
                     android:textAppearance="?attr/textAppearanceTitleMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
-            </ScrollView>
 
-            <Button
-                android:id="@+id/retake"
-                style="@style/Widget.Merks.Button.Big"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/photo_retake"
-                android:visibility="gone"
-                app:icon="@drawable/ic_camera" />
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
 
-            <!-- Read, but no date in it (a receipt, a slip): kept as a note instead. -->
-            <Button
-                android:id="@+id/as_note"
-                style="@style/Widget.Merks.Button.Big.Tonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/photo_as_note"
-                android:visibility="gone"
-                app:icon="@drawable/ic_note"
-                app:iconGravity="textStart"
-                app:iconPadding="12dp"
-                app:iconSize="28dp" />
+                <Button
+                    android:id="@+id/retake"
+                    style="@style/Widget.Merks.Button.Big"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/photo_retake"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_camera" />
 
-            <Button
-                android:id="@+id/by_hand"
-                style="@style/Widget.Merks.Button.Big.Tonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/photo_by_hand"
-                android:visibility="gone" />
+                <!-- Read, but no date in it (a receipt, a slip): kept as a note instead. -->
+                <Button
+                    android:id="@+id/as_note"
+                    style="@style/Widget.Merks.Button.Big.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/photo_as_note"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_note"
+                    app:iconGravity="textStart"
+                    app:iconPadding="12dp"
+                    app:iconSize="28dp" />
 
-            <Button
-                android:id="@+id/done"
-                style="@style/Widget.Merks.Button.Big.Tonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/done"
-                android:visibility="gone" />
+                <Button
+                    android:id="@+id/by_hand"
+                    style="@style/Widget.Merks.Button.Big.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/photo_by_hand"
+                    android:visibility="gone" />
 
-            <Button
-                android:id="@+id/show_text"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:minHeight="52dp"
-                android:text="@string/photo_show_text"
-                android:visibility="gone" />
+                <Button
+                    android:id="@+id/done"
+                    style="@style/Widget.Merks.Button.Big.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/done"
+                    android:visibility="gone" />
 
-            <Button
-                android:id="@+id/undo"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:minHeight="56dp"
-                android:text="@string/undo"
-                android:visibility="gone" />
-        </LinearLayout>
+                <Button
+                    android:id="@+id/show_text"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:minHeight="52dp"
+                    android:text="@string/photo_show_text"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/undo"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:minHeight="56dp"
+                    android:text="@string/undo"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </ScrollView>
 
         <!-- What was found, to check and change before it goes into the calendar. -->
         <LinearLayout

@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.updateLayoutParams
 import de.silvertax.merks.parse.Kind
 
 /**
@@ -62,6 +63,8 @@ class RecordActivity : MerksActivity() {
     private lateinit var change: Button
     private lateinit var note: Button
     private lateinit var pulse: View
+    private lateinit var mic: android.widget.ImageView
+    private lateinit var words: android.widget.ScrollView
     private lateinit var mascot: MascotView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +87,9 @@ class RecordActivity : MerksActivity() {
         done = findViewById(R.id.done)
         undo = findViewById(R.id.undo)
         pulse = findViewById(R.id.pulse)
+        mic = findViewById(R.id.mic)
+        words = findViewById(R.id.words)
+        fitMicrophone()
         mascot = findViewById(R.id.mascot)
         mascot.mascot = Prefs.mascot(this)
 
@@ -110,6 +116,39 @@ class RecordActivity : MerksActivity() {
         undo.setOnClickListener { takeBack() }
 
         start(intent)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitMicrophone()
+    }
+
+    /** On the full screen: the microphone smaller where the window is low, so the words stay in sight. */
+    private fun fitMicrophone() {
+        if (compact) return
+        val height = resources.configuration.screenHeightDp
+        val frame = if (height >= 720) 200 else if (height >= 480) 140 else 96
+        fun size(v: View, dp: Int) = v.updateLayoutParams {
+            width = (dp * resources.displayMetrics.density).toInt()
+            this.height = width
+        }
+        val circle = frame * 62 / 100
+        val inside = (circle * 0.26f * resources.displayMetrics.density).toInt()
+        size(findViewById(R.id.mic_frame), frame)
+        size(pulse, frame * 67 / 100)
+        size(mic, circle)
+        mic.setPadding(inside, inside, inside, inside)
+        findViewById<View>(R.id.mic_frame).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = ((if (height >= 720) 40 else 0) * resources.displayMetrics.density).toInt()
+        }
+    }
+
+    /** While speaking, the latest words stay in sight, however much was said before. */
+    private fun followWords() {
+        words.post {
+            if (compact && spoken.layout != null) spoken.bringPointIntoView(spoken.length())
+            words.getChildAt(0)?.let { words.scrollTo(0, maxOf(0, it.height - words.height)) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -324,8 +363,10 @@ class RecordActivity : MerksActivity() {
             fail(getString(R.string.err_no_recognizer))
             return
         }
+        mic.setImageResource(R.drawable.ic_mic)
         status.setText(R.string.listening)
         spoken.text = ""
+        words.scrollTo(0, 0)
         // When changing or adding a note, say what for and what to say.
         detail.text = noteFor?.let { getString(R.string.note_hint, it.title) }
             ?: changing?.let { getString(R.string.edit_hint, it.title) }
@@ -511,6 +552,7 @@ class RecordActivity : MerksActivity() {
                 speakingAgain()
                 spoken.text = said.text
                 showUnderstood()
+                followWords()
             }
         }
 
@@ -690,6 +732,13 @@ class RecordActivity : MerksActivity() {
         }
     }
 
+    /** Saved, seen at a glance: a tick in place of the microphone. */
+    private fun showSaved() {
+        mic.setImageResource(R.drawable.ic_check)
+        words.scrollTo(0, 0)
+        mascot.cheer()
+    }
+
     /** Several at once: all of them listed, with one "Undo" for all. */
     private fun confirmAll(entries: List<Entry>) {
         saved = null
@@ -699,7 +748,7 @@ class RecordActivity : MerksActivity() {
         taking = Taking.ANYTHING
         status.text = resources.getQuantityString(R.plurals.saved_several, entries.size, entries.size)
         spoken.text = ""
-        mascot.cheer()
+        showSaved()
         detail.text = entries.joinToString("\n") { Format.oneLine(this, it) }
         tell(status.text.toString(), detail.text.toString())
         show(done, undo)
@@ -772,7 +821,7 @@ class RecordActivity : MerksActivity() {
             },
         )
         spoken.text = e.title
-        mascot.cheer()
+        showSaved()
         // With another appointment at the same time, or a time that is over, said right away, in the colour of a warning.
         detail.text = when (how) {
             Scheduler.Confirm.NOTED -> Store.tidyNote(added.orEmpty())
@@ -800,10 +849,7 @@ class RecordActivity : MerksActivity() {
 
     /** Closes by itself after a while: longer with more to read, and as long as the phone is set to for people who need more time. */
     private fun closeLater(entries: Int) {
-        val time = 8000 + 2000 * (entries - 1).coerceIn(0, 10)
-        val wanted = if (android.os.Build.VERSION.SDK_INT < 29) time else getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-            .getRecommendedTimeoutMillis(time, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS)
-        handler.postDelayed({ finish() }, wanted.toLong())
+        handler.postDelayed({ finish() }, readingTime(8000 + 2000 * (entries - 1).coerceIn(0, 10)))
     }
 
     override fun onDestroy() {

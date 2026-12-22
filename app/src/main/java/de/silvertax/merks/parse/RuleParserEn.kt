@@ -452,7 +452,7 @@ object RuleParserEn {
 
         val nextYear = w.take(dNextYear) != null
         fun dayMonth(d: Int, mo: Int, y: Int?): LocalDate? = try {
-            if (y != null) LocalDate.of(if (y < 100) 2000 + y else y, mo, d)
+            if (y != null) LocalDate.of(BirthdayReader.fullYear(y, today), mo, d)
             else if (nextYear) LocalDate.of(today.year + 1, mo, d)
             // The next one; February 29 comes in the next leap year.
             else (0..8).asSequence().mapNotNull { runCatching { LocalDate.of(today.year + it, mo, d) }.getOrNull() }.firstOrNull { !it.isBefore(today) }

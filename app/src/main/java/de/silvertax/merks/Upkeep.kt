@@ -13,6 +13,10 @@ object Upkeep {
     @Volatile
     var onChange: (() -> Unit)? = null
 
+    /** Off in tests, which look themselves: nothing changes behind their back. */
+    @Volatile
+    internal var byItself = true
+
     fun start(ctx: Context) {
         val app = ctx.applicationContext
         Thread({ run(app) }, "upkeep").start()
@@ -29,6 +33,7 @@ object Upkeep {
 
     /** Looks for changes in the phone's calendar only, e.g. each time the list is opened. */
     fun lookAtCalendar(ctx: Context) {
+        if (!byItself) return
         val app = ctx.applicationContext
         Thread({ if (step { CalendarSync.run(app) }) changed() }, "calendar").start()
     }

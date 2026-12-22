@@ -43,6 +43,9 @@ object Yearly {
      */
     fun mentionsDay(title: String): Boolean = words(title).any { it in days }
 
+    /** Whether it is about a birthday, not a wedding day or another such day. */
+    fun isBirthday(title: String): Boolean = words(title).any { it in setOf("geburtstag", "birthday", "bday") }
+
     /** Words that only joined the sentence, left at the front once its day was taken out ("Am 12. Mai hat Peter Geburtstag"). */
     private val leading = setOf("hat", "ist", "der", "die", "das", "am", "has", "is", "the", "on", "it's", "it’s", "its")
 
@@ -57,6 +60,18 @@ object Yearly {
         while (words.size > 1 && bare(words.last()) in trailing) words = words.dropLast(1)
         return words.joinToString(" ").replaceFirstChar { it.uppercase() }
     }
+
+    // "Opa hat Geburtstag", "Mia ist geboren", "Grandpa has his birthday", "Mia was born": whose day it is.
+    private val whose = listOf(
+        Regex("^(.+?)\\s+(?:hat|feiert)\\s+(?:(?:heute|dann|immer|seinen|ihren)\\s+)*geburtstag$", RegexOption.IGNORE_CASE),
+        Regex("^geburtstag\\s+hat\\s+(.+)$", RegexOption.IGNORE_CASE),
+        Regex("^(.+?)\\s+(?:(?:ist|wurde)\\s+)?geb(?:oren)?\\.?$", RegexOption.IGNORE_CASE),
+        Regex("^(.+?)\\s+has\\s+(?:(?:a|his|her)\\s+)?birthday$", RegexOption.IGNORE_CASE),
+        Regex("^(.+?)\\s+(?:(?:was|is)\\s+)?born$", RegexOption.IGNORE_CASE),
+    )
+
+    /** The name alone, from a sentence that says someone has birthday then; else [title] as it is. */
+    fun whose(title: String): String = whose.firstNotNullOfOrNull { it.find(title.trim())?.groupValues?.get(1) }?.trim() ?: title
 
     /** Whether [title] names such a day itself, so the entry repeats yearly. */
     fun isDay(title: String): Boolean {

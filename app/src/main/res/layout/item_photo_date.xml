@@ -72,6 +72,15 @@
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
+
+            <!-- What to know before it is saved: in Merks already, or another appointment then. -->
+            <TextView
+                android:id="@+id/date_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:visibility="gone" />
         </LinearLayout>
 
         <ImageButton

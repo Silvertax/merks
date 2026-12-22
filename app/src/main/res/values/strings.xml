@@ -92,9 +92,18 @@
     <string name="edit_no_date">No day</string>
     <string name="edit_no_time">No time (all day)</string>
     <string name="edit_remove_time">Remove the time</string>
+    <string name="edit_end">Ends</string>
+    <string name="edit_no_end">No end set</string>
+    <string name="edit_one_day">Only this day</string>
+    <string name="edit_end_change">Change …</string>
+    <string name="edit_remind">Reminder</string>
+    <string name="edit_remind_default">As in the settings: %1$s</string>
+    <string name="edit_remind_as_set">As in the settings</string>
+    <string name="edit_remind_on_time">at that time</string>
     <string name="edit_save">Save</string>
     <string name="edit_empty">Please enter a text.</string>
     <string name="edit_repeat">Repeat</string>
+    <string name="edit_repeat_end">Set an end …</string>
     <string name="repeat_never">Never</string>
     <string name="edit_series_day">The day you choose is the next date; the series goes on from there.</string>
     <string name="edit_note_hint">With a day, the note becomes an appointment.</string>
@@ -139,6 +148,9 @@
     <string name="settings_updates_hint">Asks GitHub for the latest version: whenever you open the app (if switched on below) or when you tap the button. Nothing is installed until you tap “Update now”. No personal data is sent.</string>
     <string name="update_later">Later</string>
     <string name="update_banner">Version %1$s is out.</string>
+    <string name="remind_banner_off">Merks is not allowed to show reminders. You would not notice when something is due.</string>
+    <string name="remind_banner_late">Reminders may come late: the phone does not let Merks ring to the minute.</string>
+    <string name="remind_banner_on">Switch on</string>
     <string name="settings_auto_updates">Look for updates when opening</string>
 
 
@@ -257,9 +269,20 @@
     <string name="photo_save">Add to calendar</string>
     <string name="photo_retake">Take another photo</string>
     <string name="photo_by_hand">Choose the date myself</string>
+    <string name="photo_birthday_by_hand">Type a birthday</string>
+    <plurals name="photo_found_birthdays">
+        <item quantity="one">I found this birthday. Please check:</item>
+        <item quantity="other">I found %1$d birthdays. Please check:</item>
+    </plurals>
+    <plurals name="photo_known_some">
+        <item quantity="one">%1$d of them is in Merks already.</item>
+        <item quantity="other">%1$d of them are in Merks already.</item>
+    </plurals>
     <string name="photo_show_text">Show the text that was read</string>
     <string name="photo_text_title">Text on the photo</string>
     <string name="photo_no_date">No date found</string>
+    <string name="photo_no_birthday">No birthday found</string>
+    <string name="photo_tip_birthdays">Merks looks for a name and a day in each line, e.g. “Anna April 12”.</string>
     <string name="photo_no_text">No text to be read</string>
     <string name="photo_tip">Tip: hold the phone steady, close enough for the text to fill the picture, in good light.</string>
     <string name="photo_tip_handwriting">Without the AI, the phone can hardly read handwriting.</string>
@@ -268,6 +291,9 @@
     <string name="photo_ocr_failed">Reading text does not work on this phone, sorry.</string>
     <string name="photo_pick_one">Please tick at least one date.</string>
     <string name="photo_change">Change date or time</string>
+    <string name="photo_change_text">Change the text</string>
+    <string name="photo_change_when">Change day and time</string>
+    <string name="photo_known">Already in Merks</string>
     <string name="photo_all_day">all day</string>
     <string name="photo_until">until %1$s</string>
     <string name="photo_by_ai">Read by the AI.</string>
@@ -335,6 +361,8 @@
     <string name="leads_none">No reminder</string>
     <string name="reminds">Reminds you %1$s</string>
     <string name="reminds_not">Does not remind you</string>
+    <string name="next_reminder">Next reminder: %1$s</string>
+    <string name="reminders_off">Reminders are switched off on this phone</string>
     <string name="own_calendar_leave_title">Take them out of the calendar?</string>
     <string name="own_calendar_leave_yes">Take them out</string>
     <string name="own_calendar_leave_no">Leave them there</string>
@@ -365,6 +393,7 @@
     <string name="untitled_appointment">Appointment</string>
     <string name="saved_appointment_own">Appointment saved</string>
     <string name="photo_save_own">Save</string>
+    <string name="photo_save_birthdays">Save birthdays</string>
     <plurals name="own_calendar_leave_text">
         <item quantity="one">Merks has put %d appointment into the phone\'s calendar. Take it out there? Otherwise the calendar may remind you as well. It stays in Merks.</item>
         <item quantity="other">Merks has put %d appointments into the phone\'s calendar. Take them out there? Otherwise the calendar may remind you as well. They stay in Merks.</item>
@@ -399,6 +428,7 @@
     <string name="from_file">From a picture or file</string>
     <string name="photo_title_file">Appointment from a file</string>
     <string name="photo_title_text">Appointment from a text</string>
+    <string name="photo_title_birthdays">Birthdays from a list</string>
     <string name="photo_reading_file">Reading the file …</string>
     <string name="photo_reading_text">Reading the text …</string>
     <string name="photo_pick_other">Choose another file</string>
@@ -414,6 +444,7 @@
     <string name="section_this_week">This week</string>
     <string name="section_next_week">Next week</string>
     <string name="section_later">Later</string>
+    <string name="section_later_in">Later in %1$s</string>
     <string name="section_notes">Notes</string>
     <string name="section_done">Ticked off</string>
     <string name="section_backup">Backup</string>
@@ -445,8 +476,26 @@
     <string name="settings_mascot_widget">Also on the “Speak” button of the widgets</string>
     <string name="note_done">Done: remove “%1$s”</string>
     <string name="note_taken_off">“%1$s” removed</string>
+    <string name="ticked_off">Done: %1$s</string>
+    <string name="deleted">Deleted: %1$s</string>
+    <string name="left_out">%1$s is off on %2$s</string>
+    <string name="delete_series_title">Delete “%1$s”?</string>
+    <string name="delete_one_date">Only %1$s</string>
+    <string name="delete_series">The whole series</string>
+    <string name="gone_title">Deleted in the calendar</string>
+    <string name="gone_text">%1$s\n\nRemove from Merks as well?</string>
+    <string name="gone_remove">Remove</string>
+    <string name="gone_keep">Keep</string>
     <string name="edit_empty_delete">No text left. Delete this entry?</string>
     <string name="edit_keep">Keep it</string>
+    <string name="edit_unsaved_title">Not saved yet</string>
+    <string name="edit_unsaved_text">Save what you entered?</string>
+    <string name="photo_unsaved_text">Save what was found?</string>
+    <string name="edit_discard">Discard</string>
+    <plurals name="write_several">
+        <item quantity="one">This becomes %1$d entry:</item>
+        <item quantity="other">This becomes %1$d entries:</item>
+    </plurals>
     <string name="write">Type it in</string>
     <string name="write_title">Type it in</string>
     <string name="write_what">What?</string>
@@ -493,6 +542,8 @@
     <string name="photo_reading_screen">Reading the screen …</string>
     <string name="photo_tip_screen">Merks reads what was on the screen when you pressed. If the appointment was not all there, scroll to it and press and hold the bar again.</string>
     <string name="photo_text_title_screen">Text on the screen</string>
+    <string name="photo_copy">Copy</string>
+    <string name="photo_copied">Copied</string>
     <string name="screen_unreadable">The screen could not be read. Some apps, such as banking apps, keep their screen out of pictures.</string>
     <string name="read_from_screen">Read from the screen: “%1$s”</string>
     <string name="settings_screen">Appointments from the screen</string>
@@ -542,6 +593,7 @@
     <string name="notes_sample_2">Keep the apple pie recipe</string>
     <!-- Adding in the notes and birthdays tabs, making a birthday of an entry -->
     <string name="birthday_of">%1$s’s birthday</string>
+    <string name="turning">turns %1$d</string>
     <string name="birthday_new_hint">Say whose birthday it is and when, e.g. “Ronny on February 14”</string>
     <string name="birthday_not_understood">Whose birthday, and when?</string>
     <string name="write_note_title">New note</string>
@@ -559,6 +611,8 @@
     <!-- A photo kept as a note -->
     <string name="photo_as_note">Save as a note</string>
     <string name="photo_as_note_instead">Save as a note instead</string>
+    <string name="photo_back_to_dates">Back to the dates found</string>
+    <string name="photo_as_dates_instead">Save as an appointment instead</string>
     <string name="photo_note_label">Saved as a note. Cut the text down to what you need, if you like.</string>
     <string name="photo_note_text">Text</string>
     <string name="photo_note_title">Note from a photo</string>

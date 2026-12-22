@@ -15,6 +15,7 @@ import androidx.annotation.VisibleForTesting
 import com.googlecode.tesseract.android.TessBaseAPI
 import de.silvertax.merks.parse.AiParser
 import de.silvertax.merks.parse.AiPhotoResult
+import de.silvertax.merks.parse.BirthdayReader
 import de.silvertax.merks.parse.IcsReader
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.OcrWord
@@ -75,6 +76,9 @@ object PhotoScan {
 
         fun aiText(key: String, model: String, text: String, now: LocalDateTime, zone: ZoneId): AiPhotoResult
 
+        /** The AI's reading of a list of birthdays. */
+        fun aiBirthdays(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime): AiPhotoResult = AiPhotoResult(null, null)
+
         /** The first [max] pages of the PDF in [file] as pictures in [dir]; empty when it cannot be opened. */
         fun pages(file: File, dir: File, maxSide: Int, max: Int): List<File>
 
@@ -115,9 +119,10 @@ object PhotoScan {
     /**
      * Reads what came in: files of any kind (pictures, PDFs, calendar files, texts) and a [text]
      * shared on its own. A calendar file says exactly what it holds and goes first; then pictures
-     * and pages; then texts. Throws [Unreadable] when nothing could be opened at all.
+     * and pages; then texts. Throws [Unreadable] when nothing could be opened at all. With [birthdays]
+     * what is read is a list of birthdays, not appointments.
      */
-    fun readAll(ctx: Context, files: List<File>, text: String?): PhotoFind {
+    fun readAll(ctx: Context, files: List<File>, text: String?, birthdays: Boolean = false): PhotoFind {
         val contents = files.associateWith { runCatching { contentOf(it) }.getOrNull() }
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
@@ -128,14 +133,14 @@ object PhotoScan {
         val pictures = contents.filterValues { it == Content.PICTURE || it == Content.PDF }.keys.toList()
         if (pictures.isNotEmpty()) {
             val read = try {
-                read(ctx, pictures)
+                read(ctx, pictures, birthdays = birthdays)
             } catch (e: Unreadable) {
                 if (texts.isEmpty()) throw e
                 null
             }
             if (read != null && (read.dates.isNotEmpty() || texts.isEmpty())) return read
         }
-        if (texts.isNotEmpty()) return readText(ctx, texts.joinToString("\n\n"))
+        if (texts.isNotEmpty()) return texts.joinToString("\n\n").let { if (birthdays) birthdaysIn(it, now) else readText(ctx, it) }
         if (calendars.isNotEmpty()) return merged(calendars)
         throw Unreadable(R.string.photo_file_unreadable)
     }
@@ -147,7 +152,7 @@ object PhotoScan {
     }
 
     /** Reads the photo in [file]. */
-    fun read(ctx: Context, file: File): PhotoFind = read(ctx, listOf(file))
+    fun read(ctx: Context, file: File, birthdays: Boolean = false): PhotoFind = read(ctx, listOf(file), birthdays = birthdays)
 
     /** Reads the picture of the screen in [file], as the phone passes it on a long press on the bar at the bottom. */
     fun readScreen(ctx: Context, file: File): PhotoFind = read(ctx, listOf(file), screen = true)
@@ -156,9 +161,10 @@ object PhotoScan {
      * Reads the pictures in [files]: photos and the pages of PDFs. Throws [Unreadable] when nothing
      * can be opened or the phone cannot read text; otherwise returns what was found, possibly
      * without any date. A picture of the screen ([screen], or a screenshot passed on) is read without
-     * the bars at its top and bottom, and by the rules for what screens show.
+     * the bars at its top and bottom, and by the rules for what screens show. With [birthdays] it is a
+     * list of birthdays.
      */
-    fun read(ctx: Context, files: List<File>, screen: Boolean = false): PhotoFind {
+    fun read(ctx: Context, files: List<File>, screen: Boolean = false, birthdays: Boolean = false): PhotoFind {
         val pictures = files.flatMap { f ->
             if (runCatching { contentOf(f) }.getOrNull() == Content.PDF) {
                 parts.pages(f, File(f.parentFile, f.name + "-pages").apply { mkdirs() }, READ_SIDE, MAX_PAGES)
@@ -182,6 +188,7 @@ object PhotoScan {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
         val small = lazy { pictures.mapNotNull { f -> open(f)?.let { b -> jpeg(b, AI_SIDE).also { done(b) } } } }
+        if (birthdays) return birthdays(ctx, pictures, ::open, ::done, small, now)
         val ai = Store.askAi(ctx) { key, model -> parts.ai(key, model, small.value, now, zone, asScreen) }?.find
         if (ai != null && ai.dates.isNotEmpty()) return marked(ctx, ai, pictures, ::open, ::done, now)
         // The AI saw no date (or could not be asked): the phone has a look of its own.
@@ -194,6 +201,30 @@ object PhotoScan {
         }
         // Neither saw a date: the AI's reading, with the phone's text for showing it or keeping it as a note.
         return if (offline.dates.isEmpty() && ai != null) ai.copy(text = ai.text.ifBlank { offline.text }) else offline
+    }
+
+    private fun birthdaysIn(text: String, now: LocalDateTime): PhotoFind =
+        PhotoFind("", null, BirthdayReader.read(text, now.toLocalDate()), text.trim())
+
+    /**
+     * The birthdays on [pictures]: with a key the AI writes the list down, else the phone reads it both
+     * ways. Names and days in two columns are mixed by one way and kept apart by the other, so the one that
+     * finds more counts.
+     */
+    private fun birthdays(
+        ctx: Context, pictures: List<File>, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, small: Lazy<List<ByteArray>>, now: LocalDateTime,
+    ): PhotoFind {
+        val ai = Store.askAi(ctx) { key, model -> parts.aiBirthdays(key, model, small.value, now) }?.find
+        if (ai != null && ai.dates.isNotEmpty()) return ai
+        val german = Lang.isGerman(ctx)
+        return try {
+            fun text(pass: Int) = pictures.mapNotNull { f -> open(f)?.let { b -> parts.text(ctx, b, german, pass).also { done(b) } } }.joinToString("\n")
+            val upright = listOf(1, 2).map { birthdaysIn(text(it), now) }.sortedByDescending { it.text.length }.maxByOrNull { it.dates.size }!!
+            if (upright.dates.isNotEmpty() || pictures.size != 1 || plainWords(upright.text)) return upright
+            turned(pictures[0], open, done) { b, _ -> birthdaysIn(parts.text(ctx, b, german, 1), now) } ?: upright
+        } catch (e: Throwable) {
+            throw Unreadable(R.string.photo_ocr_failed)
+        }
     }
 
     private fun offline(ctx: Context, pictures: List<File>, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, now: LocalDateTime, screen: Boolean): PhotoFind {
@@ -220,7 +251,11 @@ object PhotoScan {
         }
         // A screen is always upright.
         if (upright.dates.isNotEmpty() || pictures.size != 1 || screen || plainWords(text)) return upright
-        return turned(ctx, pictures[0], open, done, german, now) ?: upright
+        return turned(pictures[0], open, done) { b, openTurned ->
+            val turnedText = parts.text(ctx, b, german, 1)
+            val plan = if (PlanReader.looksLikePlan(turnedText)) plan(ctx, pictures[0], turnedText, openTurned, done, german, now) else null
+            plan?.copy(text = turnedText) ?: PhotoReader.read(turnedText, now)
+        } ?: upright
     }
 
     /**
@@ -239,16 +274,16 @@ object PhotoScan {
      * are read, and no date. Turned a quarter each way and then half, it is read as the upright photo
      * was, until a turn shows a date. Null when none does.
      */
-    private fun turned(ctx: Context, file: File, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, german: Boolean, now: LocalDateTime): PhotoFind? {
+    private fun turned(file: File, open: (File) -> Bitmap?, done: (Bitmap) -> Unit, find: (Bitmap, (File) -> Bitmap?) -> PhotoFind): PhotoFind? {
         for (degrees in listOf(90f, 270f, 180f)) {
             fun openTurned(f: File): Bitmap? = open(f)?.let { b ->
                 val t = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(degrees) }, true)
                 if (t !== b) done(b)
                 t
             }
-            val text = openTurned(file)?.let { b -> parts.text(ctx, b, german, 1).also { done(b) } } ?: return null
-            val plan = if (PlanReader.looksLikePlan(text)) plan(ctx, file, text, ::openTurned, done, german, now) else null
-            val found = plan?.copy(text = text) ?: PhotoReader.read(text, now)
+            val picture = openTurned(file) ?: return null
+            val found = find(picture, ::openTurned)
+            done(picture)
             if (found.dates.isNotEmpty()) return found
         }
         return null
@@ -481,6 +516,9 @@ object PhotoScan {
 
         override fun aiText(key: String, model: String, text: String, now: LocalDateTime, zone: ZoneId): AiPhotoResult =
             AiParser.readText(key, model, text, now, zone)
+
+        override fun aiBirthdays(key: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime): AiPhotoResult =
+            AiParser.readBirthdays(key, model, jpegs, now)
 
         // The heights of the bars are none of Android's public resources: found by their names.
         @SuppressLint("DiscouragedApi")

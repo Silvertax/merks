@@ -139,6 +139,12 @@ abstract class MerksActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
     }
 
+    /** How long something that goes by itself stays: [ms], or longer for people who set their phone so because they need more time. */
+    protected fun readingTime(ms: Int): Long =
+        if (Build.VERSION.SDK_INT < 29) ms.toLong() else getSystemService(android.view.accessibility.AccessibilityManager::class.java).getRecommendedTimeoutMillis(
+            ms, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS,
+        ).toLong()
+
     override fun onResume() {
         super.onResume()
         if (followsOledChanges && (wantsOled() != oledShown || Appearance.colourKey(this) != colourShown)) recreate()

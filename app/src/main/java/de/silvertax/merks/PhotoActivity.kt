@@ -96,7 +96,10 @@ class PhotoActivity : MerksActivity() {
         // Android ended the app while the camera was open: the model is new, the saved state is not.
         if (model.stage == PhotoModel.Stage.START && savedInstanceState != null) model.restore(savedInstanceState)
         setContentView(R.layout.activity_photo)
-        findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
+        findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { leave() }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = leave()
+        })
 
         message = findViewById(R.id.message)
         icon = findViewById(R.id.message_icon)
@@ -120,16 +123,23 @@ class PhotoActivity : MerksActivity() {
         retake.setOnClickListener { again() }
         findViewById<View>(R.id.review_retake).setOnClickListener { again() }
         byHand.setOnClickListener {
-            model.editing = -1
-            pickDay(LocalDate.now())
+            if (birthdays) {
+                // Whose it is matters as much as when: typed in one go.
+                startActivity(EditActivity.newIntent(this, Taking.BIRTHDAY))
+                finish()
+            } else {
+                model.editing = -1
+                pickDay(LocalDate.now())
+            }
         }
         done.setOnClickListener { finish() }
         showText.setOnClickListener { showRead() }
         findViewById<View>(R.id.review_show_text).setOnClickListener { showRead() }
         undo.setOnClickListener { undoAll() }
         // What was read kept as a note instead, e.g. a postal receipt: nothing to put in a calendar.
-        asNote.setOnClickListener { model.toNote(); show() }
-        findViewById<View>(R.id.review_as_note).setOnClickListener { model.toNote(); show() }
+        asNote.setOnClickListener { toNote() }
+        // From the dates to a note, and from the note back to the dates.
+        findViewById<View>(R.id.review_as_note).setOnClickListener { if (model.stage == PhotoModel.Stage.NOTE) toDates() else toNote() }
         findViewById<Button>(R.id.save).apply {
             // With Merks as the calendar, nothing goes into the phone's calendar.
             if (Prefs.ownCalendar(this@PhotoActivity)) setText(R.string.photo_save_own)
@@ -163,6 +173,45 @@ class PhotoActivity : MerksActivity() {
         model.save(outState)
     }
 
+    /** From the birthdays tab: what is read is a list of birthdays. */
+    private val birthdays get() = model.taking == Taking.BIRTHDAY
+
+    private fun toNote() {
+        keepTyped()
+        model.toNote()
+        show()
+    }
+
+    private fun toDates() {
+        keepTyped()
+        model.toDates()
+        show()
+    }
+
+    /** What is in the fields, for when this side comes back. */
+    private fun keepTyped() {
+        if (model.filled) model.typed[model.stage] = titleText.text.toString() to noteText.text.toString()
+    }
+
+    /**
+     * Back, or the arrow at the top: from the note to the dates it was chosen instead of; else out, but
+     * what was found and not saved is asked about first, as it looks as if it were in already.
+     */
+    private fun leave() {
+        val stage = model.stage
+        when {
+            stage == PhotoModel.Stage.NOTE && model.insteadOfDates -> toDates()
+            stage == PhotoModel.Stage.REVIEW || stage == PhotoModel.Stage.NOTE -> MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.edit_unsaved_title)
+                .setMessage(R.string.photo_unsaved_text)
+                .setPositiveButton(R.string.edit_save) { _, _ -> if (stage == PhotoModel.Stage.NOTE) saveNote() else saveAll() }
+                .setNegativeButton(R.string.edit_discard) { _, _ -> finish() }
+                .setNeutralButton(android.R.string.cancel, null)
+                .show()
+            else -> finish()
+        }
+    }
+
     override fun onDestroy() {
         model.onDone = null
         handler.removeCallbacksAndMessages(null)
@@ -171,8 +220,8 @@ class PhotoActivity : MerksActivity() {
 
     /** What this screen was opened for: something passed on from another app, picking a file, or the camera. */
     private fun begin() {
-        // From the notes tab: what is read becomes a note.
-        if (Taking.from(intent.getStringExtra(Taking.EXTRA)) == Taking.NOTE) model.taking = Taking.NOTE
+        // From the notes tab: what is read becomes a note; from the birthdays tab, birthdays.
+        model.taking = Taking.from(intent.getStringExtra(Taking.EXTRA))
         val (uris, text) = passedOn(intent)
         val shared = intent.action in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         when {
@@ -323,6 +372,7 @@ class PhotoActivity : MerksActivity() {
             when {
                 // Kept as a note, or read for one from the notes tab.
                 stage == PhotoModel.Stage.NOTE || (model.taking == Taking.NOTE && stage != PhotoModel.Stage.REVIEW) -> R.string.photo_note_title
+                birthdays -> R.string.photo_title_birthdays
                 model.source == PhotoModel.Source.CAMERA -> R.string.photo_title
                 model.source == PhotoModel.Source.FILE -> R.string.photo_title_file
                 model.source == PhotoModel.Source.TEXT -> R.string.photo_title_text
@@ -330,6 +380,7 @@ class PhotoActivity : MerksActivity() {
             },
         )
         retake.setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
+        byHand.setText(if (birthdays) R.string.photo_birthday_by_hand else R.string.photo_by_hand)
         findViewById<Button>(R.id.review_retake).apply {
             setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
             visibility = if (again) View.VISIBLE else View.GONE
@@ -360,8 +411,8 @@ class PhotoActivity : MerksActivity() {
             }
             PhotoModel.Stage.NOTHING -> {
                 val noText = find == null || (!find.byAi && find.text.isBlank())
-                status.setText(if (noText) R.string.photo_no_text else R.string.photo_no_date)
-                detail.text = when (model.source) {
+                status.setText(if (noText) R.string.photo_no_text else if (birthdays) R.string.photo_no_birthday else R.string.photo_no_date)
+                detail.text = if (birthdays && !noText) getString(R.string.photo_tip_birthdays) else when (model.source) {
                     PhotoModel.Source.CAMERA -> listOfNotNull(
                         getString(R.string.photo_tip),
                         getString(R.string.photo_tip_handwriting).takeIf { Prefs.apiKey(this).isEmpty() },
@@ -387,10 +438,10 @@ class PhotoActivity : MerksActivity() {
                 detail.text = if (note != null) {
                     listOfNotNull(note.title, note.note?.lines()?.firstOrNull()).joinToString("\n")
                 } else {
-                    (listOfNotNull(entries.firstOrNull()?.title) + entries.map { Format.whenText(this, it) }).joinToString("\n")
+                    savedText(entries)
                 }
                 only(done, undo)
-                handler.postDelayed(close, CLOSE_AFTER_MS)
+                handler.postDelayed(close, readingTime(CLOSE_AFTER_MS + 1000 * entries.size.coerceAtMost(20)))
             }
             PhotoModel.Stage.FAILED -> {
                 status.setText(model.failure.takeIf { it != 0 } ?: R.string.photo_unreadable)
@@ -406,6 +457,21 @@ class PhotoActivity : MerksActivity() {
         }
     }
 
+    /** What was saved: its name once when it is the same for all, and each with its day; a double booking last, in the colour of a warning. */
+    private fun savedText(entries: List<Entry>): CharSequence {
+        val same = entries.distinctBy { it.title }.size <= 1
+        val text = android.text.SpannableStringBuilder(
+            if (same) (listOfNotNull(entries.firstOrNull()?.title) + entries.map { Format.whenText(this, it) }).joinToString("\n")
+            else entries.joinToString("\n") { it.title + " · " + Format.whenText(this, it) },
+        )
+        val all = Db(this).all()
+        val color = com.google.android.material.color.MaterialColors.getColor(detail, com.google.android.material.R.attr.colorError)
+        entries.mapNotNull { Store.overlapWarning(this, it, all) }.distinct().take(3).forEach {
+            text.append("\n").append(it, android.text.style.ForegroundColorSpan(color), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return text
+    }
+
     /**
      * The read text as a note: a title and the text worth keeping, both to change before saving. The
      * AI's summary when it gave one, else the lines that are plainly words.
@@ -413,11 +479,12 @@ class PhotoActivity : MerksActivity() {
     private fun fillNote() {
         val f = model.find ?: return
         if (!model.filled) {
-            val text = model.noteText(f)
-            titleText.setText(f.title.ifBlank { PhotoNote.title(f.text) }.ifBlank { getString(R.string.photo_note_title) })
-            noteText.setText(text)
+            val typed = model.typed[PhotoModel.Stage.NOTE]
+            titleText.setText(typed?.first ?: f.title.ifBlank { PhotoNote.title(f.text) }.ifBlank { getString(R.string.photo_note_title) })
+            noteText.setText(typed?.second ?: model.noteText(f))
             model.filled = true
         }
+        findViewById<View>(R.id.photo_note_box).visibility = View.VISIBLE
         label.setText(R.string.photo_note_label)
         titleBox.visibility = View.VISIBLE
         findViewById<View>(R.id.when_label).visibility = View.GONE
@@ -430,7 +497,12 @@ class PhotoActivity : MerksActivity() {
             setText(R.string.photo_save_note)
             setIconResource(R.drawable.ic_note)
         }
-        findViewById<View>(R.id.review_as_note).visibility = View.GONE
+        // Dates were found too: back to them, should it have been a slip of the finger.
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.review_as_note).apply {
+            visibility = if (model.dates.isNotEmpty()) View.VISIBLE else View.GONE
+            setText(if (model.insteadOfDates) R.string.photo_back_to_dates else R.string.photo_as_dates_instead)
+            setIconResource(R.drawable.ic_event)
+        }
         sourceHint.text = if (f.byAi) getString(R.string.photo_by_ai) else ""
         sourceHint.visibility = if (sourceHint.text.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.review_show_text).visibility = if (f.text.isBlank()) View.GONE else View.VISIBLE
@@ -456,15 +528,22 @@ class PhotoActivity : MerksActivity() {
         findViewById<TextInputLayout>(R.id.photo_note_box).hint = getString(R.string.edit_note_field)
         findViewById<com.google.android.material.button.MaterialButton>(R.id.save).apply {
             // With Merks as the calendar, nothing goes into the phone's calendar.
-            setText(if (Prefs.ownCalendar(this@PhotoActivity)) R.string.photo_save_own else R.string.photo_save)
-            setIconResource(R.drawable.ic_event)
+            setText(if (birthdays) R.string.photo_save_birthdays else if (Prefs.ownCalendar(this@PhotoActivity)) R.string.photo_save_own else R.string.photo_save)
+            setIconResource(if (birthdays) R.drawable.ic_cake else R.drawable.ic_event)
         }
         // With dates found, it can still be kept as a note instead.
-        findViewById<View>(R.id.review_as_note).visibility = if (model.noteWorthy(f)) View.VISIBLE else View.GONE
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.review_as_note).apply {
+            visibility = if (model.noteWorthy(f)) View.VISIBLE else View.GONE
+            setText(R.string.photo_as_note_instead)
+            setIconResource(R.drawable.ic_note)
+        }
+        // A birthday needs no note.
+        findViewById<View>(R.id.photo_note_box).visibility = if (birthdays) View.GONE else View.VISIBLE
         // Only the first time: afterwards the fields hold what was typed, also after turning the phone.
         if (!model.filled) {
-            titleText.setText(f.title.ifEmpty { getString(R.string.photo_default_title) })
-            noteText.setText(f.note.orEmpty())
+            val typed = model.typed[PhotoModel.Stage.REVIEW]
+            titleText.setText(typed?.first ?: f.title.ifEmpty { getString(R.string.photo_default_title) })
+            noteText.setText(typed?.second ?: f.note.orEmpty())
             model.filled = true
         }
         // A plan whose own appointments are marked: say why the others are not ticked.
@@ -472,8 +551,10 @@ class PhotoActivity : MerksActivity() {
         // Then only the marked ones are listed, and a button brings the others.
         val folded = marked && !model.showAll
         val shown = if (folded) f.dates.count { it.chosen } else model.dates.size
-        label.text = resources.getQuantityString(
+        val known = model.dates.count { it.known }
+        val found = resources.getQuantityString(
             when {
+                birthdays -> R.plurals.photo_found_birthdays
                 folded -> R.plurals.photo_found_marked_only
                 marked -> R.plurals.photo_found_marked
                 else -> R.plurals.photo_found
@@ -481,6 +562,8 @@ class PhotoActivity : MerksActivity() {
             shown,
             shown,
         )
+        // Photographed before: said on top, and not ticked again.
+        label.text = if (known > 0 && model.dates.size > 1) found + " " + resources.getQuantityString(R.plurals.photo_known_some, known, known) else found
         findViewById<Button>(R.id.more_dates).apply {
             val rest = model.dates.size - shown
             visibility = if (folded) View.VISIBLE else View.GONE
@@ -501,6 +584,7 @@ class PhotoActivity : MerksActivity() {
         sourceHint.visibility = if (sourceHint.text.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.review_show_text).visibility = if (f.text.isBlank()) View.GONE else View.VISIBLE
         rows.removeAllViews()
+        others = Db(this).all()
         fun wasMarked(i: Int) = f.dates.getOrNull(i)?.chosen ?: true
         if (marked && !folded) {
             // All shown: the marked ones stay on top, the others follow under a heading of their own.
@@ -512,6 +596,19 @@ class PhotoActivity : MerksActivity() {
         }
     }
 
+    // What is in Merks already, for the hints beside the dates.
+    private var others: List<Entry> = emptyList()
+
+    /** Beside a date before it is saved: that it is in already, or that something else is at that time. */
+    private fun hint(d: PhotoDate): Pair<String, Boolean>? {
+        if (d.known) return getString(R.string.photo_known) to false
+        val p = d.toParsed("")
+        val zone = java.time.ZoneId.systemDefault()
+        fun millis(t: java.time.LocalDateTime?) = t?.atZone(zone)?.toInstant()?.toEpochMilli()
+        val e = Entry(-1, p.kind, p.title, "", millis(p.start), millis(p.end), p.allDay, null, 0, repeat = p.repeat)
+        return Store.overlapWarning(this, e, others)?.let { it to true }
+    }
+
     private fun row(i: Int, d: PhotoDate): View {
         val v = layoutInflater.inflate(R.layout.item_photo_date, rows, false)
         val several = model.dates.size > 1
@@ -521,9 +618,15 @@ class PhotoActivity : MerksActivity() {
         pick.visibility = if (several) View.VISIBLE else View.GONE
         pick.isChecked = d.chosen
         pick.setOnCheckedChangeListener { _, on -> model.dates[i] = model.dates[i].copy(chosen = on) }
-        v.findViewById<TextView>(R.id.date_day).text = Format.dayText(this, d.day)
+        // Of a birthday the day, and the year when it is that of birth; the weekday then says nothing.
+        v.findViewById<TextView>(R.id.date_day).text = when {
+            !birthdays -> Format.dayText(this, d.day)
+            d.day.isBefore(LocalDate.now()) -> Format.dayOfBirth(this, d.day)
+            else -> Format.dayAndMonth(this, d.day)
+        }
         // From a plan or a calendar file a date can bring its own title and room, and be a series.
-        v.findViewById<TextView>(R.id.date_time).text = listOfNotNull(Format.photoTime(this, d), d.repeat?.let { Format.repeatText(this, it, d.day) }).joinToString(" · ")
+        v.findViewById<TextView>(R.id.date_time).text =
+            listOfNotNull(Format.photoTime(this, d).takeIf { !birthdays }, d.repeat?.let { Format.repeatText(this, it, d.day) }).joinToString(" · ")
         v.findViewById<TextView>(R.id.date_title).apply {
             text = d.title.orEmpty()
             visibility = if (d.title == null) View.GONE else View.VISIBLE
@@ -532,15 +635,64 @@ class PhotoActivity : MerksActivity() {
             text = d.detail.orEmpty()
             visibility = if (d.detail == null) View.GONE else View.VISIBLE
         }
+        val hint = hint(d)
+        v.findViewById<TextView>(R.id.date_hint).apply {
+            text = hint?.first
+            visibility = if (hint == null) View.GONE else View.VISIBLE
+            setTextColor(
+                com.google.android.material.color.MaterialColors.getColor(
+                    this, if (hint?.second == true) com.google.android.material.R.attr.colorError else com.google.android.material.R.attr.colorPrimary,
+                ),
+            )
+        }
         v.findViewById<View>(R.id.date_row).setOnClickListener { if (several) pick.toggle() else change(i) }
         v.findViewById<View>(R.id.date_change).setOnClickListener { change(i) }
         return v
     }
 
-    /** Day first, then the time; leaving the time picker keeps the time as it was. */
+    /** The day and the time; of a date with a name of its own (in a plan, on a list) also the name, as it may be misread. */
     private fun change(i: Int) {
-        model.editing = i
-        pickDay(model.dates.getOrNull(i)?.day ?: LocalDate.now())
+        val d = model.dates.getOrNull(i) ?: return
+        fun whenToo() {
+            model.editing = i
+            pickDay(d.day)
+        }
+        if (d.title == null) {
+            whenToo()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(d.title)
+            .setItems(arrayOf(getString(R.string.photo_change_text), getString(R.string.photo_change_when))) { _, which -> if (which == 0) changeText(i) else whenToo() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun changeText(i: Int) {
+        val field = EditText(this).apply {
+            setText(model.dates.getOrNull(i)?.title.orEmpty())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setSelection(length())
+        }
+        val side = (24 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(this).apply {
+            setPadding(side, side / 3, side, 0)
+            addView(field)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.photo_change_text)
+            .setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ -> named(i, field.text.toString()) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Date [i] goes by [title] from now on; also the way in for tests. */
+    internal fun named(i: Int, title: String) {
+        val d = model.dates.getOrNull(i) ?: return
+        val name = title.trim().ifEmpty { return }
+        model.dates[i] = model.recognised(this, d.copy(title = if (birthdays) Store.birthdayTitle(this, name) else name, chosen = true, known = false))
+        show()
     }
 
     private fun pickDay(shown: LocalDate) {
@@ -557,7 +709,8 @@ class PhotoActivity : MerksActivity() {
             // The picker counts in days of UTC.
             (picked as? Long)?.let {
                 model.pickedDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                pickTime()
+                // A birthday has no time.
+                if (birthdays) setWhen(null) else pickTime()
             }
         }
     }
@@ -600,24 +753,21 @@ class PhotoActivity : MerksActivity() {
             val t = time ?: old.time
             // Moved to another day, a stay keeps its length; a new start keeps the appointment's length.
             val last = if (t == null) old.lastDay?.plusDays(ChronoUnit.DAYS.between(old.day, day)) else null
-            val end = if (t != null && old.time != null && old.end != null) {
-                t.plus(Duration.between(old.time, old.end)).takeIf { it.isAfter(t) }
-            } else {
-                null
-            }
-            model.dates[model.editing] = old.copy(day = day, time = t, end = end, lastDay = last, chosen = true)
+            // Also past midnight, as the clock goes round.
+            val end = if (t != null && old.time != null && old.end != null) t.plus(Duration.between(old.time, old.end)) else null
+            model.dates[model.editing] = model.recognised(this, old.copy(day = day, time = t, end = end, lastDay = last, chosen = true, known = false))
         }
         show()
     }
 
     private fun saveAll() {
         val title = titleText.text.toString().trim()
-        if (title.isEmpty() && model.dates.any { it.chosen && it.title == null }) {
+        if (title.isEmpty() && model.dates.any { (it.chosen || model.dates.size == 1) && it.title == null }) {
             titleBox.error = getString(R.string.edit_empty)
             return
         }
         titleBox.error = null
-        if (model.dates.none { it.chosen }) {
+        if (model.dates.size > 1 && model.dates.none { it.chosen }) {
             Toast.makeText(this, R.string.photo_pick_one, Toast.LENGTH_LONG).show()
             return
         }
@@ -633,7 +783,8 @@ class PhotoActivity : MerksActivity() {
     }
 
     private fun showRead() {
-        MaterialAlertDialogBuilder(this)
+        val text = model.find?.text.orEmpty().trim()
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(
                 when (model.source) {
                     PhotoModel.Source.CAMERA -> R.string.photo_text_title
@@ -641,9 +792,15 @@ class PhotoActivity : MerksActivity() {
                     else -> R.string.photo_text_title_file
                 },
             )
-            .setMessage(model.find?.text.orEmpty().trim())
+            .setMessage(text)
             .setPositiveButton(R.string.close, null)
+            .setNeutralButton(R.string.photo_copy) { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.photo_text_title_file), text))
+                // Android 13 shows itself what was copied.
+                if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.photo_copied, Toast.LENGTH_SHORT).show()
+            }
             .show()
+        dialog.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
     }
 
     companion object {
@@ -684,7 +841,7 @@ class PhotoActivity : MerksActivity() {
                 .putExtra(EXTRA_SCREEN_WAY, way.name)
         private const val DAY = "photo_day"
         private const val TIME = "photo_time"
-        private const val CLOSE_AFTER_MS = 10_000L
+        private const val CLOSE_AFTER_MS = 10_000
     }
 }
 
@@ -698,8 +855,11 @@ class PhotoModel : ViewModel() {
     var stage = Stage.START
     var source = Source.CAMERA
 
-    /** From the notes tab: what is read becomes a note, dates or not. */
+    /** From the notes tab: what is read becomes a note, dates or not; from the birthdays tab, birthdays. */
     var taking = Taking.ANYTHING
+
+    /** What was typed into the two fields on the side left, dates or note, for when it comes back. */
+    val typed = mutableMapOf<Stage, Pair<String, String>>()
 
     /** What is being saved is a note, not dates: where to go back to when saving was cut off. */
     var noting = false
@@ -744,15 +904,16 @@ class PhotoModel : ViewModel() {
     }
 
     /** Reads the photo in [file] (or the picture of the screen) in the background and deletes it afterwards, whatever happens. */
-    fun read(ctx: Context, file: File) = work(R.string.photo_unreadable, { file.delete() }) {
-        if (source == Source.SCREEN) PhotoScan.readScreen(ctx.applicationContext, file) else PhotoScan.read(ctx.applicationContext, file)
+    fun read(ctx: Context, file: File) = work(ctx, R.string.photo_unreadable, { file.delete() }) {
+        if (source == Source.SCREEN) PhotoScan.readScreen(ctx.applicationContext, file)
+        else PhotoScan.read(ctx.applicationContext, file, birthdays = taking == Taking.BIRTHDAY)
     }
 
     /**
      * Reads a picture of the screen in the background. It is written to [file] first, to be read like a
      * photo (and once more, should Android end the app meanwhile), and deleted afterwards.
      */
-    fun readScreen(ctx: Context, picture: Bitmap, file: File) = work(R.string.screen_unreadable, { file.delete() }) {
+    fun readScreen(ctx: Context, picture: Bitmap, file: File) = work(ctx, R.string.screen_unreadable, { file.delete() }) {
         file.parentFile?.mkdirs()
         // A picture straight from the graphics memory is copied first; compressing reads its pixels.
         val plain = if (picture.config == Bitmap.Config.HARDWARE) picture.copy(Bitmap.Config.ARGB_8888, false) else picture
@@ -768,12 +929,12 @@ class PhotoModel : ViewModel() {
     fun readShared(ctx: Context, uris: List<Uri>, text: String?) {
         val app = ctx.applicationContext
         val dir = File(app.cacheDir, PhotoActivity.IMPORT_DIR)
-        work(R.string.photo_file_unreadable, { dir.deleteRecursively() }) {
+        work(ctx, R.string.photo_file_unreadable, { dir.deleteRecursively() }) {
             dir.deleteRecursively()
             dir.mkdirs()
             val files = uris.take(MAX_FILES).mapIndexedNotNull { i, uri -> copy(app, uri, File(dir, "in$i")) }
             if (files.isEmpty() && text.isNullOrBlank()) throw PhotoScan.Unreadable(R.string.photo_file_unreadable)
-            PhotoScan.readAll(app, files, text?.take(PhotoScan.MAX_TEXT))
+            PhotoScan.readAll(app, files, text?.take(PhotoScan.MAX_TEXT), birthdays = taking == Taking.BIRTHDAY)
         }
     }
 
@@ -802,14 +963,18 @@ class PhotoModel : ViewModel() {
     }
 
     /** Runs [reading] in the background, then [cleanUp] whatever happens, and shows what was found. */
-    private fun work(unreadable: Int, cleanUp: () -> Unit, reading: () -> PhotoFind) {
+    private fun work(ctx: Context, unreadable: Int, cleanUp: () -> Unit, reading: () -> PhotoFind) {
+        val app = ctx.applicationContext
         stage = Stage.READING
         busy = true
         Thread {
             var found: PhotoFind? = null
+            var shown: List<PhotoDate> = emptyList()
             var why = unreadable
             try {
-                found = reading()
+                found = reading().let { if (taking == Taking.BIRTHDAY) it.copy(dates = birthdays(app, it.dates)) else it }
+                val all = Db(app).all()
+                shown = found.dates.map { recognised(app, it, all, found.title) }
             } catch (e: PhotoScan.Unreadable) {
                 why = e.why
             } catch (e: Throwable) {
@@ -825,7 +990,8 @@ class PhotoModel : ViewModel() {
                 } else {
                     find = f
                     dates.clear()
-                    dates += f.dates
+                    dates += shown
+                    typed.clear()
                     filled = false
                     showAll = false
                     stage = when {
@@ -839,6 +1005,22 @@ class PhotoModel : ViewModel() {
         }.start()
     }
 
+    /** Whose day it is and when, as birthdays every year; what names nobody stays out. */
+    private fun birthdays(ctx: Context, dates: List<PhotoDate>): List<PhotoDate> = dates.mapNotNull { d ->
+        Store.asBirthday(ctx, d.toParsed(d.title.orEmpty()))?.let { b ->
+            d.copy(title = b.title, time = null, end = null, lastDay = null, repeat = b.repeat, chosen = true)
+        }
+    }
+
+    /**
+     * [d] with whether it is in Merks already, among [all]: then said, and not ticked. One alone is
+     * saved with a tap on the button anyway, tick or not.
+     */
+    fun recognised(ctx: Context, d: PhotoDate, all: List<Entry> = Db(ctx).all(), title: String = find?.title.orEmpty()): PhotoDate {
+        val known = Store.isKnown(d.toParsed(title), all)
+        return d.copy(known = known, chosen = d.chosen && !known)
+    }
+
     /** Whether [f] holds anything to keep as a note: a summary, a title or text read. */
     fun noteWorthy(f: PhotoFind) = !f.summary.isNullOrBlank() || f.title.isNotBlank() || PhotoNote.clean(f.text).isNotEmpty()
 
@@ -846,10 +1028,21 @@ class PhotoModel : ViewModel() {
     fun noteText(f: PhotoFind): String =
         f.summary?.takeIf { it.isNotBlank() } ?: PhotoNote.clean(f.text).ifEmpty { f.note.orEmpty() }
 
+    /** The note was chosen on the page with the dates found, so back leads there again. */
+    var insteadOfDates = false
+        private set
+
     /** Shows what was read as a note to save instead. */
     fun toNote() {
+        insteadOfDates = stage == Stage.REVIEW
         filled = false
         stage = Stage.NOTE
+    }
+
+    /** Back from the note to the dates found. */
+    fun toDates() {
+        filled = false
+        stage = Stage.REVIEW
     }
 
     private fun mark() = when (source) {
@@ -888,7 +1081,8 @@ class PhotoModel : ViewModel() {
     /** Saves the ticked dates under [title], each as an appointment with [note]. */
     fun store(ctx: Context, title: String, note: String) {
         val app = ctx.applicationContext
-        val picked = dates.filter { it.chosen }
+        // One alone has no tick to set: it is what the button is about.
+        val picked = dates.filter { it.chosen || dates.size == 1 }
         val mark = mark()
         noting = false
         stage = Stage.SAVING
@@ -927,6 +1121,7 @@ class PhotoModel : ViewModel() {
             .put("source", source.name)
             .put("taking", taking.name)
             .put("noting", noting)
+            .put("insteadOfDates", insteadOfDates)
             .put("uris", JSONArray(uris.map { it.toString() }))
             .put("shared", shared ?: JSONObject.NULL)
             .put("failure", failure)
@@ -935,6 +1130,7 @@ class PhotoModel : ViewModel() {
             .put("showAll", showAll)
             .put("picked", pickedDay?.toEpochDay() ?: JSONObject.NULL)
             .put("saved", JSONArray(saved))
+            .put("typed", JSONObject().also { t -> typed.forEach { (s, v) -> t.put(s.name, JSONArray(listOf(v.first, v.second))) } })
             .put("dates", JSONArray(dates.map { dateJson(it) }))
         if (f != null) {
             o.put("title", f.title).put("note", f.note ?: JSONObject.NULL).put("text", f.text).put("ai", f.byAi)
@@ -949,6 +1145,7 @@ class PhotoModel : ViewModel() {
         source = runCatching { Source.valueOf(o.getString("source")) }.getOrDefault(Source.CAMERA)
         taking = Taking.from(o.optString("taking"))
         noting = o.optBoolean("noting")
+        insteadOfDates = o.optBoolean("insteadOfDates")
         uris = o.optJSONArray("uris")?.let { a -> (0 until a.length()).map { Uri.parse(a.getString(it)) } }.orEmpty()
         shared = if (o.isNull("shared")) null else o.optString("shared")
         failure = o.optInt("failure")
@@ -969,13 +1166,17 @@ class PhotoModel : ViewModel() {
         }
         // Once filled, the fields keep what was typed: Android puts it back by itself.
         filled = o.optBoolean("filled")
+        o.optJSONObject("typed")?.let { t ->
+            for (s in Stage.entries) t.optJSONArray(s.name)?.let { typed[s] = it.optString(0) to it.optString(1) }
+        }
         showAll = o.optBoolean("showAll")
     }
 
     private fun dateJson(d: PhotoDate) = JSONObject()
         .put("title", d.title ?: JSONObject.NULL)
         .put("detail", d.detail ?: JSONObject.NULL)
-        .put("repeat", d.repeat?.let { "${it.unit.name}:${it.every}" } ?: JSONObject.NULL)
+        .put("repeat", d.repeat?.let { "${it.unit.name}:${it.every}:${it.until?.toEpochDay() ?: ""}" } ?: JSONObject.NULL)
+        .put("known", d.known)
         .put("day", d.day.toEpochDay())
         .put("time", d.time?.toSecondOfDay() ?: -1)
         .put("end", d.end?.toSecondOfDay() ?: -1)
@@ -991,8 +1192,11 @@ class PhotoModel : ViewModel() {
         o.optString("source"),
         o.optBoolean("chosen", true),
         if (o.isNull("title")) null else o.optString("title").ifEmpty { null },
-        if (o.isNull("repeat")) null else runCatching { o.optString("repeat").split(':').let { (unit, every) -> Repeat(RepeatUnit.valueOf(unit), every.toInt()) } }.getOrNull(),
+        if (o.isNull("repeat")) null else runCatching {
+            o.optString("repeat").split(':').let { (unit, every, until) -> Repeat(RepeatUnit.valueOf(unit), every.toInt(), until.toLongOrNull()?.let(LocalDate::ofEpochDay)) }
+        }.getOrNull(),
         if (o.isNull("detail")) null else o.optString("detail").ifEmpty { null },
+        o.optBoolean("known"),
     )
 
     private companion object {

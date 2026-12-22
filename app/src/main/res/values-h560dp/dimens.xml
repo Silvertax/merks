@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="big_button">76dp</dimen>
+    <dimen name="tile">80dp</dimen>
+    <dimen name="tile_padding">12dp</dimen>
+    <dimen name="header_top">16dp</dimen>
+    <dimen name="header_bottom">8dp</dimen>
+    <dimen name="round_icon">112dp</dimen>
+    <dimen name="round_icon_padding">28dp</dimen>
+    <dimen name="round_icon_top">24dp</dimen>
+</resources>

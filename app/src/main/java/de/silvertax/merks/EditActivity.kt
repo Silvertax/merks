@@ -14,6 +14,7 @@ import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
+import de.silvertax.merks.parse.Ahead
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.Repeat
@@ -29,8 +30,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * Changes an entry by typing instead of speaking: its text, its note, its day, its time and how often it
- * comes back. For a word the speech recognition got wrong, or when speaking is not possible right now.
+ * Changes an entry by typing instead of speaking: its text, its note, its day, its time, its end, how often
+ * it comes back and when it reminds. For a word the speech recognition got wrong, or when speaking is not possible right now.
  *
  * Without an entry, it writes a new one: what, and when by the day and time rows, or written into the
  * text as one would say it ("Friday 3 pm hairdresser"), read with the same rules as speech.
@@ -55,8 +56,23 @@ class EditActivity : MerksActivity() {
     /** Only a day or time that was touched is written back, so a series keeps its first date otherwise. */
     private var whenChanged = false
 
+    /** When it ends as it stands on the screen: a time, or for whole days the last one; neither when it has no end. */
+    internal var endTime: LocalTime? = null
+        private set
+    internal var lastDay: LocalDate? = null
+        private set
+    private var endChanged = false
+
+    /** When it reminds, once chosen here; until then what the entry or the text says (see [shownRemind]). */
+    private var remindChosen = false
+    private var remindChoice: List<Int>? = null
+
     /** A new entry: what the text says about day, time and repetition, read like spoken words; null without a day. */
     internal var recognized: Parsed? = null
+        private set
+
+    /** A text that names several appointments ("morgen um 10 Zahnarzt und um 12 Friseur"): all of them; else empty. */
+    internal var several: List<Parsed> = emptyList()
         private set
 
     /** A new entry whose words for a day and time were meant as plain text ("Monday meeting notes"). */
@@ -82,7 +98,7 @@ class EditActivity : MerksActivity() {
         if (isNew) taking = Taking.from(intent.getStringExtra(Taking.EXTRA))
         setContentView(R.layout.activity_edit)
         findViewById<MaterialToolbar>(R.id.toolbar).apply {
-            setNavigationOnClickListener { finish() }
+            setNavigationOnClickListener { leave() }
             if (isNew) {
                 setTitle(
                     when (taking) {
@@ -126,6 +142,11 @@ class EditActivity : MerksActivity() {
                 val shown = Plan.currentStart(e, System.currentTimeMillis(), zone)?.let { Instant.ofEpochMilli(it).atZone(zone) }
                 day = shown?.toLocalDate()
                 time = shown?.toLocalTime()?.takeIf { !e.allDay }
+                val length = if (e.start != null && e.end != null && e.end > e.start) e.end - e.start else null
+                if (length != null && shown != null) {
+                    if (e.allDay) lastDay = Plan.extraDays(e, zone).takeIf { it > 0 }?.let { shown.toLocalDate().plusDays(it) }
+                    else endTime = shown.plus(java.time.Duration.ofMillis(length)).toLocalTime()
+                }
             } else {
                 // Straight to writing.
                 text.requestFocus()
@@ -138,6 +159,11 @@ class EditActivity : MerksActivity() {
             asText = savedInstanceState.getBoolean(AS_TEXT)
             repeatChosen = savedInstanceState.containsKey(REPEAT)
             repeatChoice = savedInstanceState.getString(REPEAT)?.let { readRepeat(it) }
+            endTime = savedInstanceState.getInt(END, -1).takeIf { it >= 0 }?.let { LocalTime.ofSecondOfDay(it.toLong()) }
+            lastDay = savedInstanceState.getLong(LAST_DAY, NONE).takeIf { it != NONE }?.let { LocalDate.ofEpochDay(it) }
+            endChanged = savedInstanceState.getBoolean(END_CHANGED)
+            remindChosen = savedInstanceState.containsKey(REMIND)
+            remindChoice = savedInstanceState.getIntArray(REMIND)?.toList()
         }
 
         // A new entry: what the text says about the day and time shows in the rows below as it is written.
@@ -153,13 +179,47 @@ class EditActivity : MerksActivity() {
         findViewById<View>(R.id.edit_as_text).setOnClickListener { toggleAsText() }
         findViewById<View>(R.id.row_date).setOnClickListener { pickDay() }
         findViewById<View>(R.id.row_time).setOnClickListener { pickTime() }
+        findViewById<View>(R.id.row_end).setOnClickListener { chooseEnd() }
         findViewById<View>(R.id.row_repeat).setOnClickListener { pickRepeat() }
+        findViewById<View>(R.id.row_remind).setOnClickListener { chooseRemind() }
         findViewById<View>(R.id.remove_time).setOnClickListener { setTime(null) }
         findViewById<View>(R.id.save).setOnClickListener { save() }
         // After the screen was rebuilt (turned, dark mode), an open picker has lost who listens to it.
-        (supportFragmentManager.findFragmentByTag(DAY) as? MaterialDatePicker<*>)?.let { listenTo(it) }
-        (supportFragmentManager.findFragmentByTag(TIME) as? MaterialTimePicker)?.let { listenTo(it) }
+        (supportFragmentManager.findFragmentByTag(DAY) as? MaterialDatePicker<*>)?.let { listenTo(it, ::setDay) }
+        (supportFragmentManager.findFragmentByTag(TIME) as? MaterialTimePicker)?.let { listenTo(it, ::setTime) }
+        (supportFragmentManager.findFragmentByTag(LAST_DAY) as? MaterialDatePicker<*>)?.let { listenTo(it, ::setLastDay) }
+        (supportFragmentManager.findFragmentByTag(END) as? MaterialTimePicker)?.let { listenTo(it, ::setEnd) }
+        (supportFragmentManager.findFragmentByTag(SERIES_END) as? MaterialDatePicker<*>)?.let { listenTo(it, ::setSeriesEnd) }
+        // Typed or chosen and not saved: asked before it is lost.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = leave()
+        })
         show()
+    }
+
+    /** Whether there is something here that is not saved. */
+    private fun unsaved(): Boolean {
+        val e = entry
+        val typed = text.text.toString().trim()
+        val note = noteText.text.toString().trim()
+        if (e == null) return typed.isNotEmpty() || note.isNotEmpty() || whenChanged
+        return typed != e.title.trim() || (note != e.note.orEmpty().trim() && findViewById<View>(R.id.edit_note_box).visibility == View.VISIBLE) ||
+            whenChanged || endChanged || (repeatChosen && repeatChoice != e.repeat) || (remindChosen && remindChoice != e.remind)
+    }
+
+    /** Back, or the arrow at the top. */
+    private fun leave() {
+        if (!unsaved()) {
+            finish()
+            return
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.edit_unsaved_title)
+            .setMessage(R.string.edit_unsaved_text)
+            .setPositiveButton(R.string.edit_save) { _, _ -> save() }
+            .setNegativeButton(R.string.edit_discard) { _, _ -> finish() }
+            .setNeutralButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -169,6 +229,10 @@ class EditActivity : MerksActivity() {
         outState.putBoolean(CHANGED, whenChanged)
         outState.putBoolean(AS_TEXT, asText)
         if (repeatChosen) outState.putString(REPEAT, repeatChoice?.let { writeRepeat(it) } ?: "")
+        outState.putInt(END, endTime?.toSecondOfDay() ?: -1)
+        outState.putLong(LAST_DAY, lastDay?.toEpochDay() ?: NONE)
+        outState.putBoolean(END_CHANGED, endChanged)
+        if (remindChosen) outState.putIntArray(REMIND, remindChoice?.toIntArray())
     }
 
     /**
@@ -188,18 +252,27 @@ class EditActivity : MerksActivity() {
             return Yearly.apply(Parsed(kind, newTitle(), d.atStartOfDay(), null, time == null), timeSaid = time != null).repeat
         }
 
+    /** When it reminds as the row shows it and as it will be saved: chosen here, as the entry or the text says; null for as the settings say. */
+    internal val shownRemind: List<Int>? get() = if (remindChosen) remindChoice else entry?.remind ?: recognized?.remind
+
     /** A reminder needs a time to ring at; an appointment may be for the whole day. */
     private val needsTime get() = (entry?.kind ?: recognized?.kind) == Kind.REMINDER
 
     /** The typed text, read like spoken words; the day and time it names fill the rows, unless set by hand. */
     private fun recognize() {
         val typed = text.text.toString().trim()
-        val read = if (typed.isEmpty() || asText) null else Store.readByRules(this, typed, LocalDateTime.now())
-        recognized = read?.takeIf { it.start != null }
+        val all = if (typed.isEmpty() || asText) emptyList() else Store.readAllByRules(this, typed, LocalDateTime.now()).filter { it.start != null }
+        several = all.takeIf { it.size > 1 && !whenChanged }.orEmpty()
+        recognized = if (several.isEmpty()) all.firstOrNull() else null
         if (!whenChanged) {
             day = recognized?.start?.toLocalDate()
             // A birthday is the whole day.
             time = recognized?.takeIf { !it.allDay && taking != Taking.BIRTHDAY }?.start?.toLocalTime()
+        }
+        if (!endChanged) {
+            val end = recognized?.end
+            endTime = end?.toLocalTime()?.takeIf { time != null }
+            lastDay = end?.toLocalDate()?.takeIf { time == null && it.isAfter(day) }
         }
         mark()
         show()
@@ -230,17 +303,13 @@ class EditActivity : MerksActivity() {
     /** What the entry would be with the day and time shown, for another appointment at the same time. */
     private fun asPlanned(): Entry? {
         val d = day ?: return null
-        val t = time ?: return null
-        val start = d.atTime(t).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val e = entry
-        return if (e != null) {
-            val length = e.end?.let { end -> e.start?.let { end - it } }
-            e.copy(start = start, end = length?.let { start + it }, allDay = false)
-        } else {
-            val read = recognized?.takeIf { !whenChanged }
-            val end = read?.end?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
-            Entry(-1, read?.kind ?: Kind.APPOINTMENT, newTitle(), "", start, end, false, null, System.currentTimeMillis())
-        }
+        val zone = ZoneId.systemDefault()
+        val start = d.atTime(time ?: LocalTime.MIDNIGHT).atZone(zone).toInstant().toEpochMilli()
+        val end = Store.endOf(d, time, Store.Until(endTime, lastDay))?.atZone(zone)?.toInstant()?.toEpochMilli()
+        val kind = entry?.kind?.takeIf { it != Kind.NOTE } ?: recognized?.kind ?: Kind.APPOINTMENT
+        return Entry(
+            entry?.id ?: -1, kind, newTitle(), "", start, end, time == null, null, System.currentTimeMillis(), repeat = shownRepeat,
+        )
     }
 
     /** The title a new entry gets: the text without the day and time it names, as with speaking. */
@@ -250,10 +319,29 @@ class EditActivity : MerksActivity() {
     }
 
     private fun show() {
+        fun seen(id: Int, on: Boolean) {
+            findViewById<View>(id).visibility = if (on) View.VISIBLE else View.GONE
+        }
+        // Several in one text have their days and times each; listed below instead.
+        val one = several.isEmpty() && taking != Taking.NOTE
+        seen(R.id.when_card, one)
+        seen(R.id.when_label, one)
         // A note has no day; a birthday has one, but no time, and comes back every year anyway.
-        findViewById<View>(R.id.row_date).visibility = if (taking == Taking.NOTE) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.row_time).visibility = if (taking == Taking.ANYTHING) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.row_repeat).visibility = if (taking == Taking.ANYTHING) View.VISIBLE else View.GONE
+        seen(R.id.row_date, taking != Taking.NOTE)
+        seen(R.id.row_time, taking == Taking.ANYTHING)
+        seen(R.id.row_repeat, taking == Taking.ANYTHING)
+        // An end and a reminder only once there is a day; what rings at a time has no end.
+        val ends = taking == Taking.ANYTHING && day != null && !needsTime
+        seen(R.id.row_end, ends)
+        seen(R.id.row_end_line, ends)
+        findViewById<TextView>(R.id.end_value).text = when {
+            time != null -> endTime?.let { Format.clockTime(this, it) } ?: getString(R.string.edit_no_end)
+            else -> lastDay?.let { Format.fullDate(this, it) } ?: getString(R.string.edit_one_day)
+        }
+        val reminds = taking == Taking.ANYTHING && day != null
+        seen(R.id.row_remind, reminds)
+        seen(R.id.row_remind_line, reminds)
+        findViewById<TextView>(R.id.remind_value).text = remindName()
         findViewById<TextView>(R.id.date_value).text = day?.let { Format.fullDate(this, it) } ?: getString(R.string.edit_no_date)
         findViewById<TextView>(R.id.time_value).text = time?.let { Format.clockTime(this, it) } ?: getString(R.string.edit_no_time)
         // Without a day there is nothing a time could belong to.
@@ -291,12 +379,16 @@ class EditActivity : MerksActivity() {
                 visibility = if (taking == Taking.ANYTHING && (recognized != null || asText)) View.VISIBLE else View.GONE
             }
         }
-        val overlap = asPlanned()?.let { Store.overlapWarning(this, it, others) }
+        // Another appointment then, or a time that is over already (a slip of the finger in the day, mostly).
+        val overlap = asPlanned()?.takeIf { several.isEmpty() && (e == null || whenChanged || endChanged) }?.let { Store.warning(this, it, others) }
+            ?: asPlanned()?.takeIf { several.isEmpty() }?.let { Store.overlapWarning(this, it, others) }
         findViewById<TextView>(R.id.edit_overlap).apply {
             text = overlap
             visibility = if (overlap == null) View.GONE else View.VISIBLE
         }
         val note = when {
+            several.isNotEmpty() -> resources.getQuantityString(R.plurals.write_several, several.size, several.size) +
+                severalAsSaved().joinToString("") { p -> "\n• " + listOfNotNull(p.title, Format.understood(this, p, System.currentTimeMillis())).joinToString(" · ") }
             // A series moves as a whole: the day chosen is its next date.
             e != null && shownRepeat != null -> getString(R.string.edit_series_day)
             e == null && taking == Taking.NOTE -> null
@@ -311,8 +403,15 @@ class EditActivity : MerksActivity() {
         }
     }
 
+    /** The several entries as they will be saved: in the birthdays tab as birthdays. */
+    private fun severalAsSaved(): List<Parsed> =
+        if (taking == Taking.BIRTHDAY) several.mapNotNull { Store.asBirthday(this, it) } else several
+
     internal fun setDay(picked: LocalDate) {
+        // Several days stay as many.
+        lastDay = lastDay?.let { last -> day?.let { picked.plusDays(java.time.temporal.ChronoUnit.DAYS.between(it, last)) } }
         day = picked
+        several = emptyList()
         if (time == null && needsTime) time = LocalTime.of(9, 0)
         whenChanged = true
         show()
@@ -320,6 +419,10 @@ class EditActivity : MerksActivity() {
 
     internal fun setTime(picked: LocalTime?) {
         if (day == null || (picked == null && needsTime) || taking == Taking.BIRTHDAY) return
+        // As long as it was; without a time there is no end by the clock, with one no last day.
+        val before = time
+        endTime = if (picked == null || before == null) null else endTime?.let { picked.plus(java.time.Duration.between(before, it)) }
+        if (picked != null) lastDay = null
         time = picked
         whenChanged = true
         show()
@@ -329,31 +432,131 @@ class EditActivity : MerksActivity() {
         if (supportFragmentManager.findFragmentByTag(DAY) != null) return
         val shown = (day ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val picker = MaterialDatePicker.Builder.datePicker().setSelection(shown).build()
-        listenTo(picker)
+        listenTo(picker, ::setDay)
         picker.show(supportFragmentManager, DAY)
     }
 
-    private fun listenTo(picker: MaterialDatePicker<*>) {
+    private fun listenTo(picker: MaterialDatePicker<*>, then: (LocalDate) -> Unit) {
         picker.addOnPositiveButtonClickListener { picked ->
             // The picker counts in days of UTC.
-            (picked as? Long)?.let { setDay(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+            (picked as? Long)?.let { then(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
         }
+    }
+
+    /** The end: picked right away when there is none, else changed or taken off. */
+    private fun chooseEnd() {
+        if (day == null) return
+        if (endTime == null && lastDay == null) {
+            pickEnd()
+            return
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.edit_end)
+            .setItems(arrayOf(getString(R.string.edit_end_change), getString(if (time != null) R.string.edit_no_end else R.string.edit_one_day))) { _, which ->
+                if (which == 0) pickEnd() else removeEnd()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun pickEnd() {
+        val d = day ?: return
+        val t = time
+        if (t != null) {
+            if (supportFragmentManager.findFragmentByTag(END) != null) return
+            val picker = timePicker(endTime ?: t.plusHours(1))
+            listenTo(picker, ::setEnd)
+            picker.show(supportFragmentManager, END)
+            return
+        }
+        if (supportFragmentManager.findFragmentByTag(LAST_DAY) != null) return
+        val picker = laterDayPicker(d, lastDay ?: d.plusDays(1))
+        listenTo(picker, ::setLastDay)
+        picker.show(supportFragmentManager, LAST_DAY)
+    }
+
+    /** A picker for a day not before [first]. */
+    private fun laterDayPicker(first: LocalDate, shown: LocalDate): MaterialDatePicker<Long> {
+        fun utc(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val from = com.google.android.material.datepicker.CalendarConstraints.Builder()
+            .setValidator(com.google.android.material.datepicker.DateValidatorPointForward.from(utc(first))).build()
+        return MaterialDatePicker.Builder.datePicker().setSelection(utc(shown)).setCalendarConstraints(from).build()
+    }
+
+    internal fun setEnd(picked: LocalTime?) {
+        if (time == null) return
+        endTime = picked?.takeIf { it != time }
+        endChanged = true
+        show()
+    }
+
+    internal fun setLastDay(picked: LocalDate) {
+        val d = day ?: return
+        lastDay = picked.takeIf { it.isAfter(d) }
+        endChanged = true
+        show()
+    }
+
+    private fun removeEnd() {
+        endTime = null
+        lastDay = null
+        endChanged = true
+        show()
+    }
+
+    /** "Wie eingestellt: am Vorabend um 18 Uhr, 1 Stunde vorher", "2 Stunden vorher", "Keine Erinnerung". */
+    private fun remindName(): String {
+        val own = shownRemind
+        fun names(times: List<Int>) = times.joinToString(", ") { leadName(it) }
+        return when {
+            own != null -> if (own.isEmpty()) getString(R.string.leads_none) else names(own).replaceFirstChar { it.uppercase() }
+            needsTime -> getString(R.string.edit_remind_on_time).replaceFirstChar { it.uppercase() }
+            else -> {
+                val set = Ahead.sorted(Prefs.leads(this).map { it.code })
+                if (set.isEmpty()) getString(R.string.leads_none) else getString(R.string.edit_remind_default, names(set))
+            }
+        }
+    }
+
+    private fun leadName(minutes: Int): String = if (minutes == 0 && needsTime) getString(R.string.edit_remind_on_time) else Format.lead(this, minutes)
+
+    /** When this one reminds: any of the usual times, and those said for it; or as the settings say. */
+    private fun chooseRemind() {
+        if (day == null) return
+        val now = shownRemind ?: if (needsTime) listOf(0) else Prefs.leads(this).map { it.code }
+        val choices = Ahead.sorted(Lead.entries.map { it.code } + now)
+        val ticked = choices.map { it in now }.toBooleanArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.edit_remind)
+            .setMultiChoiceItems(choices.map { leadName(it).replaceFirstChar { c -> c.uppercase() } }.toTypedArray(), ticked) { _, which, on -> ticked[which] = on }
+            .setPositiveButton(android.R.string.ok) { _, _ -> setRemind(choices.filterIndexed { i, _ -> ticked[i] }) }
+            .setNeutralButton(R.string.edit_remind_as_set) { _, _ -> setRemind(null) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    internal fun setRemind(times: List<Int>?) {
+        remindChosen = true
+        // A reminder that never rings would be none: on time then.
+        remindChoice = if (needsTime && (times.isNullOrEmpty() || times == listOf(0))) null else times
+        show()
     }
 
     private fun pickTime() {
         if (day == null || supportFragmentManager.findFragmentByTag(TIME) != null) return
-        val shown = time ?: LocalTime.of(9, 0)
-        val picker = MaterialTimePicker.Builder()
-            .setTimeFormat(if (DateFormat.is24HourFormat(this)) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
-            .setHour(shown.hour)
-            .setMinute(shown.minute)
-            .build()
-        listenTo(picker)
+        val picker = timePicker(time ?: LocalTime.of(9, 0))
+        listenTo(picker, ::setTime)
         picker.show(supportFragmentManager, TIME)
     }
 
-    private fun listenTo(picker: MaterialTimePicker) {
-        picker.addOnPositiveButtonClickListener { setTime(LocalTime.of(picker.hour, picker.minute)) }
+    private fun timePicker(shown: LocalTime): MaterialTimePicker = MaterialTimePicker.Builder()
+        .setTimeFormat(if (DateFormat.is24HourFormat(this)) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
+        .setHour(shown.hour)
+        .setMinute(shown.minute)
+        .build()
+
+    private fun listenTo(picker: MaterialTimePicker, then: (LocalTime) -> Unit) {
+        picker.addOnPositiveButtonClickListener { then(LocalTime.of(picker.hour, picker.minute)) }
     }
 
     /** "Nie", "Jährlich", "Wöchentlich bis 3. März 2027": the rhythm as the row shows it. */
@@ -362,15 +565,18 @@ class EditActivity : MerksActivity() {
 
     /** The usual rhythms to choose from; one the entry has that is not among them is offered as well. */
     internal fun repeatChoices(): List<Repeat?> {
-        val usual = listOf(
-            null,
+        val d = day
+        val usual = listOfNotNull(
             Repeat(RepeatUnit.DAY, 1),
             Repeat(RepeatUnit.WORKDAY, 1),
             Repeat(RepeatUnit.WEEK, 1),
             Repeat(RepeatUnit.WEEK, 2),
             Repeat(RepeatUnit.MONTH, 1),
+            // "Jeden ersten Montag im Monat", and the last one when it is that.
+            Repeat(RepeatUnit.NTH_WEEKDAY, 1).takeIf { d != null && Repeat.nth(d) <= 4 },
+            Repeat(RepeatUnit.LAST_WEEKDAY, 1).takeIf { d != null && d.plusDays(7).month != d.month },
             Repeat(RepeatUnit.YEAR, 1),
-        )
+        ).let { listOf<Repeat?>(null) + it }
         val now = shownRepeat ?: return usual
         return if (now in usual) usual else listOf(null, now) + usual.drop(1)
     }
@@ -381,11 +587,28 @@ class EditActivity : MerksActivity() {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(R.string.edit_repeat)
             .setSingleChoiceItems(choices.map { repeatName(it) }.toTypedArray(), choices.indexOf(shownRepeat)) { dialog, which ->
-                setRepeat(choices[which])
+                // Another rhythm keeps the last day set before.
+                setRepeat(choices[which]?.let { r -> r.copy(until = r.until ?: shownRepeat?.until) })
                 dialog.dismiss()
             }
+            .apply { if (shownRepeat != null) setNeutralButton(R.string.edit_repeat_end) { _, _ -> pickSeriesEnd() } }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** The last day of the series. */
+    private fun pickSeriesEnd() {
+        val d = day ?: return
+        val r = shownRepeat ?: return
+        if (supportFragmentManager.findFragmentByTag(SERIES_END) != null) return
+        val picker = laterDayPicker(d, r.until?.takeIf { !it.isBefore(d) } ?: d.plusMonths(3))
+        listenTo(picker, ::setSeriesEnd)
+        picker.show(supportFragmentManager, SERIES_END)
+    }
+
+    internal fun setSeriesEnd(last: LocalDate) {
+        val r = shownRepeat ?: return
+        setRepeat(r.copy(until = last))
     }
 
     internal fun setRepeat(picked: Repeat?) {
@@ -423,7 +646,12 @@ class EditActivity : MerksActivity() {
             val note = if (e.kind == Kind.NOTE && e.note.isNullOrBlank()) current.note else noteText.text.toString()
             // Another rhythm starts at the date shown, the next one; otherwise the series keeps its first date.
             val moved = whenChanged || (repeatChosen && repeatChoice != current.repeat)
-            Store.edit(this, current, title, day.takeIf { moved }, time, note, shownRepeat)
+            val zone = ZoneId.systemDefault()
+            val first = current.start?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+            // Only another end: a series keeps its first date, as many days long as it shows here.
+            val start = if (moved || !endChanged) day.takeIf { moved } else first ?: day
+            val last = if (start != null && day != null) lastDay?.let { start.plusDays(java.time.temporal.ChronoUnit.DAYS.between(day, it)) } else lastDay
+            Store.edit(this, current, title, start, time, note, shownRepeat, shownRemind, Store.Until(endTime, last).takeIf { start != null })
             Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show()
         }
         finish()
@@ -445,25 +673,40 @@ class EditActivity : MerksActivity() {
             saveBirthday(box)
             return
         }
+        if (several.isNotEmpty()) {
+            for (p in several) Store.save(this, p, Store.TYPED_MARK + typed)
+            Toast.makeText(this, resources.getQuantityString(R.plurals.saved_several, several.size, several.size), Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         val title = newTitle()
         val read = recognized
         val d = day
+        val end = d?.let { Store.endOf(it, time, Store.Until(endTime, lastDay)) }
         val parsed = when {
             d == null -> Parsed(Kind.NOTE, title, null, null, false)
-            read != null && !whenChanged -> read.copy(title = title)
-            else -> Parsed(
-                if (read?.kind == Kind.REMINDER) Kind.REMINDER else Kind.APPOINTMENT,
-                title, d.atTime(time ?: LocalTime.MIDNIGHT), null, time == null, read?.repeat,
-            )
+            read != null && !whenChanged -> read.copy(title = title, end = if (endChanged) end else read.end)
+            else -> {
+                val kind = if (read?.kind == Kind.REMINDER) Kind.REMINDER else Kind.APPOINTMENT
+                Parsed(kind, title, d.atTime(time ?: LocalTime.MIDNIGHT), end.takeIf { kind == Kind.APPOINTMENT }, time == null, read?.repeat)
+            }
         }
         val note = noteText.text.toString().takeIf { d != null }
-        val saved = Store.save(this, parsed.copy(repeat = shownRepeat), Store.TYPED_MARK + typed, note)
-        Toast.makeText(this, getString(Format.savedLabel(this, saved)), Toast.LENGTH_SHORT).show()
+        val saved = Store.save(this, parsed.copy(repeat = shownRepeat, remind = shownRemind), Store.TYPED_MARK + typed, note)
+        Toast.makeText(this, listOfNotNull(getString(Format.savedLabel(this, saved)), Store.warning(this, saved)).joinToString("\n"), Toast.LENGTH_SHORT).show()
         finish()
     }
 
     /** A birthday from the birthdays tab: whose and which day, every year; without either, said where it is missing. */
     private fun saveBirthday(box: TextInputLayout) {
+        val all = severalAsSaved()
+        if (all.isNotEmpty()) {
+            val typed = text.text.toString().trim()
+            for (p in all) Store.save(this, p, Store.TYPED_MARK + typed)
+            Toast.makeText(this, resources.getQuantityString(R.plurals.saved_several, all.size, all.size), Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         val d = day
         if (d == null) {
             box.error = getString(R.string.write_birthday_needs_day)
@@ -492,6 +735,11 @@ class EditActivity : MerksActivity() {
         private const val NEW = -1L
         private const val AS_TEXT = "as_text"
         private const val REPEAT = "repeat"
+        private const val END = "end"
+        private const val LAST_DAY = "last_day"
+        private const val END_CHANGED = "end_changed"
+        private const val SERIES_END = "series_end"
+        private const val REMIND = "remind"
 
         /** "YEAR:1" or "WEEK:1:2027-03-03", to keep a picked rhythm when the screen is rebuilt; "" is none. */
         private fun writeRepeat(r: Repeat) = listOfNotNull(r.unit.name, r.every.toString(), r.until?.toString()).joinToString(":")

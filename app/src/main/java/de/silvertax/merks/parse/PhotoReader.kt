@@ -24,6 +24,8 @@ data class PhotoDate(
     val repeat: Repeat? = null,
     /** Where it is and what is written with it, e.g. "Raum 12": goes into the entry's note. */
     val detail: String? = null,
+    /** In Merks already, from the same photo or file before, or entered by hand. */
+    val known: Boolean = false,
 ) {
     /** As an appointment for the calendar, under its own title or [title]. */
     fun toParsed(title: String): Parsed = Parsed(
@@ -32,7 +34,8 @@ data class PhotoDate(
         day.atTime(time ?: LocalTime.MIDNIGHT),
         when {
             time == null -> lastDay?.atStartOfDay()
-            end != null -> day.atTime(end)
+            // "20:00-01:00": until the night after.
+            end != null -> day.atTime(end).let { if (it.isAfter(day.atTime(time))) it else it.plusDays(1) }
             else -> null
         },
         allDay = time == null,
@@ -69,7 +72,7 @@ object PhotoReader {
      */
     const val MAX_LISTED = 40
 
-    private val monthNames: Map<String, Int> = buildMap {
+    internal val monthNames: Map<String, Int> = buildMap {
         listOf(
             "januar", "februar", "märz", "april", "mai", "juni", "juli",
             "august", "september", "oktober", "november", "dezember",
@@ -245,7 +248,9 @@ object PhotoReader {
             // "9 - 11 am": the unit at the end counts for both.
             val start = timeOf(h1.toInt(), m1.toIntOrNull() ?: 0, endUnit?.takeIf { it.lowercase() != "uhr" && it.lowercase() != "h" })
             val end = timeOf(h2.toInt(), m2.toIntOrNull() ?: 0, endUnit)
-            if (start == null || end == null || !end.isAfter(start)) continue
+            if (start == null || end == null) continue
+            // Past midnight only from an evening into the small hours; the other way round it was misread.
+            if (!end.isAfter(start) && !(start.hour >= 17 && end.hour <= 6)) continue
             hits += TimeHit(line, m.range.first, m.range.last + 1, start, end)
         }
         for (m in colonTime.findAll(text)) {

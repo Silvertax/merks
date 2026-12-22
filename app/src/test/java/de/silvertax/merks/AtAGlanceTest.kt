@@ -139,6 +139,7 @@ class AtAGlanceTest {
     }
 
     /** The small line under the title: only what neither the tile nor the time already say. */
+    @org.robolectric.annotation.Config(qualifiers = "de-rDE-w411dp-h891dp")
     @Test fun theCardLineSaysOnlyWhatIsLeft() {
         val day = LocalDate.now().plusDays(3)
         val plain = appointment("Zahnarzt", day.atTime(10, 0))
@@ -152,7 +153,89 @@ class AtAGlanceTest {
         // On the card, a line of its own starts with a capital.
         val rows = rows(main())
         assertEquals("Ganztägig", rows.first { it.shown(R.id.title) == "Geburtstag" }.shown(R.id.sub))
-        assertEquals("Bis 12:00 Uhr", rows.first { it.shown(R.id.title) == "Kurs" }.shown(R.id.sub))
+        val course = rows.first { it.shown(R.id.title) == "Kurs" }
+        assertEquals("Bis 12:00 Uhr", course.shown(R.id.sub))
+        assertEquals("10:00", course.shown(R.id.entry_time))
+        // Beside the title, not among the lines below it.
+        assertTrue(course.findViewById<View>(R.id.entry_time).parent !== course.findViewById<View>(R.id.texts))
+    }
+
+    /** On a small phone or with large print the time goes below the title, from when until when in one. */
+    @org.robolectric.annotation.Config(qualifiers = "de-rDE-w320dp-h568dp")
+    @Test fun withShortLinesTheTimeStandsBelowTheTitle() {
+        val day = LocalDate.now().plusDays(3)
+        appointment("Zahnarzt", day.atTime(8, 0))
+        appointment("Kurs", day.atTime(10, 0), day.atTime(12, 0))
+        val rows = rows(main())
+        val course = rows.first { it.shown(R.id.title) == "Kurs" }
+        val texts = course.findViewById<ViewGroup>(R.id.texts)
+        assertEquals(1, texts.indexOfChild(course.findViewById(R.id.entry_time)))
+        assertEquals("10:00–12:00", course.shown(R.id.entry_time))
+        // Said already.
+        assertEquals(null, course.shown(R.id.sub))
+        assertEquals("08:00", rows.first { it.shown(R.id.title) == "Zahnarzt" }.shown(R.id.entry_time))
+    }
+
+    // ---------- Days and times ----------
+
+    @Test fun aYearIsSaidWhereItIsNeeded() {
+        val today = LocalDate.now()
+        fun text(day: LocalDate) = appointment("x", day.atTime(10, 0)).let { Format.whenText(app, it) }
+        fun hasYear(day: LocalDate) = text(day).contains(day.year.toString())
+        assertFalse(hasYear(today.plusDays(1)))
+        // Next January is plain in December.
+        assertFalse(hasYear(today.plusDays(60)))
+        assertTrue(hasYear(today.plusMonths(11).plusDays(1)))
+        assertTrue(hasYear(today.plusYears(2)))
+        assertTrue(hasYear(today.minusYears(1)))
+    }
+
+    @Test fun aNightOutEndsPastMidnight() {
+        val day = LocalDate.now().plusDays(3)
+        val party = appointment("Feier", day.atTime(20, 0), day.plusDays(1).atTime(1, 0))
+        assertTrue(Format.whenText(app, party).endsWith(", 20:00–01:00 Uhr"))
+        assertEquals("bis 01:00 Uhr", Format.cardLine(app, party, party.start))
+        assertEquals("20:00–01:00", Format.clocks(app, party, party.start!!))
+        // After midnight only its end matters.
+        val later = millis(day.plusDays(1).atTime(0, 30))
+        assertEquals("bis 01:00 Uhr", Format.compactWhen(app, party, party.start!!, later))
+    }
+
+    @Test fun someDaysWithTimesSayBothDays() {
+        val day = LocalDate.now().plusDays(3)
+        val end = day.plusDays(2)
+        val congress = appointment("Kongress", day.atTime(18, 0), end.atTime(12, 0))
+        val last = DateTimeFormatter.ofPattern("EEE, d. MMM", Locale.GERMANY).format(end)
+        assertTrue(Format.whenText(app, congress).endsWith(", 18:00 Uhr – $last, 12:00 Uhr"))
+        assertEquals("bis $last, 12:00 Uhr", Format.cardLine(app, congress, congress.start))
+        assertEquals("18:00", Format.clocks(app, congress, congress.start!!))
+        // Going on since yesterday: until when.
+        assertEquals("bis $last", Format.compactWhen(app, congress, congress.start!!, millis(day.plusDays(1).atTime(9, 0))))
+    }
+
+    /** In a widget "14." alone would be taken for the next 14th. */
+    @Test fun aDayFarAheadHasItsMonthInTheWidget() {
+        val now = millis(java.time.LocalDate.of(2026, 12, 22).atTime(9, 0))
+        fun day(d: LocalDate) = Format.rowDay(app, millis(d.atTime(10, 0)), now)
+        assertEquals("Do 14.", day(LocalDate.of(2027, 1, 14)))
+        assertEquals("14. Feb", day(LocalDate.of(2027, 2, 14)))
+    }
+
+    /** With the year of birth said, how old someone turns; without it nothing is guessed. */
+    @Test fun aBirthdaySaysHowOldSomeoneTurns() {
+        val today = LocalDate.now()
+        val soon = today.plusDays(3)
+        fun birthday(title: String, first: LocalDate, raw: String = "x") = Store.save(
+            app, Parsed(Kind.APPOINTMENT, title, first.atStartOfDay(), null, true, de.silvertax.merks.parse.Repeat(de.silvertax.merks.parse.RepeatUnit.YEAR, 1)), raw,
+        )
+        val next = millis(soon.atStartOfDay())
+        assertEquals("wird 80", Format.turning(app, birthday("Geburtstag Oma", soon.minusYears(80)), next))
+        assertEquals(null, Format.turning(app, birthday("Geburtstag Opa", soon), next))
+        assertEquals(null, Format.turning(app, birthday("Hochzeitstag", soon.minusYears(20)), next))
+        // A calendar may begin its series in any year.
+        assertEquals(null, Format.turning(app, birthday("Geburtstag Mia", soon.minusYears(40), Store.CALENDAR_MARK + "Geburtstage"), next))
+        val m = main()
+        assertTrue(rows(m).any { it.shown(R.id.title) == "Geburtstag Oma" && it.shown(R.id.sub)!!.startsWith("Wird 80") })
     }
 
     // ---------- The details ----------

@@ -107,15 +107,7 @@ object AiParser {
     fun readPhoto(apiKey: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime, zone: ZoneId, screen: Boolean = false): AiPhotoResult {
         if (!isPlausibleModelName(model)) return AiPhotoResult(null, AiError(AiProblem.BAD_MODEL_NAME), modelUnknown = true)
         val content = JSONArray()
-        for (jpeg in jpegs) {
-            content.put(
-                JSONObject().put("type", "image").put(
-                    "source",
-                    JSONObject().put("type", "base64").put("media_type", "image/jpeg")
-                        .put("data", java.util.Base64.getEncoder().encodeToString(jpeg)),
-                ),
-            )
-        }
+        for (jpeg in jpegs) content.put(picture(jpeg))
         val question = when {
             screen -> "Which appointments are on this screenshot?"
             jpegs.size > 1 -> "Which appointments are on these pictures? They belong together, e.g. the pages of one letter."
@@ -136,6 +128,42 @@ object AiParser {
         val content = JSONArray().put(JSONObject().put("type", "text").put("text", "Which appointments are in this text?\n\n$text"))
         return findAppointments(apiKey, model, system("a text (a message, an e-mail or a letter)", "text", now, zone), content, now)
     }
+
+    /**
+     * Reads pictures of a list of birthdays, handwriting included. The AI only writes the list down, one
+     * birthday a line; who and when is then read from it like from print (see [BirthdayReader]).
+     */
+    fun readBirthdays(apiKey: String, model: String, jpegs: List<ByteArray>, now: LocalDateTime): AiPhotoResult {
+        if (!isPlausibleModelName(model)) return AiPhotoResult(null, AiError(AiProblem.BAD_MODEL_NAME), modelUnknown = true)
+        val content = JSONArray()
+        for (jpeg in jpegs) content.put(picture(jpeg))
+        content.put(JSONObject().put("type", "text").put("text", "Whose birthdays are on this list, and when?"))
+        val body = JSONObject()
+            .put("model", model)
+            .put("max_tokens", MAX_TOKENS_LIST)
+            .put("system", BIRTHDAY_RULES)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+        val reply = ask(apiKey, body, readTimeout = 120000)
+        val text = reply.text ?: return AiPhotoResult(null, reply.error, reply.modelUnknown)
+        return AiPhotoResult(birthdaysFrom(text, now), null)
+    }
+
+    /** The birthdays in the AI's list. */
+    internal fun birthdaysFrom(reply: String, now: LocalDateTime): PhotoFind =
+        PhotoFind("", null, BirthdayReader.read(reply, now.toLocalDate(), monthFirst = false), reply.trim(), byAi = true)
+
+    private const val BIRTHDAY_RULES =
+        "You read a photo of a list of birthdays: a wall calendar, a handwritten list, a page of an address book. " +
+            "Reply with one line for each birthday and nothing else: the day as DD.MM. or, when the year of birth is written there, as DD.MM.YYYY, " +
+            "then a space, then the name as written, e.g. \"12.04.1985 Anna\". " +
+            "On a wall calendar the month stands above its days. Leave out dates that are no birthday or have no name. " +
+            "Reply with NONE if there is no birthday on it."
+
+    /** A picture as the API takes it. */
+    private fun picture(jpeg: ByteArray): JSONObject = JSONObject().put("type", "image").put(
+        "source",
+        JSONObject().put("type", "base64").put("media_type", "image/jpeg").put("data", java.util.Base64.getEncoder().encodeToString(jpeg)),
+    )
 
     /** What to know about a screenshot that a photo does not show. */
     private const val SCREEN_RULES =

@@ -111,6 +111,19 @@ object Plan {
     const val BIRTHDAY_DAYS = 7L
 
     /**
+     * The number of years at the occurrence on [start] of a birthday whose year of birth was said: "wird
+     * 80". Null when it is not known: without a year the series begins with the first one after it was
+     * added. Not for what came from a calendar, where the first year may be any.
+     */
+    fun turning(e: Entry, start: Long, zone: ZoneId): Int? {
+        if (!isBirthday(e) || e.raw.startsWith(Store.CALENDAR_MARK) || !de.silvertax.merks.parse.Yearly.isBirthday(e.title)) return null
+        val first = Instant.ofEpochMilli(e.start ?: return null).atZone(zone).toLocalDate()
+        val added = Instant.ofEpochMilli(e.created).atZone(zone).toLocalDate()
+        if (!first.isBefore(added.minusYears(1))) return null
+        return (Instant.ofEpochMilli(start).atZone(zone).year - first.year).takeIf { it in 1..130 }
+    }
+
+    /**
      * A birthday, a wedding anniversary or another such day: once a year, all day (or a reminder on the
      * day), and named so, or taken over from a calendar of birthdays (whose titles may be just the name).
      */
@@ -149,7 +162,8 @@ object Plan {
     private fun alerts(e: Entry, occ: ZonedDateTime, leads: Set<Lead>): List<Long> {
         val at = occ.toInstant().toEpochMilli()
         if (e.kind == Kind.NOTE) return emptyList()
-        if (e.kind == Kind.REMINDER) return listOf(at)
+        // A reminder rings on time, unless other times were chosen for it.
+        if (e.kind == Kind.REMINDER && e.remind.isNullOrEmpty()) return listOf(at)
         val chosen = e.remind ?: leads.map { it.code }
         if (chosen.isEmpty()) return emptyList()
         val day = occ.toLocalDate()

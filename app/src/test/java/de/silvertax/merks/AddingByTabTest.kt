@@ -60,7 +60,7 @@ class AddingByTabTest {
         assertTrue(ronny.allDay)
         assertEquals(yearly, ronny.repeat)
         // Named so already: kept, without what was left around it.
-        assertEquals("Oma hat Geburtstag", Store.asBirthday(app, Parsed(Kind.APPOINTMENT, "Oma hat Geburtstag", at, null, true))!!.title)
+        assertEquals("Geburtstag Oma", Store.asBirthday(app, Parsed(Kind.APPOINTMENT, "Oma hat Geburtstag", at, null, true))!!.title)
         assertEquals("Hochzeitstag", Store.asBirthday(app, Parsed(Kind.APPOINTMENT, "Hochzeitstag", at, null, true))!!.title)
         assertEquals("Geburtstag Oma", Store.asBirthday(app, Parsed(Kind.APPOINTMENT, "Die Oma", at, null, true))!!.title)
         // Without a day or without whose: none.

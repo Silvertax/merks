@@ -196,13 +196,18 @@ object Scheduler {
             e.kind == Kind.REMINDER -> texts.getString(R.string.notif_reminder)
             else -> Format.dueText(ctx, e, start, now)
         }
-        // The note is what matters now, e.g. what to bring: shown right away, the time below it when opened.
+        // The note is what matters now, e.g. what to bring: shown right away, with an appointment's time.
         val note = e.note?.takeIf { it.isNotBlank() }
+        val line = when {
+            note == null -> text
+            e.kind == Kind.REMINDER && !late -> note
+            else -> text + " · " + note.lines().joinToString(" · ") { it.trim() }
+        }
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_merks)
             .setColor(ctx.getColor(R.color.brand_teal))
             .setContentTitle(e.title)
-            .setContentText(note ?: text)
+            .setContentText(line)
             .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(note, text).joinToString("\n")))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(open(ctx, e))

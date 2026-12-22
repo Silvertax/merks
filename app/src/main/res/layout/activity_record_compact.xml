@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The small sheet at the bottom of the screen; the window draws the card around it. -->
+<!--
+    The small sheet at the bottom of the screen; the window draws the card around it. The words give way
+    and scroll when there are too many of them, so the buttons always stay in sight.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -13,6 +16,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -32,6 +36,7 @@
                 android:backgroundTint="?attr/colorPrimary" />
 
             <ImageView
+                android:id="@+id/mic"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
                 android:layout_gravity="center"
@@ -43,36 +48,41 @@
                 app:tint="?attr/colorOnPrimary" />
         </FrameLayout>
 
-        <LinearLayout
+        <ScrollView
+            android:id="@+id/words"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_weight="1">
 
-            <TextView
-                android:id="@+id/status"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceTitleLarge"
-                android:textColor="?attr/colorOnSurface" />
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/spoken"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="start"
-                android:maxLines="3"
-                android:textAppearance="?attr/textAppearanceBodyLarge"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                <TextView
+                    android:id="@+id/status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceTitleLarge"
+                    android:textColor="?attr/colorOnSurface" />
 
-            <TextView
-                android:id="@+id/detail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorPrimary" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/spoken"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="3"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:id="@+id/detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textColor="?attr/colorPrimary" />
+            </LinearLayout>
+        </ScrollView>
 
         <!-- The mascot listens along and cheers when something is saved. -->
         <de.silvertax.merks.MascotView
@@ -83,13 +93,11 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Two rows, so that after saving "Undo", "Change" and "Add note" fit next to each other. -->
-    <LinearLayout
+    <!-- Two rows, so that after saving "Undo", "Change" and "Add note" fit next to each other; below each other in large print. -->
+    <de.silvertax.merks.ButtonRow
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="end"
-        android:orientation="horizontal">
+        android:layout_marginTop="8dp">
 
         <Button
             android:id="@+id/undo"
@@ -114,13 +122,11 @@
             android:layout_height="wrap_content"
             android:text="@string/note_add_short"
             android:visibility="gone" />
-    </LinearLayout>
+    </de.silvertax.merks.ButtonRow>
 
-    <LinearLayout
+    <de.silvertax.merks.ButtonRow
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="end"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content">
 
         <Button
             android:id="@+id/retry"
@@ -146,5 +152,5 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/stop" />
-    </LinearLayout>
+    </de.silvertax.merks.ButtonRow>
 </LinearLayout>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is coming up, the notes, the birthdays: each its own tab, so nothing has to be scrolled to. -->
+<com.google.android.material.tabs.TabLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/tabs"
+    style="@style/Widget.Material3.TabLayout"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:background="@android:color/transparent"
+    android:visibility="gone"
+    app:tabGravity="fill"
+    app:tabMode="fixed"
+    app:tabPaddingEnd="4dp"
+    app:tabPaddingStart="4dp" />

@@ -29,31 +29,53 @@ object Format {
         else -> pattern(ctx, "h:mm a")
     }.format(t)
 
-    /** "Freitag, 13. November" / "Friday, November 13". */
-    private fun longDate(ctx: Context, t: ZonedDateTime): String =
-        pattern(ctx, if (Lang.isGerman(ctx)) "EEEE, d. MMMM" else "EEEE, MMMM d").format(t)
+    /**
+     * Whether [day] needs its year said: not the coming months, whose next "14 January" is plain, but what
+     * is almost a year ahead or more, and what was last year.
+     */
+    private fun needsYear(day: LocalDate, today: LocalDate = LocalDate.now()): Boolean =
+        !day.isBefore(today.plusMonths(11)) || (day.year < today.year && day.isBefore(today.minusMonths(1)))
+
+    /** "Freitag, 13. November" / "Friday, November 13"; with the year when it needs one. */
+    private fun longDate(ctx: Context, t: ZonedDateTime): String = when {
+        needsYear(t.toLocalDate()) -> fullDate(ctx, t.toLocalDate())
+        else -> pattern(ctx, if (Lang.isGerman(ctx)) "EEEE, d. MMMM" else "EEEE, MMMM d").format(t)
+    }
+
+    /** "Fr., 13. Nov." / "Fri, Nov 13"; with the year when it needs one. */
+    private fun mediumDate(ctx: Context, t: ZonedDateTime): String {
+        val year = needsYear(t.toLocalDate())
+        return pattern(ctx, if (Lang.isGerman(ctx)) (if (year) "EEE, d. MMM yyyy" else "EEE, d. MMM") else (if (year) "EEE, MMM d, yyyy" else "EEE, MMM d")).format(t)
+    }
 
     /** "Fr., 13. Nov., 14:30 Uhr" / "Fri, Nov 13, 2:30 PM", with the end when there is one. */
-    private fun dayAndTime(ctx: Context, e: Entry, t: ZonedDateTime): String =
-        pattern(ctx, if (Lang.isGerman(ctx)) "EEE, d. MMM" else "EEE, MMM d").format(t) + ", " + clock(ctx, e, t)
+    private fun dayAndTime(ctx: Context, e: Entry, t: ZonedDateTime): String = mediumDate(ctx, t) + ", " + clock(ctx, e, t)
 
     /** The last day of an all-day entry that runs over several days, for the occurrence starting at [t]. */
     private fun lastDay(e: Entry, t: ZonedDateTime): ZonedDateTime? =
         Plan.extraDays(e, t.zone).takeIf { it > 0 }?.let { t.plusDays(it) }
 
-    /** When this occurrence of an appointment ends, if it was said and ends the same day. */
+    /** When this occurrence of an appointment with a time ends, if that was said. */
     private fun endOf(e: Entry, t: ZonedDateTime): ZonedDateTime? {
         if (e.allDay || e.kind != Kind.APPOINTMENT) return null
         val start = e.start ?: return null
         val end = e.end ?: return null
         if (end <= start) return null
-        return t.plus(Duration.ofMillis(end - start)).takeIf { it.toLocalDate() == t.toLocalDate() }
+        return t.plus(Duration.ofMillis(end - start))
     }
 
-    /** "14:00 Uhr", or "14:00–16:00 Uhr" / "2:00 PM – 4:00 PM" when the end is known. */
+    /** Whether [end] has to say its day: a night out from 10 to 1 is plain, a congress until Sunday is not. */
+    private fun daysApart(t: ZonedDateTime, end: ZonedDateTime): Boolean =
+        end.toLocalDate() != t.toLocalDate() && !end.isBefore(t.plusHours(18))
+
+    /**
+     * "14:00 Uhr", or "14:00–16:00 Uhr" / "2:00 PM – 4:00 PM" when the end is known, past midnight too
+     * ("22:00–01:00 Uhr"); days later "18:00 Uhr – So., 20. Dez., 12:00 Uhr".
+     */
     private fun clock(ctx: Context, e: Entry, t: ZonedDateTime): String {
         val end = endOf(e, t) ?: return time(ctx, t)
         return when {
+            daysApart(t, end) -> time(ctx, t) + " – " + mediumDate(ctx, end) + ", " + time(ctx, end)
             Lang.isGerman(ctx) -> pattern(ctx, "HH:mm").format(t) + "–" + time(ctx, end)
             DateFormat.is24HourFormat(ctx) -> time(ctx, t) + "–" + time(ctx, end)
             else -> time(ctx, t) + " – " + time(ctx, end)
@@ -77,25 +99,40 @@ object Format {
         else -> pattern(ctx, "h:mm a")
     }.format(zoned(start))
 
+    /** From when until when, where the time has a line of its own: "10:00–10:45" / "10:00 AM – 10:45 AM". */
+    fun clocks(ctx: Context, e: Entry, start: Long): String {
+        val t = zoned(start)
+        val end = endOf(e, t)?.takeIf { !daysApart(t, it) } ?: return startClock(ctx, start)
+        val plain = Lang.isGerman(ctx) || DateFormat.is24HourFormat(ctx)
+        return startClock(ctx, start) + (if (plain) "–" else " – ") + startClock(ctx, end.toInstant().toEpochMilli())
+    }
+
     /**
      * The line below a card's title, without what the date tile, the time beside it and the heading
      * already say: "Erinnerung", "bis 12:00 Uhr", "ganztägig", "bis Mi., 23. Dez.". Ticked off, the
      * tile shows a tick, so the whole date. The series is added by the list, with its symbol.
+     * Not the end when it stands with the time already ([endShown], see [clocks]).
      */
-    fun cardLine(ctx: Context, e: Entry, start: Long?): String {
+    fun cardLine(ctx: Context, e: Entry, start: Long?, endShown: Boolean = false): String {
         if (start == null) return ""
         if (e.done) return whenText(ctx, e, start)
         val c = Lang.context(ctx)
         val t = zoned(start)
         val parts = mutableListOf<String>()
         if (e.kind == Kind.REMINDER) parts += c.getString(R.string.kind_reminder)
-        endOf(e, t)?.let { parts += c.getString(R.string.until_day, time(ctx, it)) }
+        endOf(e, t)?.let { end ->
+            if (daysApart(t, end)) parts += c.getString(R.string.until_day, mediumDate(ctx, end) + ", " + time(ctx, end))
+            else if (!endShown) parts += c.getString(R.string.until_day, time(ctx, end))
+        }
         if (e.allDay) {
-            parts += lastDay(e, t)?.let { c.getString(R.string.until_day, pattern(ctx, if (Lang.isGerman(ctx)) "EEE, d. MMM" else "EEE, MMM d").format(it)) }
-                ?: c.getString(R.string.photo_all_day)
+            parts += lastDay(e, t)?.let { c.getString(R.string.until_day, mediumDate(ctx, it)) } ?: turning(ctx, e, start) ?: c.getString(R.string.photo_all_day)
         }
         return parts.joinToString(" · ")
     }
+
+    /** "wird 80", on a birthday whose year of birth is known; else null. */
+    fun turning(ctx: Context, e: Entry, start: Long): String? =
+        Plan.turning(e, start, ZoneId.systemDefault())?.let { Lang.context(ctx).getString(R.string.turning, it) }
 
     /**
      * How long until it starts, for "Up next": "in 45 Min.", "in 1 Std. 30 Min.", "in 5 Std.", "Morgen", "in 4 Tagen",
@@ -256,7 +293,8 @@ object Format {
             1L -> c.getString(R.string.due_tomorrow)
             else -> longDate(ctx, t)
         }
-        return if (e.allDay) dayWord else c.getString(R.string.due_at, dayWord, time(ctx, t))
+        if (e.allDay) return listOfNotNull(dayWord, turning(ctx, e, start)).joinToString(" · ")
+        return c.getString(R.string.due_at, dayWord, time(ctx, t))
     }
 
     /** The day for the "Up next" display: "Heute", "Morgen", "Fr., 14. Nov."; [short] gives "14.11." / "Nov 14". */
@@ -264,26 +302,33 @@ object Format {
         val c = Lang.context(ctx)
         val t = zoned(start)
         val days = ChronoUnit.DAYS.between(zoned(now).toLocalDate(), t.toLocalDate())
-        val date = when {
-            !short -> pattern(ctx, if (Lang.isGerman(ctx)) "EEE, d. MMM" else "EEE, MMM d")
-            Lang.isGerman(ctx) -> pattern(ctx, "d.M.")
-            else -> pattern(ctx, "MMM d")
+        fun date(d: ZonedDateTime) = when {
+            !short -> mediumDate(ctx, d)
+            Lang.isGerman(ctx) -> pattern(ctx, "d.M.").format(d)
+            else -> pattern(ctx, "MMM d").format(d)
         }
-        // A holiday that has already begun: "bis Fr., 20. Nov." / "until Fri, Nov 20".
-        lastDay(e, t)?.takeIf { days < 0 }?.let { last -> return c.getString(R.string.until_day, date.format(last)) }
+        if (days < 0) {
+            // A holiday that has already begun: "bis Fr., 20. Nov." / "until Fri, Nov 20"; a night out: "bis 01:00 Uhr".
+            lastDay(e, t)?.let { return c.getString(R.string.until_day, date(it)) }
+            endOf(e, t)?.let { return c.getString(R.string.until_day, if (it.toLocalDate() == zoned(now).toLocalDate()) time(ctx, it) else date(it)) }
+        }
         return when (days) {
             0L -> c.getString(R.string.due_today)
             1L -> c.getString(R.string.due_tomorrow)
-            else -> date.format(t)
+            else -> date(t)
         }
     }
+
+    /** Going on since an earlier day: then its end says more than its start. */
+    private fun begunBefore(e: Entry, start: Long, now: Long): Boolean =
+        zoned(start).toLocalDate().isBefore(zoned(now).toLocalDate()) && endOf(e, zoned(start)) != null
 
     /** The time of day for the "Up next" display; nothing for all-day entries. */
     fun compactTime(ctx: Context, e: Entry, start: Long): String? = if (e.allDay) null else time(ctx, zoned(start))
 
     /** Short "when" for the "Up next" display: "Heute, 10:00 Uhr", "Morgen", "Fr., 14. Nov., 10:00 Uhr". */
     fun compactWhen(ctx: Context, e: Entry, start: Long, now: Long, short: Boolean = false): String =
-        listOfNotNull(compactDay(ctx, e, start, now, short), compactTime(ctx, e, start)).joinToString(", ")
+        listOfNotNull(compactDay(ctx, e, start, now, short), compactTime(ctx, e, start).takeIf { !begunBefore(e, start, now) }).joinToString(", ")
 
     /**
      * "When" beside a widget's date tile, which already shows the day: "Heute, 18:00 Uhr", "Morgen",
@@ -310,20 +355,31 @@ object Format {
         else -> pattern(ctx, "h:mm a").format(zoned(start))
     }
 
-    /** The day in front of the later entries in a widget: "Heute", "Morgen", "Mo 16." / "Mon 16". */
+    /**
+     * The day in front of the later entries in a widget: "Heute", "Morgen", "Mo 16." / "Mon 16"; a month
+     * ahead or more "14. Feb" / "Feb 14", so it is not taken for the next 14th.
+     */
     fun rowDay(ctx: Context, start: Long, now: Long): String {
         val c = Lang.context(ctx)
         val t = zoned(start)
         return when (ChronoUnit.DAYS.between(zoned(now).toLocalDate(), t.toLocalDate())) {
             0L -> c.getString(R.string.due_today)
             1L -> c.getString(R.string.due_tomorrow)
-            else -> tileWeekday(ctx, start) + " " + t.dayOfMonth + if (Lang.isGerman(ctx)) "." else ""
+            else -> when {
+                t.toLocalDate().isBefore(zoned(now).toLocalDate().plusMonths(1)) -> tileWeekday(ctx, start) + " " + t.dayOfMonth + if (Lang.isGerman(ctx)) "." else ""
+                Lang.isGerman(ctx) -> t.dayOfMonth.toString() + ". " + tileMonth(ctx, start)
+                else -> tileMonth(ctx, start) + " " + t.dayOfMonth
+            }
         }
     }
 
     /** "Freitag, 20. November 2026" / "Friday, November 20, 2026", for choosing a day. */
     fun fullDate(ctx: Context, day: LocalDate): String =
         pattern(ctx, if (Lang.isGerman(ctx)) "EEEE, d. MMMM yyyy" else "EEEE, MMMM d, yyyy").format(day)
+
+    /** "12. April 1985" / "April 12, 1985". */
+    fun dayOfBirth(ctx: Context, day: LocalDate): String =
+        pattern(ctx, if (Lang.isGerman(ctx)) "d. MMMM yyyy" else "MMMM d, yyyy").format(day)
 
     /** "Dienstag, 17. November", with the year only when it is not this year's. */
     fun dayText(ctx: Context, day: LocalDate): String =

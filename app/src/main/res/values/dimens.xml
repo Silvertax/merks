@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- For a low window: the phone held sideways, two apps at once. The usual sizes are in values-h560dp. -->
+    <dimen name="big_button">60dp</dimen>
+    <dimen name="tile">64dp</dimen>
+    <dimen name="tile_padding">6dp</dimen>
+    <dimen name="header_top">8dp</dimen>
+    <dimen name="header_bottom">0dp</dimen>
+    <dimen name="round_icon">64dp</dimen>
+    <dimen name="round_icon_padding">16dp</dimen>
+    <dimen name="round_icon_top">8dp</dimen>
+</resources>

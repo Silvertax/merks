@@ -66,6 +66,17 @@
             android:textColor="?attr/colorPrimary"
             android:visibility="gone" />
 
+        <!-- When it reminds next. -->
+        <TextView
+            android:id="@+id/entry_reminder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:drawablePadding="8dp"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone" />
+
         <!-- Another appointment at the same time. -->
         <TextView
             android:id="@+id/entry_overlap"

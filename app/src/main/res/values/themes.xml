@@ -304,11 +304,21 @@
 
     <!-- The big "Sprechen" button. -->
     <style name="Widget.Merks.Button.Big" parent="Widget.Material3.Button">
-        <item name="android:minHeight">76dp</item>
+        <item name="android:minHeight">@dimen/big_button</item>
         <item name="android:textSize">22sp</item>
         <item name="iconSize">30dp</item>
         <item name="iconPadding">12dp</item>
         <item name="iconGravity">textStart</item>
+    </style>
+
+    <!-- What can be done besides, as wide as the big buttons and easy to hit, but without a colour of its own. -->
+    <style name="Widget.Merks.Button.Quiet" parent="Widget.Material3.Button.TextButton.Icon">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">18sp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconSize">24dp</item>
     </style>
 
     <!-- The smaller ways in, three side by side below "Speak": the icon above a short word. -->
@@ -316,15 +326,16 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:minHeight">80dp</item>
+        <item name="android:minHeight">@dimen/tile</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingTop">12dp</item>
-        <item name="android:paddingBottom">12dp</item>
+        <item name="android:paddingTop">@dimen/tile_padding</item>
+        <item name="android:paddingBottom">@dimen/tile_padding</item>
         <item name="android:paddingStart">6dp</item>
         <item name="android:paddingEnd">6dp</item>
         <item name="android:textSize">16sp</item>
-        <item name="android:maxLines">2</item>
+        <!-- One word each, never broken in the middle: large print shrinks to fit (see Fit). -->
+        <item name="android:maxLines">1</item>
         <item name="iconGravity">top</item>
         <item name="iconSize">28dp</item>
         <item name="iconPadding">6dp</item>
@@ -370,7 +381,7 @@
     </style>
 
     <style name="Widget.Merks.Button.Big.Tonal" parent="Widget.Merks.Button.Tonal">
-        <item name="android:minHeight">76dp</item>
+        <item name="android:minHeight">@dimen/big_button</item>
         <item name="android:textSize">22sp</item>
     </style>
 

@@ -71,7 +71,11 @@ class PhotoFlowTest {
 
     @After fun realParts() {
         PhotoScan.parts = original
-        // FileProvider remembers its folders for good; here every test has a cache folder of its own.
+        freshFolders()
+    }
+
+    /** FileProvider remembers its folders for good; here every test has a cache folder of its own. */
+    @org.junit.Before fun freshFolders() {
         org.robolectric.util.ReflectionHelpers
             .getStaticField<MutableMap<String, Any>>(androidx.core.content.FileProvider::class.java, "sCache").clear()
     }
@@ -1040,8 +1044,123 @@ class PhotoFlowTest {
         assertTrue(visible(activity, R.id.review_as_note))
         activity.findViewById<View>(R.id.review_as_note).performClick()
         assertEquals(PhotoModel.Stage.NOTE, model(activity).stage)
-        assertFalse(visible(activity, R.id.review_as_note))
         assertEquals("Als Notiz speichern", activity.findViewById<Button>(R.id.save).text.toString())
+        // Back again, should it have been a slip of the finger; what was typed stays on its side.
+        activity.findViewById<EditText>(R.id.photo_title).setText("Karte vom Zahnarzt")
+        val back = activity.findViewById<Button>(R.id.review_as_note)
+        assertTrue(back.isShown)
+        assertEquals("Zurück zu den gefundenen Terminen", back.text.toString())
+        back.performClick()
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertEquals("Zahnarztpraxis Dr. Anna Neupert", titleField(activity))
+        assertEquals(1, rows(activity).childCount)
+        back.performClick()
+        assertEquals("Karte vom Zahnarzt", titleField(activity))
+        // The phone's own way back leads there too.
+        activity.onBackPressedDispatcher.onBackPressed()
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertFalse(activity.isFinishing)
+    }
+
+    /** Found but not saved: it looks as if it were in already, so it is asked about. */
+    @Test fun leavingWithoutSavingIsAskedAbout() {
+        fakeCalendar()
+        val activity = photograph(Parts(first = card))
+        activity.onBackPressedDispatcher.onBackPressed()
+        assertFalse(activity.isFinishing)
+        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        assertEquals(1, Db(app).all().size)
+
+        val other = photograph(Parts(first = card.replace("10:30", "11:30")))
+        other.findViewById<View>(R.id.toolbar).let { (it as com.google.android.material.appbar.MaterialToolbar).getChildAt(1).performClick() }
+        (ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(other.isFinishing)
+        assertEquals(1, Db(app).all().size)
+    }
+
+    /** The same card photographed twice, or typed in before: said, and not ticked again. */
+    @Test fun whatIsInMerksAlreadyIsNotTicked() {
+        fakeCalendar()
+        val dates = "Physiotherapie Muster\nTermine:\n${day.format(dotted)} 9:00 Uhr\n${day.plusDays(7).format(dotted)} 9:00 Uhr\n${day.plusDays(14).format(dotted)} 9:00 Uhr"
+        val first = photograph(Parts(first = dates))
+        val title = titleField(first)
+        Store.save(app, de.silvertax.merks.parse.Parsed(Kind.APPOINTMENT, title, day.plusDays(7).atTime(9, 0), null, false), "x")
+        val again = photograph(Parts(first = dates))
+        assertEquals(listOf(false, true, false), model(again).dates.map { it.known })
+        assertEquals(listOf(true, false, true), model(again).dates.map { it.chosen })
+        val hint = row(again, 1).findViewById<TextView>(R.id.date_hint)
+        assertEquals(View.VISIBLE, hint.visibility)
+        assertEquals("Steht schon in Merks", hint.text.toString())
+        assertEquals(View.GONE, row(again, 0).findViewById<View>(R.id.date_hint).visibility)
+        assertTrue(again.findViewById<TextView>(R.id.review_label).text.endsWith("1 davon steht schon in Merks."))
+        again.findViewById<View>(R.id.save).performClick()
+        waitFor { model(again).stage == PhotoModel.Stage.SAVED }
+        assertEquals(3, Db(app).all().size)
+    }
+
+    /** Another appointment at that time is seen before saving. */
+    @Test fun aDoubleBookingIsSeenBeforeSaving() {
+        fakeCalendar()
+        Store.save(app, de.silvertax.merks.parse.Parsed(Kind.APPOINTMENT, "Friseur", day.atTime(10, 0), day.atTime(11, 0), false), "x")
+        val activity = photograph(Parts(first = card))
+        assertEquals("Gleichzeitig: „Friseur“ um 10:00\u00A0Uhr", row(activity, 0).findViewById<TextView>(R.id.date_hint).text.toString())
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        assertTrue(activity.findViewById<TextView>(R.id.detail).text.contains("Gleichzeitig: „Friseur“"))
+    }
+
+    /** From the birthdays tab a photo of a list becomes birthdays, with the year of birth where it stands there. */
+    @Test fun aListOfBirthdaysFromTheBirthdaysTab() {
+        fakeCalendar()
+        val list = "Geburtstage\nAnna 12.04.1985\nBen 3. Mai\nTante Erika 24.12.1950\nMilch kaufen"
+        val intent = android.content.Intent(app, PhotoActivity::class.java).putExtra(Taking.EXTRA, Taking.BIRTHDAY.name)
+        val activity = photograph(Parts(first = list, second = list), intent)
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertEquals("3 Geburtstage gefunden. Bitte kurz prüfen:", activity.findViewById<TextView>(R.id.review_label).text.toString())
+        assertEquals("Geburtstag Anna", row(activity, 0).findViewById<TextView>(R.id.date_title).text.toString())
+        assertEquals("12. April 1985", row(activity, 0).findViewById<TextView>(R.id.date_day).text.toString())
+        assertEquals("3. Mai", row(activity, 1).findViewById<TextView>(R.id.date_day).text.toString())
+        assertFalse(visible(activity, R.id.photo_note_box))
+        // A name misread is put right.
+        activity.named(1, "Benno")
+        assertEquals("Geburtstag Benno", row(activity, 1).findViewById<TextView>(R.id.date_title).text.toString())
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        val saved = Db(app).all()
+        assertEquals(setOf("Geburtstag Anna", "Geburtstag Benno", "Geburtstag Tante Erika"), saved.map { it.title }.toSet())
+        assertTrue(saved.all { Plan.isBirthday(it) && it.allDay })
+        val anna = saved.first { it.title == "Geburtstag Anna" }
+        assertEquals(java.time.LocalDate.of(1985, 4, 12).atStartOfDay(zone).toInstant().toEpochMilli(), anna.start)
+
+        // The same list once more: all in already.
+        val again = photograph(Parts(first = list, second = list), intent)
+        assertEquals(listOf(true, false, true), model(again).dates.map { it.known })
+    }
+
+    @Test fun noBirthdayOnThePhotoSaysSo() {
+        val intent = android.content.Intent(app, PhotoActivity::class.java).putExtra(Taking.EXTRA, Taking.BIRTHDAY.name)
+        val activity = photograph(Parts(first = "Rezept für Apfelkuchen\nMehl und Zucker verrühren", second = ""), intent)
+        assertEquals("Kein Geburtstag gefunden", status(activity))
+        val byHand = activity.findViewById<Button>(R.id.by_hand)
+        assertEquals("Geburtstag selbst schreiben", byHand.text.toString())
+        byHand.performClick()
+        val next = shadowOf(app).nextStartedActivity
+        assertEquals(EditActivity::class.java.name, next.component!!.className)
+        assertEquals(Taking.BIRTHDAY.name, next.getStringExtra(Taking.EXTRA))
+    }
+
+    /** The state of the screen comes through a restart whole. */
+    @Test fun theDatesKeepTheirMarksOverARestart() {
+        val date = de.silvertax.merks.parse.PhotoDate(
+            day, title = "Yoga", known = true, chosen = false,
+            repeat = de.silvertax.merks.parse.Repeat(de.silvertax.merks.parse.RepeatUnit.WEEK, 2, day.plusDays(90)),
+        )
+        val state = android.os.Bundle()
+        PhotoModel().apply { stage = PhotoModel.Stage.REVIEW; dates += date }.save(state)
+        assertEquals(date, PhotoModel().apply { restore(state) }.dates.single())
     }
 
     @Test fun theAiSummaryIsTheNote() {

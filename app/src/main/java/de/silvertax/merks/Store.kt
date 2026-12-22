@@ -391,6 +391,10 @@ object Prefs {
         return now
     }
 
+    /** "Later" on the notice that reminders cannot be shown: it stays away for a week. */
+    fun reminderTroubleLater(ctx: Context, now: Long): Boolean = now - p(ctx).getLong("remind_later", 0L) in 0 until 7 * 24 * 60 * 60 * 1000L
+    fun setReminderTroubleLater(ctx: Context, at: Long) = p(ctx).edit().putLong("remind_later", at).apply()
+
     /** The time zone the phone was in when the entries were last looked after (see Store.followZone). */
     fun zone(ctx: Context): String? = p(ctx).getString("zone", null)
     fun setZone(ctx: Context, zone: String) = p(ctx).edit().putString("zone", zone).apply()
@@ -425,7 +429,43 @@ object Store {
 
     /** The same, for a text that may name several appointments at once ("morgen um 10 Zahnarzt und um 12 Friseur"). */
     fun readAllByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now()): List<Parsed> =
-        Several.read(text, now, english = !Lang.isGerman(ctx))
+        Several.read(text, now, english = !Lang.isGerman(ctx)).map { born(ctx, it, now) }
+
+    /**
+     * A name with a day of years ago ("Ronny 14. Februar 1985") is no appointment but a birthday: from
+     * then on every year. What has a time, an end or a rhythm, or is no short name, stays as it is.
+     */
+    private fun born(ctx: Context, p: Parsed, now: LocalDateTime): Parsed {
+        val start = p.start ?: return p
+        val old = start.year <= now.year - 3 && start.year >= 1900
+        if (!old || !p.allDay || p.repeat != null || p.end != null || p.kind == Kind.NOTE) return p
+        val name = Yearly.whose(Yearly.tidy(p.title))
+        if (name.split(' ').size > 4 || name.any { it.isDigit() }) return p
+        return asBirthday(ctx, p) ?: p
+    }
+
+    /** Letters and digits only, so "Dr. Neupert" and "Dr Neupert" are the same. */
+    private fun plain(title: String) = title.lowercase().filter { it.isLetterOrDigit() }
+
+    /**
+     * Whether [p] is among [all] already, from the same letter photographed before or entered by hand: the
+     * same day, or time, under the same name. A series counts with its date there.
+     */
+    fun isKnown(p: Parsed, all: List<Entry>, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+        val start = p.start ?: return false
+        val title = plain(p.title)
+        if (title.isEmpty()) return false
+        val at = start.atZone(zone).toInstant().toEpochMilli()
+        return all.any { e ->
+            e.start != null && e.kind != Kind.NOTE && plain(e.title) == title && when {
+                // A birthday is the same one, whatever year it was first written with.
+                p.repeat?.unit == RepeatUnit.YEAR && e.repeat?.unit == RepeatUnit.YEAR ->
+                    java.time.Instant.ofEpochMilli(e.start).atZone(zone).toLocalDate().let { it.month == start.month && it.dayOfMonth == start.dayOfMonth }
+                p.allDay != e.allDay -> false
+                else -> Plan.starts(e, zone).takeWhile { it <= at }.lastOrNull() == at
+            }
+        }
+    }
 
     /** "Gleichzeitig: …" when [e] overlaps another appointment with a time, else null. */
     fun overlapWarning(ctx: Context, e: Entry, all: List<Entry> = Db(ctx).all()): String? =
@@ -776,7 +816,7 @@ object Store {
      */
     fun asBirthday(ctx: Context, p: Parsed): Parsed? {
         val day = p.start?.toLocalDate() ?: return null
-        val name = Yearly.tidy(p.title).trim(' ', ',', '.', ':', ';', '-')
+        val name = Yearly.whose(Yearly.tidy(p.title).trim(' ', ',', '.', ':', ';', '-'))
         // Only a day was said: the rules call it "Termin", which says nothing about whose it is.
         if (name.isEmpty() || name.lowercase() in PLACEHOLDER_TITLES) return null
         return Parsed(Kind.APPOINTMENT, birthdayTitle(ctx, name), day.atStartOfDay(), null, true, Repeat(RepeatUnit.YEAR, 1))

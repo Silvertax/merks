@@ -1777,7 +1777,10 @@ class AppSmokeTest {
         fun head(v: View) = v.findViewById<TextView>(R.id.section).let { if (it.visibility == View.VISIBLE) it.text.toString() else "" }
         // The note is in its own tab, not under a heading at the end.
         assertEquals(listOf("Yoga", "Töpfern", "Friseur"), rows.map { it.findViewById<TextView>(R.id.title).text.toString() })
-        assertEquals(listOf("", "Morgen", "Später"), rows.map { head(it) })
+        // What is further away stands under its month.
+        val far = today.plusDays(40)
+        val month = DateTimeFormatter.ofPattern(if (far.year == today.year) "LLLL" else "LLLL yyyy", Locale.GERMAN).format(far)
+        assertEquals(listOf("", "Morgen", month), rows.map { head(it) })
         // The first is "Up next", with its own label instead of a heading.
         assertEquals(View.VISIBLE, rows[0].findViewById<View>(R.id.hero_head).visibility)
         assertTrue(rows.drop(1).all { it.findViewById<View>(R.id.hero_head).visibility == View.GONE })
@@ -1974,7 +1977,12 @@ class AppSmokeTest {
         yoga.findViewById<View>(R.id.row_repeat).performClick()
         val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         val names = (0 until dialog.listView.adapter.count).map { dialog.listView.adapter.getItem(it).toString() }
-        assertEquals(listOf("Nie", "Täglich", "Werktags (Mo–Fr)", "Wöchentlich", "Alle 2 Wochen", "Monatlich", "Jährlich"), names)
+        assertEquals(listOf("Nie", "Täglich", "Werktags (Mo–Fr)", "Wöchentlich", "Alle 2 Wochen", "Monatlich"), names.take(6))
+        assertEquals("Jährlich", names.last())
+        // In between by its place in the month: "Jeden dritten Montag im Monat", and the last one when it is that.
+        val weekday = DateTimeFormatter.ofPattern("EEEE", Locale.GERMAN).format(day)
+        val byWeekday = names.drop(6).dropLast(1)
+        assertTrue(byWeekday.size in 1..2 && byWeekday.all { it.contains(weekday) })
         shadowOf(dialog.listView).performItemClick(3)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("Wöchentlich", yoga.findViewById<TextView>(R.id.repeat_value).text.toString())
