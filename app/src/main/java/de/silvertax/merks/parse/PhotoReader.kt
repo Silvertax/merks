@@ -26,6 +26,8 @@ data class PhotoDate(
     val detail: String? = null,
     /** In Merks already, from the same photo or file before, or entered by hand. */
     val known: Boolean = false,
+    /** Dates its series leaves out, from a calendar file. */
+    val without: List<LocalDate> = emptyList(),
 ) {
     /** As an appointment for the calendar, under its own title or [title]. */
     fun toParsed(title: String): Parsed = Parsed(
@@ -34,6 +36,8 @@ data class PhotoDate(
         day.atTime(time ?: LocalTime.MIDNIGHT),
         when {
             time == null -> lastDay?.atStartOfDay()
+            // A stay from 3 pm until 11 am, some days later.
+            lastDay != null && lastDay.isAfter(day) -> lastDay.atTime(end ?: time)
             // "20:00-01:00": until the night after.
             end != null -> day.atTime(end).let { if (it.isAfter(day.atTime(time))) it else it.plusDays(1) }
             else -> null
@@ -54,6 +58,10 @@ data class PhotoFind(
     val byAi: Boolean = false,
     /** Without an appointment: what is worth keeping from it as a note, in the AI's words. */
     val summary: String? = null,
+    /** From a calendar file: nothing in it had to be guessed. */
+    val exact: Boolean = false,
+    /** So many later dates of a calendar file were too many to be listed. */
+    val left: Int = 0,
 )
 
 /**

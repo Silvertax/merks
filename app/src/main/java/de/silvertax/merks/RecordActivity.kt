@@ -174,7 +174,7 @@ class RecordActivity : MerksActivity() {
                 Toast.makeText(this, R.string.undone_change, Toast.LENGTH_SHORT).show()
             }
             savedAll.isNotEmpty() -> {
-                savedAll.forEach { Store.remove(this, it) }
+                Store.removeAll(this, savedAll)
                 Toast.makeText(this, R.string.undone, Toast.LENGTH_SHORT).show()
             }
         }
@@ -733,7 +733,7 @@ class RecordActivity : MerksActivity() {
 
     /** One recording may name several appointments: each becomes an entry of its own. */
     private fun sortAndSave(text: String) =
-        working(text, { Store.sortAll(this, text).map { Store.save(this, it, text) } }, ::confirmAway) { afterSaving(it) }
+        working(text, { Store.saveAll(this, Store.sortAll(this, text).map { Store.New(it, text) }) }, ::confirmAway) { afterSaving(it) }
 
     /** A new note from the notes widget: the words as they were said, nothing read into them. */
     private fun saveNote(text: String) = working(text, { listOfNotNull(Store.saveNote(this, text)) }, ::confirmAway) { afterSaving(it) }

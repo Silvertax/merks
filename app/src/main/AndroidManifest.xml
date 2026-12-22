@@ -73,6 +73,8 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="text/calendar" />
+                <data android:mimeType="application/ics" />
+                <data android:mimeType="text/x-vcalendar" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
             <!--
@@ -94,6 +96,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:mimeType="text/calendar" />
+                <data android:mimeType="application/ics" />
+                <data android:mimeType="text/x-vcalendar" />
             </intent-filter>
         </activity>
 
@@ -118,7 +122,6 @@
             </intent-filter>
         </service>
 
-        <!-- Lets AppCompat keep the chosen language on Android 12 and older. -->
         <!--
             Merks as the digital assistant (Settings → Apps → Default apps): holding the power button,
             swiping up from a bottom corner or holding Home reads the screen. From Android 12 on.
@@ -180,6 +183,7 @@
                 android:resource="@xml/screen_access" />
         </service>
 
+        <!-- Lets AppCompat keep the chosen language on Android 12 and older. -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"

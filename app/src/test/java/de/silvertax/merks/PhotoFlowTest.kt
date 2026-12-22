@@ -698,6 +698,87 @@ class PhotoFlowTest {
         assertEquals("📄 Zahnarzt Dr. Neupert, Meißner Str. 12, Radebeul", e.raw)
     }
 
+    /**
+     * A year of refuse collections (made up), as the town's web site hands it out: a hundred dates, each an
+     * event of its own. One row for each kind, to be left out as a whole or by single dates.
+     */
+    @Test fun aYearOfRefuseCollections() {
+        val calendar = PhoneCalendar.onPhone()
+        val from = LocalDate.now().plusDays(3)
+        val names = listOf("Restabfall", "Gelbe Tonne", "Blaue Tonne", "Bioabfall")
+        val ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + (0 until 104).joinToString("") { i ->
+            "BEGIN:VEVENT\r\nUID:$i@example.org\r\nSUMMARY:${names[i % 4]}\r\nDTSTART;VALUE=DATE:${from.plusDays(i * 3L).format(DateTimeFormatter.BASIC_ISO_DATE)}\r\nLOCATION:Musterstadt\r\nEND:VEVENT\r\n"
+        } + "END:VCALENDAR\r\n"
+        fun open() = passOn(Intent(Intent.ACTION_VIEW).setDataAndType(offer("abfall.ics", ics.toByteArray()), "text/calendar"), Parts())
+        val activity = open()
+        assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
+        assertEquals(104, model(activity).dates.size)
+        assertTrue(activity.findViewById<TextView>(R.id.review_label).text.startsWith("104 Termine gefunden"))
+        // Four rows, not a hundred.
+        assertEquals(4, rows(activity).childCount)
+        fun line(i: Int, id: Int) = row(activity, i).findViewById<TextView>(id).text.toString()
+        assertEquals(names, (0..3).map { line(it, R.id.date_title) })
+        assertEquals("26 Termine", line(0, R.id.date_day))
+        assertEquals(Format.span(activity, from, from.plusDays(300)), line(0, R.id.date_time))
+        // No blue bin here: out with one tap.
+        row(activity, 2).findViewById<View>(R.id.date_row).performClick()
+        assertEquals(78, model(activity).dates.count { it.chosen })
+        // Opened, each date of it can be left out by itself; the kind then shows that some are missing.
+        row(activity, 0).findViewById<View>(R.id.date_change).performClick()
+        assertEquals(4 + 26, rows(activity).childCount)
+        assertEquals("Einzelne Termine ausblenden", row(activity, 0).findViewById<View>(R.id.date_change).contentDescription)
+        row(activity, 1).findViewById<CheckBox>(R.id.date_pick).performClick()
+        val whole = row(activity, 0).findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.date_pick)
+        assertEquals(com.google.android.material.checkbox.MaterialCheckBox.STATE_INDETERMINATE, whole.checkedState)
+        assertEquals(77, model(activity).dates.count { it.chosen })
+        // Turned round meanwhile, it looks the same.
+        val state = Bundle()
+        model(activity).save(state)
+        val again = PhotoModel().apply { restore(state) }
+        assertEquals(setOf("Restabfall"), again.open)
+        assertEquals(4, again.byName()!!.size)
+
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        assertEquals("77 Termine eingetragen", status(activity))
+        assertEquals("Gelbe Tonne · 26 Termine\nBioabfall · 26 Termine\nRestabfall · 25 Termine", activity.findViewById<TextView>(R.id.detail).text.toString())
+        val saved = Db(app).all()
+        assertEquals(77, saved.size)
+        assertTrue(saved.all { it.allDay && it.note == "Musterstadt" && it.calendarEventId != null && it.calendarState != null })
+        assertEquals(77, calendar.events().size)
+        // The file opened once more: what is in is known, and only the rest is offered.
+        val second = open()
+        assertEquals(77, model(second).dates.count { it.known })
+        assertEquals("26 davon stehen schon in Merks.", row(second, 1).findViewById<TextView>(R.id.date_hint).text.toString())
+        assertFalse(row(second, 1).findViewById<CheckBox>(R.id.date_pick).isChecked)
+        assertTrue(row(second, 2).findViewById<CheckBox>(R.id.date_pick).isChecked)
+
+        // Undone, all of it is gone again, in the phone's calendar too.
+        activity.findViewById<View>(R.id.undo).performClick()
+        waitFor { activity.isFinishing }
+        assertEquals(0, Db(app).all().size)
+        assertEquals(0, calendar.events().size)
+    }
+
+    /** A lesson every week with holidays in between: a series without those days, here and in the phone's calendar. */
+    @Test fun aSeriesWithoutTheHolidays() {
+        val calendar = PhoneCalendar.onPhone()
+        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
+        val at = day.atTime(17, 0)
+        val ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Gitarre\r\nDTSTART:${at.format(stamp)}\r\nDTEND:${at.plusMinutes(45).format(stamp)}\r\nRRULE:FREQ=WEEKLY\r\n" +
+            "EXDATE:${at.plusWeeks(2).format(stamp)},${at.plusWeeks(3).format(stamp)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        val activity = passOn(Intent(Intent.ACTION_VIEW).setDataAndType(offer("kurs.ics", ics.toByteArray()), "text/calendar"), Parts())
+        activity.findViewById<View>(R.id.save).performClick()
+        waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
+        val e = Db(app).all().single()
+        assertEquals(listOf(day.plusWeeks(2), day.plusWeeks(3)).map { it.toEpochDay() }, e.without)
+        val cancelled = calendar.events().filter { it.getAsInteger(android.provider.CalendarContract.Events.STATUS) == android.provider.CalendarContract.Events.STATUS_CANCELED }
+        assertEquals(2, cancelled.size)
+        // The calendar and Merks agree: nothing to take over.
+        assertFalse(CalendarSync.run(app))
+        assertEquals(e, Db(app).all().single())
+    }
+
     @Test fun aMessagePassedOnAsTextIsRead() {
         val text = "Hallo Frau Muster, Ihr nächster Termin ist am ${day.format(dotted)} um 10:30 Uhr. Praxis Dr. Neupert"
         val activity = passOn(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), Parts())
@@ -732,7 +813,9 @@ class PhotoFlowTest {
         val activity = Robolectric.buildActivity(PhotoActivity::class.java, started).setup().get()
         val asked = shadowOf(activity).peekNextStartedActivityForResult()
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, asked.intent.action)
-        assertEquals(listOf("image/*", "application/pdf", "text/calendar", "text/plain"), asked.intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList())
+        // Calendar files too as web sites hand them out, as "some data".
+        val offered = asked.intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)!!.toList()
+        assertTrue(offered.toString(), offered.containsAll(listOf("image/*", "application/pdf", "text/calendar", "text/plain", "application/octet-stream")))
         shadowOf(activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(offer("Brief.jpg", jpegBytes)))
         waitFor { !model(activity).busy && model(activity).stage != PhotoModel.Stage.READING }
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
@@ -1168,7 +1251,7 @@ class PhotoFlowTest {
     @Test fun theDatesKeepTheirMarksOverARestart() {
         val date = de.silvertax.merks.parse.PhotoDate(
             day, title = "Yoga", known = true, chosen = false,
-            repeat = de.silvertax.merks.parse.Repeat(de.silvertax.merks.parse.RepeatUnit.WEEK, 2, day.plusDays(90)),
+            repeat = de.silvertax.merks.parse.Repeat(de.silvertax.merks.parse.RepeatUnit.WEEK, 2, day.plusDays(90)), without = listOf(day.plusDays(14)),
         )
         val state = android.os.Bundle()
         PhotoModel().apply { stage = PhotoModel.Stage.REVIEW; dates += date }.save(state)

@@ -98,6 +98,19 @@ class ReliabilityTest {
         assertTrue(notifications.allNotifications.isEmpty())
     }
 
+    /** A reminder with a time of its own ahead says when it is due; on time it needs no more words. */
+    @Test fun aReminderAheadSaysWhenItIsDue() {
+        val due = LocalDateTime.now().plusHours(1).withSecond(0).withNano(0)
+        val e = entered(Parsed(Kind.REMINDER, "Kuchen aus dem Ofen", due, null, false, remind = listOf(60, 0)))
+        Scheduler.notify(app, e, System.currentTimeMillis())
+        val ahead = notifications.allNotifications.single()
+        assertTrue(ahead.text()!!, ahead.text()!!.contains(" um " + java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(due)))
+        val now = LocalDateTime.now()
+        val other = entered(Parsed(Kind.REMINDER, "Herd aus", now, null, false))
+        Scheduler.notify(app, other, System.currentTimeMillis())
+        assertEquals("Daran wolltest du erinnert werden.", notifications.getNotification(other.id.toInt()).text())
+    }
+
     /** Stopped by a battery saver, all alarms are gone: opening the app sets them again. */
     @Test fun openingTheAppSetsTheAlarmsAgain() {
         val e = Store.save(app, Parsed(Kind.REMINDER, "Wäsche", LocalDateTime.now().plusHours(3), null, false), "Wäsche")

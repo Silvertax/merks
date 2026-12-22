@@ -35,6 +35,7 @@ import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.PhotoDate
 import de.silvertax.merks.parse.PhotoFind
 import de.silvertax.merks.parse.PhotoNote
+import de.silvertax.merks.parse.PhotoReader
 import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
 import org.json.JSONArray
@@ -294,7 +295,7 @@ class PhotoActivity : MerksActivity() {
     private fun openPicker() {
         model.stage = PhotoModel.Stage.PICKING
         try {
-            picker.launch(arrayOf("image/*", "application/pdf", "text/calendar", "text/plain"))
+            picker.launch(PICKED)
         } catch (e: ActivityNotFoundException) {
             model.fail(R.string.photo_no_picker)
         }
@@ -381,12 +382,12 @@ class PhotoActivity : MerksActivity() {
                 else -> R.string.photo_title_screen
             },
         )
-        retake.setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
-        byHand.setText(if (birthdays) R.string.photo_birthday_by_hand else R.string.photo_by_hand)
-        findViewById<Button>(R.id.review_retake).apply {
-            setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
-            visibility = if (again) View.VISIBLE else View.GONE
+        for (b in listOf(retake, findViewById(R.id.review_retake))) {
+            b.setText(if (camera) R.string.photo_retake else R.string.photo_pick_other)
+            (b as com.google.android.material.button.MaterialButton).setIconResource(if (camera) R.drawable.ic_camera else R.drawable.ic_attach)
         }
+        findViewById<View>(R.id.review_retake).visibility = if (again) View.VISIBLE else View.GONE
+        byHand.setText(if (birthdays) R.string.photo_birthday_by_hand else R.string.photo_by_hand)
         handler.removeCallbacks(close)
         when (stage) {
             PhotoModel.Stage.START, PhotoModel.Stage.CAMERA, PhotoModel.Stage.PICKING -> {
@@ -461,14 +462,24 @@ class PhotoActivity : MerksActivity() {
 
     /** What was saved: its name once when it is the same for all, and each with its day; a double booking last, in the colour of a warning. */
     private fun savedText(entries: List<Entry>): CharSequence {
-        val same = entries.distinctBy { it.title }.size <= 1
+        val names = entries.groupBy { it.title }
         val text = android.text.SpannableStringBuilder(
-            if (same) (listOfNotNull(entries.firstOrNull()?.title) + entries.map { Format.whenText(this, it) }).joinToString("\n")
-            else entries.joinToString("\n") { it.title + " · " + Format.whenText(this, it) },
+            when {
+                // A whole calendar: how many of each name.
+                entries.size > PhotoReader.MAX_DATES -> {
+                    val lines = names.map { (name, own) ->
+                        name + " · " + if (own.size == 1) Format.whenText(this, own[0]) else resources.getQuantityString(R.plurals.photo_group, own.size, own.size)
+                    }
+                    val more = lines.size - PhotoReader.MAX_DATES
+                    lines.take(PhotoReader.MAX_DATES) + listOfNotNull(resources.getQuantityString(R.plurals.answer_more, more, more).takeIf { more > 0 })
+                }
+                names.size <= 1 -> listOfNotNull(entries.firstOrNull()?.title) + entries.map { Format.whenText(this, it) }
+                else -> entries.map { it.title + " · " + Format.whenText(this, it) }
+            }.joinToString("\n"),
         )
         val all = Db(this).all()
         val color = com.google.android.material.color.MaterialColors.getColor(detail, com.google.android.material.R.attr.colorError)
-        entries.mapNotNull { Store.overlapWarning(this, it, all) }.distinct().take(3).forEach {
+        entries.asSequence().mapNotNull { Store.overlapWarning(this, it, all) }.distinct().take(3).forEach {
             text.append("\n").append(it, android.text.style.ForegroundColorSpan(color), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return text
@@ -565,7 +576,11 @@ class PhotoActivity : MerksActivity() {
             shown,
         )
         // Photographed before: said on top, and not ticked again.
-        label.text = if (known > 0 && model.dates.size > 1) found + " " + resources.getQuantityString(R.plurals.photo_known_some, known, known) else found
+        label.text = listOfNotNull(
+            found,
+            resources.getQuantityString(R.plurals.photo_known_some, known, known).takeIf { known > 0 && model.dates.size > 1 },
+            resources.getQuantityString(R.plurals.photo_left, f.left, f.left).takeIf { f.left > 0 },
+        ).joinToString(" ")
         findViewById<Button>(R.id.more_dates).apply {
             val rest = model.dates.size - shown
             visibility = if (folded) View.VISIBLE else View.GONE
@@ -588,7 +603,12 @@ class PhotoActivity : MerksActivity() {
         rows.removeAllViews()
         others = Db(this).all()
         fun wasMarked(i: Int) = f.dates.getOrNull(i)?.chosen ?: true
-        if (marked && !folded) {
+        val groups = model.byName()
+        if (groups != null) {
+            for ((name, own) in groups) {
+                if (model.bundled(own)) addGroup(name, own) else own.forEach { rows.addView(row(it, model.dates[it])) }
+            }
+        } else if (marked && !folded) {
             // All shown: the marked ones stay on top, the others follow under a heading of their own.
             model.dates.indices.filter { wasMarked(it) }.forEach { rows.addView(row(it, model.dates[it])) }
             rows.addView(layoutInflater.inflate(R.layout.item_photo_section, rows, false).also { androidx.core.view.ViewCompat.setAccessibilityHeading(it, true) })
@@ -611,7 +631,83 @@ class PhotoActivity : MerksActivity() {
         return Store.overlapWarning(this, e, others)?.let { it to true }
     }
 
-    private fun row(i: Int, d: PhotoDate): View {
+    /**
+     * The many dates of one name in a calendar file as one row: "Restabfall, 26 Termine, 5. Januar bis 21.
+     * Dezember", to be ticked or not all at once. The arrow shows them one by one below.
+     */
+    private fun addGroup(name: String, own: List<Int>) {
+        val v = layoutInflater.inflate(R.layout.item_photo_date, rows, false)
+        val dates = own.map { model.dates[it] }
+        val open = name in model.open
+        val pick = v.findViewById<MaterialCheckBox>(R.id.date_pick)
+        pick.isSaveEnabled = false
+        // What is in Merks already is not ticked along with the others, unless it is all of them.
+        val meant = own.filterNot { model.dates[it].known }.ifEmpty { own }
+        var marking = false
+        fun mark() {
+            val on = meant.count { model.dates[it].chosen }
+            marking = true
+            pick.checkedState = when (on) {
+                0 -> MaterialCheckBox.STATE_UNCHECKED
+                meant.size -> MaterialCheckBox.STATE_CHECKED
+                else -> MaterialCheckBox.STATE_INDETERMINATE
+            }
+            marking = false
+        }
+        mark()
+        pick.setOnCheckedChangeListener { _, on ->
+            if (marking) return@setOnCheckedChangeListener
+            for (i in meant) model.dates[i] = model.dates[i].copy(chosen = on)
+            if (open) fillReview()
+        }
+        val number = resources.getQuantityString(R.plurals.photo_group, own.size, own.size)
+        // One time for all of them is said here; else each has its own below.
+        val time = dates.map { it.copy(day = dates[0].day, source = "", detail = null, known = false, chosen = true) }.distinct().singleOrNull()
+            ?.takeIf { it.time != null }?.let { Format.photoTime(this, it) }
+        val span = listOfNotNull(Format.span(this, dates.first().day, dates.last().day), time).joinToString(" · ")
+        v.findViewById<TextView>(R.id.date_title).apply {
+            text = name
+            visibility = View.VISIBLE
+        }
+        v.findViewById<TextView>(R.id.date_day).text = number
+        v.findViewById<TextView>(R.id.date_time).text = span
+        pick.contentDescription = listOf(name, number, span).joinToString(", ")
+        val detail = dates.map { it.detail }.distinct().singleOrNull()
+        v.findViewById<TextView>(R.id.date_detail).apply {
+            text = detail.orEmpty()
+            visibility = if (detail == null) View.GONE else View.VISIBLE
+        }
+        val known = dates.count { it.known }
+        v.findViewById<TextView>(R.id.date_hint).apply {
+            text = resources.getQuantityString(R.plurals.photo_known_some, known, known)
+            visibility = if (known == 0) View.GONE else View.VISIBLE
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary))
+        }
+        v.findViewById<View>(R.id.date_row).setOnClickListener { pick.toggle() }
+        v.findViewById<android.widget.ImageButton>(R.id.date_change).apply {
+            setImageResource(R.drawable.ic_expand)
+            rotation = if (open) 180f else 0f
+            contentDescription = getString(if (open) R.string.photo_group_close else R.string.photo_group_open)
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(this, contentDescription)
+            setOnClickListener {
+                if (!model.open.remove(name)) model.open += name
+                fillReview()
+            }
+        }
+        rows.addView(v)
+        if (!open) return
+        val side = (24 * resources.displayMetrics.density).toInt()
+        for (i in own) {
+            val one = row(i, model.dates[i]) { mark() }
+            // Its name stands above, and what goes for all of them.
+            one.findViewById<View>(R.id.date_title).visibility = View.GONE
+            if (detail != null) one.findViewById<View>(R.id.date_detail).visibility = View.GONE
+            (one.layoutParams as android.view.ViewGroup.MarginLayoutParams).marginStart = side
+            rows.addView(one)
+        }
+    }
+
+    private fun row(i: Int, d: PhotoDate, onPick: () -> Unit = {}): View {
         val v = layoutInflater.inflate(R.layout.item_photo_date, rows, false)
         val several = model.dates.size > 1
         val pick = v.findViewById<MaterialCheckBox>(R.id.date_pick)
@@ -619,16 +715,22 @@ class PhotoActivity : MerksActivity() {
         pick.isSaveEnabled = false
         pick.visibility = if (several) View.VISIBLE else View.GONE
         pick.isChecked = d.chosen
-        pick.setOnCheckedChangeListener { _, on -> model.dates[i] = model.dates[i].copy(chosen = on) }
+        pick.setOnCheckedChangeListener { _, on ->
+            model.dates[i] = model.dates[i].copy(chosen = on)
+            onPick()
+        }
         // Of a birthday the day, and the year when it is that of birth; the weekday then says nothing.
-        v.findViewById<TextView>(R.id.date_day).text = when {
+        val day = when {
             !birthdays -> Format.dayText(this, d.day)
             d.day.isBefore(LocalDate.now()) -> Format.dayOfBirth(this, d.day)
             else -> Format.dayAndMonth(this, d.day)
         }
+        v.findViewById<TextView>(R.id.date_day).text = day
         // From a plan or a calendar file a date can bring its own title and room, and be a series.
-        v.findViewById<TextView>(R.id.date_time).text =
-            listOfNotNull(Format.photoTime(this, d).takeIf { !birthdays }, d.repeat?.let { Format.repeatText(this, it, d.day) }).joinToString(" · ")
+        val time = listOfNotNull(Format.photoTime(this, d).takeIf { !birthdays }, d.repeat?.let { Format.repeatText(this, it, d.day) }).joinToString(" · ")
+        v.findViewById<TextView>(R.id.date_time).text = time
+        // Read out: which date is ticked, not just that something is.
+        pick.contentDescription = listOfNotNull(d.title, day, time.ifEmpty { null }).joinToString(", ")
         v.findViewById<TextView>(R.id.date_title).apply {
             text = d.title.orEmpty()
             visibility = if (d.title == null) View.GONE else View.VISIBLE
@@ -778,10 +880,12 @@ class PhotoActivity : MerksActivity() {
     }
 
     private fun undoAll() {
-        val db = Db(this)
-        model.saved.mapNotNull { db.get(it) }.forEach { Store.remove(this, it) }
-        Toast.makeText(this, R.string.undone, Toast.LENGTH_SHORT).show()
-        finish()
+        undo.isEnabled = false
+        done.isEnabled = false
+        model.takeBack(this) {
+            Toast.makeText(this, R.string.undone, Toast.LENGTH_SHORT).show()
+            finish()
+        }
     }
 
     private fun showRead() {
@@ -841,6 +945,15 @@ class PhotoActivity : MerksActivity() {
             Intent(ctx, PhotoActivity::class.java).setAction(ACTION_READ_SCREEN)
                 .putExtra(EXTRA_SCREEN_KEY, picture?.let { ScreenSearch.handOver(it) } ?: 0L)
                 .putExtra(EXTRA_SCREEN_WAY, way.name)
+
+        /**
+         * What the file picker offers. Many web sites hand out calendar files (refuse collections, matches)
+         * as "some data": what is really in a file is looked at when it is read.
+         */
+        private val PICKED = arrayOf(
+            "image/*", "application/pdf", "text/calendar", "text/plain", "application/ics", "text/x-vcalendar",
+            "application/octet-stream", "application/force-download", "application/x-download",
+        )
         private const val DAY = "photo_day"
         private const val TIME = "photo_time"
         private const val CLOSE_AFTER_MS = 10_000
@@ -889,6 +1002,24 @@ class PhotoModel : ViewModel() {
 
     /** On a plan with marked appointments: also the ones that are not marked are listed. */
     var showAll = false
+
+    /** The names in a calendar file whose dates are shown one by one (see [byName]). */
+    val open = mutableSetOf<String>()
+
+    /**
+     * A calendar file with many dates under few names, as of a year's refuse collections: the numbers of
+     * the [dates] by name, in the order they come. Null when each is better shown by itself: few dates, or
+     * ones read from a photo, where every single one needs a look.
+     */
+    fun byName(): List<Pair<String, List<Int>>>? {
+        val f = find ?: return null
+        if (!f.exact || dates.size <= PhotoReader.MAX_DATES) return null
+        val names = dates.indices.groupBy { dates[it].title ?: f.title }.toList()
+        return names.takeIf { it.any { (_, own) -> bundled(own) } }
+    }
+
+    /** Whether the dates [own] of one name are one row. */
+    fun bundled(own: List<Int>) = own.size >= GROUP
 
     /** Reading or saving runs in the background. */
     @Volatile
@@ -996,6 +1127,7 @@ class PhotoModel : ViewModel() {
                     typed.clear()
                     filled = false
                     showAll = false
+                    open.clear()
                     stage = when {
                         taking == Taking.NOTE && noteWorthy(f) -> Stage.NOTE
                         f.dates.isEmpty() -> Stage.NOTHING
@@ -1091,11 +1223,14 @@ class PhotoModel : ViewModel() {
         busy = true
         Thread {
             val ids = try {
-                picked.map { d ->
-                    // The room or remark of this date first, then what goes for all of them.
-                    val own = listOfNotNull(d.detail, note.trim().ifEmpty { null }).joinToString("\n")
-                    Store.save(app, d.toParsed(title), mark + d.source.ifEmpty { d.title ?: title }, own).id
-                }
+                Store.saveAll(
+                    app,
+                    picked.map { d ->
+                        // The room or remark of this date first, then what goes for all of them.
+                        val own = listOfNotNull(d.detail, note.trim().ifEmpty { null }).joinToString("\n")
+                        Store.New(d.toParsed(title), mark + d.source.ifEmpty { d.title ?: title }, own, d.without)
+                    },
+                ).map { it.id }
             } catch (e: Exception) {
                 null
             }
@@ -1109,6 +1244,23 @@ class PhotoModel : ViewModel() {
                 }
                 onDone?.invoke()
             }
+        }.start()
+    }
+
+    /** Takes back what was saved and calls [then]; a hundred at once take a moment, so that is done in the background. */
+    fun takeBack(ctx: Context, then: () -> Unit) {
+        val app = ctx.applicationContext
+        val ids = saved
+        fun work() = Db(app).let { db -> Store.removeAll(app, ids.mapNotNull { db.get(it) }) }
+        saved = emptyList()
+        if (ids.size <= PhotoReader.MAX_DATES) {
+            work()
+            then()
+            return
+        }
+        Thread {
+            runCatching { work() }
+            main.post(then)
         }.start()
     }
 
@@ -1130,12 +1282,14 @@ class PhotoModel : ViewModel() {
             .put("editing", editing)
             .put("filled", filled)
             .put("showAll", showAll)
+            .put("open", JSONArray(open.toList()))
             .put("picked", pickedDay?.toEpochDay() ?: JSONObject.NULL)
             .put("saved", JSONArray(saved))
             .put("typed", JSONObject().also { t -> typed.forEach { (s, v) -> t.put(s.name, JSONArray(listOf(v.first, v.second))) } })
             .put("dates", JSONArray(dates.map { dateJson(it) }))
         if (f != null) {
             o.put("title", f.title).put("note", f.note ?: JSONObject.NULL).put("text", f.text).put("ai", f.byAi)
+                .put("exact", f.exact).put("left", f.left)
                 .put("summary", f.summary ?: JSONObject.NULL)
                 // What the page itself had marked, apart from what is ticked by now.
                 .put("marked", JSONArray(f.dates.map { it.chosen }))
@@ -1167,6 +1321,8 @@ class PhotoModel : ViewModel() {
                 o.optString("text"),
                 o.optBoolean("ai"),
                 if (o.isNull("summary")) null else o.optString("summary").ifEmpty { null },
+                o.optBoolean("exact"),
+                o.optInt("left"),
             )
         }
         // Once filled, the fields keep what was typed: Android puts it back by itself.
@@ -1175,6 +1331,8 @@ class PhotoModel : ViewModel() {
             for (s in Stage.entries) t.optJSONArray(s.name)?.let { typed[s] = it.optString(0) to it.optString(1) }
         }
         showAll = o.optBoolean("showAll")
+        open.clear()
+        o.optJSONArray("open")?.let { a -> for (i in 0 until a.length()) open += a.getString(i) }
     }
 
     private fun dateJson(d: PhotoDate) = JSONObject()
@@ -1188,6 +1346,7 @@ class PhotoModel : ViewModel() {
         .put("last", d.lastDay?.toEpochDay() ?: JSONObject.NULL)
         .put("source", d.source)
         .put("chosen", d.chosen)
+        .put("without", if (d.without.isEmpty()) JSONObject.NULL else JSONArray(d.without.map { it.toEpochDay() }))
 
     private fun dateFrom(o: JSONObject) = PhotoDate(
         LocalDate.ofEpochDay(o.getLong("day")),
@@ -1202,10 +1361,14 @@ class PhotoModel : ViewModel() {
         }.getOrNull(),
         if (o.isNull("detail")) null else o.optString("detail").ifEmpty { null },
         o.optBoolean("known"),
+        o.optJSONArray("without")?.let { a -> (0 until a.length()).map { LocalDate.ofEpochDay(a.getLong(it)) } }.orEmpty(),
     )
 
     private companion object {
         const val STATE = "photo_state"
+
+        /** From so many dates of one name on they are one row (see [byName]). */
+        const val GROUP = 3
 
         /** A letter, a few photos or the pages of a booking: more at once is something else. */
         const val MAX_FILES = 5

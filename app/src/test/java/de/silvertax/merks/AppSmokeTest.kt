@@ -118,6 +118,76 @@ class AppSmokeTest {
 
     // ---------- Update from an older version ----------
 
+    /**
+     * The step from 0.22 to 0.26.1 (database version 4), as it happens on a phone in use: everything stays
+     * as it was, nothing old rings, nothing is written into the phone's calendar a second time, and nobody
+     * is asked about anything.
+     */
+    @Test fun version4DatabaseGoesOnAsItWas() {
+        val phone = PhoneCalendar.onPhone()
+        val old = object : SQLiteOpenHelper(app, "merks.db", null, 4) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, raw TEXT, " +
+                        "start INTEGER, end_ INTEGER, all_day INTEGER, cal_id INTEGER, created INTEGER, " +
+                        "done INTEGER NOT NULL DEFAULT 0, snooze INTEGER, repeat_unit TEXT, repeat_every INTEGER, note TEXT, " +
+                        "repeat_until INTEGER, source TEXT)",
+                )
+            }
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+        }
+        val today = LocalDate.now()
+        fun utc(d: LocalDate) = d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val dentist = millis(today.plusDays(3).atTime(10, 0))
+        val choir = millis(today.minusWeeks(20).atTime(19, 0))
+        val born = LocalDate.of(1950, 5, 3)
+        // What 0.26.1 wrote into the phone's calendar for them, and an appointment entered there, taken over into Merks.
+        val inCalendar = listOf(
+            phone.add("Zahnarzt", dentist) { put(CalendarContract.Events.DESCRIPTION, "Am Freitag um 10 Zahnarzt") },
+            phone.add("Chor", choir, null) { put(CalendarContract.Events.DURATION, "PT3600S"); put(CalendarContract.Events.RRULE, "FREQ=WEEKLY") },
+            phone.add("Geburtstag Oma", utc(born), null) {
+                put(CalendarContract.Events.ALL_DAY, 1); put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+                put(CalendarContract.Events.DURATION, "P1D"); put(CalendarContract.Events.RRULE, "FREQ=YEARLY")
+            },
+            phone.add("Urlaub", utc(today.plusDays(9)), utc(today.plusDays(14))) {
+                put(CalendarContract.Events.ALL_DAY, 1); put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+            },
+        )
+        val copied = phone.add("Elternabend", millis(today.plusDays(8).atTime(19, 30)))
+        fun row(kind: String, title: String, start: Long?, end: Long?, allDay: Int, cal: Long?, done: Int, repeat: String?, source: String? = null) =
+            old.writableDatabase.execSQL(
+                "INSERT INTO entries(kind,title,raw,start,end_,all_day,cal_id,created,done,repeat_unit,repeat_every,note,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                arrayOf(kind, title, title, start, end, allDay, cal, System.currentTimeMillis() - 86_400_000L, done, repeat, repeat?.let { 1 }, null, source),
+            )
+        row("APPOINTMENT", "Zahnarzt", dentist, null, 0, inCalendar[0], 0, null)
+        row("APPOINTMENT", "Chor", choir, null, 0, inCalendar[1], 0, "WEEK")
+        row("APPOINTMENT", "Geburtstag Oma", millis(born.atStartOfDay()), null, 1, inCalendar[2], 0, "YEAR")
+        row("APPOINTMENT", "Urlaub", millis(today.plusDays(9).atStartOfDay()), millis(today.plusDays(13).atStartOfDay()), 1, inCalendar[3], 0, null)
+        row("APPOINTMENT", "Elternabend", millis(today.plusDays(8).atTime(19, 30)), millis(today.plusDays(8).atTime(20, 30)), 0, null, 0, null, "cal:$copied")
+        // Its appointment was deleted in the calendar long ago.
+        row("APPOINTMENT", "Reifenwechsel", millis(today.plusDays(4).atTime(8, 0)), null, 0, 999, 0, null)
+        row("REMINDER", "Tabletten", millis(LocalDateTime.now().minusHours(5)), null, 0, null, 0, "DAY")
+        row("REMINDER", "Wäsche", millis(LocalDateTime.now().minusHours(2)), null, 0, null, 0, null)
+        row("NOTE", "Milch kaufen", null, null, 0, null, 0, null)
+        old.close()
+
+        val before = Db(app).all()
+        assertEquals(9, before.size)
+        Upkeep.run(app)
+        assertTrue(notifications.allNotifications.joinToString { it.title().orEmpty() }, notifications.allNotifications.isEmpty())
+        assertTrue(phone.inserted.isEmpty() && phone.updated.isEmpty() && phone.deleted.isEmpty())
+        val after = Db(app).all()
+        assertEquals(before.map { it.copy(calendarState = null) }, after.map { it.copy(calendarState = null).let { e -> if (e.title == "Reifenwechsel") e.copy(calendarEventId = 999) else e } })
+        // Known from now on, so a change in the calendar is seen; what was gone before the update is no news.
+        for (e in after.filter { it.calendarEventId != null || it.source != null }) assertNotNull(e.title, e.calendarState)
+        assertNull(after.single { it.title == "Reifenwechsel" }.calendarState)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertNull(ShadowDialog.getLatestDialog())
+        assertNotNull(main.findViewById<View>(R.id.list))
+        // The next look finds nothing to do either.
+        assertFalse(CalendarSync.run(app))
+    }
+
     /** Entries saved with 0.7 to 0.21 (database version 3) keep everything; there is room for an end and an origin. */
     @Test fun version3DatabaseGetsSeriesEnds() {
         val old = object : SQLiteOpenHelper(app, "merks.db", null, 3) {

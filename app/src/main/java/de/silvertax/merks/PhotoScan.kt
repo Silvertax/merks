@@ -56,6 +56,9 @@ object PhotoScan {
     /** A message or a text file; longer is no message about an appointment. */
     const val MAX_TEXT = 20_000
 
+    /** A calendar file is read whole, but not without end: years of appointments fit. */
+    const val MAX_CALENDAR = 4_000_000
+
     /** The parts that need a camera picture, native code or the network. Tests put stand-ins here. */
     interface Parts {
         /** The photo upright and at most [maxSide] pixels long, or null when it cannot be opened. */
@@ -125,7 +128,7 @@ object PhotoScan {
         val contents = files.associateWith { runCatching { contentOf(it) }.getOrNull() }
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
-        val calendars = contents.filterValues { it == Content.CALENDAR }.keys.map { IcsReader.read(it.readText().take(MAX_TEXT * 10), now, zone) }
+        val calendars = contents.filterValues { it == Content.CALENDAR }.keys.map { IcsReader.read(it.readText().take(MAX_CALENDAR), now, zone) }
         if (calendars.any { it.dates.isNotEmpty() }) return merged(calendars)
         val texts = (listOfNotNull(text) + contents.filterValues { it == Content.TEXT }.keys.map { it.readText().take(MAX_TEXT) })
             .map { it.trim() }.filter { it.isNotEmpty() }
@@ -147,7 +150,11 @@ object PhotoScan {
     private fun merged(finds: List<PhotoFind>): PhotoFind {
         if (finds.size == 1) return finds[0]
         val first = finds.firstOrNull { it.dates.isNotEmpty() } ?: finds.first()
-        return first.copy(dates = finds.flatMap { it.dates }.sortedWith(compareBy({ it.day }, { it.time })).take(PhotoReader.MAX_LISTED), text = finds.joinToString("\n\n") { it.text })
+        // Several calendars at once: every date by its own name and with its own note.
+        val dates = finds.flatMap { f -> f.dates.map { it.copy(title = it.title ?: f.title.ifEmpty { null }, detail = it.detail ?: f.note) } }
+            .sortedWith(compareBy({ it.day }, { it.time }))
+        val shown = dates.take(IcsReader.MAX)
+        return first.copy(note = null, dates = shown, text = finds.joinToString("\n\n") { it.text }, left = finds.sumOf { it.left } + dates.size - shown.size)
     }
 
     /** Reads the photo in [file]. */

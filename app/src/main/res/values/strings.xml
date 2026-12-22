@@ -315,6 +315,17 @@
         <item quantity="one">Show %d more date</item>
         <item quantity="other">Show %d more dates</item>
     </plurals>
+    <plurals name="photo_group">
+        <item quantity="one">%d date</item>
+        <item quantity="other">%d dates</item>
+    </plurals>
+    <plurals name="photo_left">
+        <item quantity="one">The file holds one later appointment that is not listed here.</item>
+        <item quantity="other">The file holds %d later appointments that are not listed here.</item>
+    </plurals>
+    <string name="photo_group_open">Show the single dates</string>
+    <string name="photo_group_close">Hide the single dates</string>
+    <string name="span">%1$s to %2$s</string>
     <plurals name="photo_saved">
         <item quantity="one">%d appointment added</item>
         <item quantity="other">%d appointments added</item>
@@ -428,7 +439,7 @@
     <string name="from_file">From a picture or file</string>
     <string name="photo_title_file">Appointment from a file</string>
     <string name="photo_title_text">Appointment from a text</string>
-    <string name="photo_title_birthdays">Birthdays from a list</string>
+    <string name="photo_title_birthdays">List of birthdays</string>
     <string name="photo_reading_file">Reading the file …</string>
     <string name="photo_reading_text">Reading the text …</string>
     <string name="photo_pick_other">Choose another file</string>

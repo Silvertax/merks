@@ -409,9 +409,12 @@ class MainActivity : MerksActivity() {
     private fun askAboutGone() {
         val gone = all.filter { it.calendarState == CalendarSync.GONE }
         if (gone.isEmpty() || goneDialog?.isShowing == true || shownEntry != null) return
-        val names = gone.joinToString("\n") { "• " + it.title + ", " + Format.whenText(this, it, starts[it.id]) }
+        // A whole calendar emptied is a long list: the first of them tell enough.
+        val more = gone.size - GONE_SHOWN
+        val names = (gone.take(GONE_SHOWN).map { "• " + it.title + ", " + Format.whenText(this, it, starts[it.id]) } +
+            listOfNotNull(resources.getQuantityString(R.plurals.answer_more, more, more).takeIf { more > 0 })).joinToString("\n")
         fun answer(remove: Boolean) {
-            for (e in gone) if (remove) Store.remove(this, e) else Db(this).setCalendar(e.id, null, null)
+            if (remove) Store.removeAll(this, gone) else for (e in gone) Db(this).setCalendar(e.id, null, null)
             reload()
         }
         goneDialog = MaterialAlertDialogBuilder(this)
@@ -1021,6 +1024,9 @@ class MainActivity : MerksActivity() {
     companion object {
         /** The "Type" shortcut on the app icon. */
         const val ACTION_WRITE = "de.silvertax.merks.action.WRITE"
+
+        /** So many appointments are named in the question about what was deleted in the phone's calendar. */
+        private const val GONE_SHOWN = 8
 
         /** The tab to show, by its name (see [Tab]). */
         const val EXTRA_TAB = "de.silvertax.merks.extra.TAB"

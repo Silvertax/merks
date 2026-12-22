@@ -528,25 +528,36 @@ object Store {
         return ai
     }
 
+    /** What is to be saved: read as [parsed] from [raw], with a [note], a series without the dates in [without]. */
+    class New(val parsed: Parsed, val raw: String, val note: String? = null, val without: List<LocalDate> = emptyList())
+
     /** Saves the entry, puts appointments into the phone calendar and schedules the reminder. */
-    fun save(ctx: Context, p: Parsed, raw: String, note: String? = null): Entry {
+    fun save(ctx: Context, p: Parsed, raw: String, note: String? = null): Entry = saveAll(ctx, listOf(New(p, raw, note))).single()
+
+    /** The same for several at once, e.g. the hundred dates of a calendar file: written together, and the widgets are told once. */
+    fun saveAll(ctx: Context, items: List<New>): List<Entry> {
         val zone = ZoneId.systemDefault()
-        val start = p.start?.atZone(zone)?.toInstant()?.toEpochMilli()
-        val end = p.end?.atZone(zone)?.toInstant()?.toEpochMilli()
-        val tidyNote = note?.trim()?.takeIf { it.isNotEmpty() }
-        val calId = if (p.kind == Kind.APPOINTMENT && p.start != null) insertCalendarEvent(ctx, p, description(raw, tidyNote)) else null
-        val draft = Entry(
-            0, p.kind, p.title, raw, start, end, p.allDay, calId, System.currentTimeMillis(),
-            repeat = if (start != null) p.repeat else null,
-            note = tidyNote,
-            remind = p.remind.takeIf { start != null },
-            calendarState = calId?.let { CalendarSync.stateOf(ctx, it) },
-        )
-        val entry = draft.copy(id = Db(ctx).insert(draft))
-        Scheduler.schedule(ctx, entry)
+        fun ms(t: LocalDateTime?) = t?.atZone(zone)?.toInstant()?.toEpochMilli()
+        val db = Db(ctx)
+        val drafts = items.map { new ->
+            val p = new.parsed
+            val note = new.note?.trim()?.takeIf { it.isNotEmpty() }
+            val dated = p.start != null
+            val calId = if (p.kind == Kind.APPOINTMENT && dated) insertCalendarEvent(ctx, p, description(new.raw, note)) else null
+            val draft = Entry(
+                0, p.kind, p.title, new.raw, ms(p.start), ms(p.end), p.allDay, calId, System.currentTimeMillis(),
+                repeat = p.repeat.takeIf { dated }, note = note, remind = p.remind.takeIf { dated },
+                without = new.without.takeIf { p.repeat != null }.orEmpty().map { it.toEpochDay() }.sorted(),
+            )
+            for (day in draft.without) cancelDate(ctx, draft, LocalDate.ofEpochDay(day))
+            draft
+        }
+        val states = CalendarSync.states(ctx, drafts.mapNotNull { it.calendarEventId })
+        val saved = db.batch { drafts.map { d -> d.copy(calendarState = states[d.calendarEventId]).let { it.copy(id = db.insert(it)) } } }
+        for (e in saved) Scheduler.schedule(ctx, e)
         Glance.refresh(ctx)
-        if (calId != null) CalendarWatch.start(ctx)
-        return entry
+        if (saved.any { it.calendarEventId != null }) CalendarWatch.start(ctx)
+        return saved
     }
 
     /**
@@ -577,10 +588,16 @@ object Store {
         return saved
     }
 
-    fun remove(ctx: Context, e: Entry) {
-        Scheduler.cancel(ctx, e.id)
-        deleteCalendarEvent(ctx, e)
-        Db(ctx).delete(e.id)
+    fun remove(ctx: Context, e: Entry) = removeAll(ctx, listOf(e))
+
+    /** Several at once, as they came with [saveAll]. */
+    fun removeAll(ctx: Context, entries: List<Entry>) {
+        val db = Db(ctx)
+        for (e in entries) {
+            Scheduler.cancel(ctx, e.id)
+            deleteCalendarEvent(ctx, e)
+        }
+        db.batch { for (e in entries) db.delete(e.id) }
         Glance.refresh(ctx)
     }
 
@@ -835,7 +852,7 @@ object Store {
 
     /** Birthdays said in the birthdays tab, one or several ("Ronny 14. Februar und Mia 3. März"); empty when no day or no name was understood. */
     fun saveBirthdays(ctx: Context, said: String): List<Entry> =
-        sortAll(ctx, said).mapNotNull { asBirthday(ctx, it) }.map { save(ctx, it, said) }
+        saveAll(ctx, sortAll(ctx, said).mapNotNull { asBirthday(ctx, it) }.map { New(it, said) })
 
     /** [e], a single day, as a birthday from now on: every year, and in the birthdays tab. */
     fun makeBirthday(ctx: Context, e: Entry): Entry =

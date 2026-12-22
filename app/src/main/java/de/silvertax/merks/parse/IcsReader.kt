@@ -6,24 +6,31 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 /**
  * Reads the appointments in a calendar file (.ics), as booking confirmations and invitations bring
- * them: title, place, start and end, exactly as written, so nothing has to be guessed. What is over
- * stays out. A series without an end becomes a series; one with an end becomes its single dates.
+ * them, and whole calendars: a year of refuse collections, matches or lessons. Title, place, start and
+ * end are exactly as written, so nothing has to be guessed. What is over stays out. A series becomes a
+ * series in Merks, a short one its single dates, and so does one that Merks cannot repeat.
  * Pure Kotlin, for tests on the JVM.
  */
 object IcsReader {
+    /** So many dates of a file are listed, the nearest first: a year of refuse collections has a hundred. */
+    const val MAX = 300
+
     /** A calendar file starts like this; a text that does is read here, not searched for dates. */
     fun isCalendar(text: String): Boolean = text.trimStart('\uFEFF', ' ', '\t', '\r', '\n').startsWith("BEGIN:VCALENDAR", ignoreCase = true)
 
     private class Prop(val name: String, val params: Map<String, String>, val value: String)
 
     private class Event(
+        val uid: String,
         val title: String,
         val place: String,
         val details: String,
@@ -31,26 +38,50 @@ object IcsReader {
         val end: LocalDateTime?,
         val allDay: Boolean,
         val rule: Map<String, String>?,
-    )
+        /** Dates left out of its series. */
+        val without: Set<LocalDate>,
+        /** The date of its series this one stands in for: moved, renamed or called off. */
+        val insteadOf: LocalDate?,
+        val cancelled: Boolean,
+    ) {
+        /** Where it is and the first line of what is written with it: what goes into the note. */
+        val words: String? get() =
+            listOf(place, plain(details).lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty())
+                .filter { it.isNotEmpty() }.distinct().joinToString("\n").take(200).ifEmpty { null }
+    }
 
     fun read(text: String, now: LocalDateTime, zone: ZoneId): PhotoFind {
-        val events = events(text, zone)
-        val titles = events.map { it.title }.filter { it.isNotEmpty() }.distinct()
+        val all = events(text, zone)
+        // One date of a series that was moved or called off comes as an event of its own: the series goes without it.
+        val moved = all.filter { it.insteadOf != null && it.uid.isNotEmpty() }.groupBy({ it.uid }, { it.insteadOf!! })
+        val events = all.filterNot { it.cancelled }
+        val found = events.flatMap { e -> dates(e, e.without + moved[e.uid].orEmpty(), now, zone).map { e to it } }
+            .sortedWith(compareBy({ it.second.day }, { it.second.time }))
+        val coming = found.map { it.first }.distinct().ifEmpty { events }
+        val titles = coming.map { it.title }.filter { it.isNotEmpty() }.distinct()
         val many = titles.size > 1
-        val dates = events.flatMap { e -> dates(e, now).map { if (many) it.copy(title = e.title.ifEmpty { null }) else it } }
-            .sortedWith(compareBy({ it.day }, { it.time }))
-            .take(PhotoReader.MAX_LISTED)
-        val first = events.firstOrNull { e -> dates.any { it.title == null || it.title == e.title } }
-        val note = first?.let { e ->
-            listOf(e.place, e.details.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty())
-                .filter { it.isNotEmpty() }.joinToString("\n").take(160).ifEmpty { null }
-        }
+        // What is written with all of them goes for all; else each has its own.
+        val words = coming.map { it.words }.distinct()
+        val dates = found.take(MAX).map { (e, d) -> d.copy(title = e.title.ifEmpty { null }.takeIf { many }, detail = e.words.takeIf { words.size > 1 }) }
         // What the screen shows under "show the text": the events as written, readable.
         val shown = events.joinToString("\n\n") { e ->
-            listOf(e.title, e.place, e.details.take(300)).filter { it.isNotBlank() }.joinToString("\n")
+            listOf(e.title, e.place, plain(e.details).take(300)).filter { it.isNotBlank() }.joinToString("\n")
         }
-        return PhotoFind(if (many) titles.first() else titles.firstOrNull().orEmpty(), note, dates, shown)
+        return PhotoFind(
+            titles.firstOrNull().orEmpty(), words.singleOrNull(), dates, shown.take(MAX_SHOWN), exact = true, left = found.size - dates.size,
+        )
     }
+
+    /** More than anyone reads through on the screen. */
+    private const val MAX_SHOWN = 20_000
+
+    /** [text] without the markup some calendars write into descriptions. */
+    fun plain(text: String): String = text
+        .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\n")
+        .replace(Regex("<[^>]+>"), "")
+        .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+        .replace("&quot;", "\"").replace("&#39;", "'")
+        .trim()
 
     private fun events(text: String, zone: ZoneId): List<Event> {
         val out = mutableListOf<Event>()
@@ -79,22 +110,28 @@ object IcsReader {
 
     private fun event(props: List<Prop>, zone: ZoneId): Event? {
         fun get(name: String) = props.firstOrNull { it.name == name }
-        if (get("STATUS")?.value.equals("CANCELLED", true)) return null
         val startProp = get("DTSTART") ?: return null
-        val allDay = startProp.params["VALUE"].equals("DATE", true) || startProp.value.length == 8
         val start = time(startProp, zone) ?: return null
-        val end = get("DTEND")?.let { time(it, zone) } ?: get("DURATION")?.let { d -> duration(d.value)?.let { start.plus(it) } }
+        val end = (get("DTEND")?.let { time(it, zone) } ?: get("DURATION")?.let { d -> duration(d.value)?.let { start.plus(it) } })?.takeIf { it.isAfter(start) }
+        // Some write a whole day as the hours from midnight to midnight.
+        val midnight = start.toLocalTime() == LocalTime.MIDNIGHT && (end ?: start).toLocalTime() == LocalTime.MIDNIGHT
         val rule = get("RRULE")?.value?.split(';')?.mapNotNull { part ->
-            part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0].uppercase() to it[1] }
+            part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0].trim().uppercase() to it[1].trim().uppercase() }
         }?.toMap()
+        val without = props.filter { it.name == "EXDATE" }
+            .flatMap { p -> p.value.split(',').mapNotNull { time(Prop(p.name, p.params, it), zone)?.toLocalDate() } }.toSet()
         return Event(
-            title = get("SUMMARY")?.value.orEmpty().trim().take(80),
+            uid = get("UID")?.value.orEmpty().trim(),
+            title = get("SUMMARY")?.value.orEmpty().trim().replace(Regex("\\s+"), " ").take(80),
             place = get("LOCATION")?.value.orEmpty().trim(),
             details = get("DESCRIPTION")?.value.orEmpty().trim(),
             start = start,
-            end = end?.takeIf { it.isAfter(start) },
-            allDay = allDay,
+            end = end,
+            allDay = startProp.params["VALUE"].equals("DATE", true) || startProp.value.trim().length == 8 || midnight,
             rule = rule,
+            without = without,
+            insteadOf = get("RECURRENCE-ID")?.let { time(it, zone) }?.toLocalDate(),
+            cancelled = get("STATUS")?.value.equals("CANCELLED", true),
         )
     }
 
@@ -185,68 +222,87 @@ object IcsReader {
 
     // ---- From an event to the dates on the screen ----
 
-    private fun dates(e: Event, now: LocalDateTime): List<PhotoDate> {
-        val rule = e.rule
-        val first = date(e, e.start)
-        if (rule == null) return listOfNotNull(first.takeUnless { over(e, e.start, now) })
-        val unit = when (rule["FREQ"]?.uppercase()) {
-            "DAILY" -> RepeatUnit.DAY
-            "WEEKLY" -> RepeatUnit.WEEK
-            "MONTHLY" -> RepeatUnit.MONTH
-            "YEARLY" -> RepeatUnit.YEAR
-            else -> return listOfNotNull(first.takeUnless { over(e, e.start, now) })
-        }
-        val every = rule["INTERVAL"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-        val days = rule["BYDAY"]?.split(',')?.mapNotNull { weekday(it) }?.distinct()?.sorted().orEmpty()
-        val finite = rule.containsKey("COUNT") || rule.containsKey("UNTIL")
-        // "2TU", "-1FR": every second Tuesday, every last Friday of the month.
-        val nth = if (unit == RepeatUnit.MONTH) nthWeekday(rule, e.start.toLocalDate()) else null
-        if (nth != null) {
-            val starts = generateSequence(0L) { it + 1 }.take(800)
-                .map { nth.copy(every = every).dayInMonth(e.start.toLocalDate(), it * every).atTime(e.start.toLocalTime()) }
-            val until = rule["UNTIL"]?.let { untilOf(it) }
-            val count = rule["COUNT"]?.toIntOrNull()
-            val left = starts.take(count ?: Int.MAX_VALUE).takeWhile { until == null || !it.isAfter(until) }.filterNot { over(e, it, now) }
-            if (!finite) return listOfNotNull(left.firstOrNull()?.let { date(e, it).copy(repeat = Repeat(nth.unit, every)) })
-            return left.take(PhotoReader.MAX_DATES).map { date(e, it) }.toList()
-        }
-        if (!finite) {
-            // As a series in Merks, when Merks can repeat it that way: from the next date on.
-            val repeat = when {
-                unit == RepeatUnit.WEEK && every == 1 && days == WORKDAYS -> Repeat(RepeatUnit.WORKDAY, 1)
-                unit == RepeatUnit.WEEK && (days.isEmpty() || days == listOf(e.start.dayOfWeek)) -> Repeat(RepeatUnit.WEEK, every)
-                unit != RepeatUnit.WEEK && days.isEmpty() -> Repeat(unit, every)
-                else -> null
-            }
-            if (repeat != null) {
-                val next = occurrences(e, unit, every, days, null, null).firstOrNull { !over(e, it, now) } ?: return emptyList()
-                return listOf(date(e, next).copy(repeat = repeat))
-            }
-        }
-        val count = rule["COUNT"]?.toIntOrNull()
-        val until = rule["UNTIL"]?.let { untilOf(it) }
-        return occurrences(e, unit, every, days, count, until)
-            .filterNot { over(e, it, now) }
-            .take(PhotoReader.MAX_DATES)
-            .map { date(e, it) }
-            .toList()
+    /** A part of a series as Merks repeats it; [day] when a weekly series on several days is split. */
+    private class Part(val repeat: Repeat, val day: DayOfWeek? = null) {
+        fun fits(d: LocalDate) = day == null || d.dayOfWeek == day
     }
 
-    /** The weekday of the month a monthly [rule] names, when [first] is such a day; its unit is what counts. */
-    private fun nthWeekday(rule: Map<String, String>, first: LocalDate): Repeat? {
-        val m = Regex("([+-]?\\d)?([A-Z]{2})").matchEntire(rule["BYDAY"]?.trim()?.uppercase() ?: return null) ?: return null
-        val n = m.groupValues[1].ifEmpty { rule["BYSETPOS"].orEmpty() }.toIntOrNull() ?: return null
-        if (weekday(m.groupValues[2]) != first.dayOfWeek) return null
-        return when {
-            n == -1 && first.plusDays(7).month != first.month -> Repeat(RepeatUnit.LAST_WEEKDAY, 1)
-            n in 1..4 && n == Repeat.nth(first) -> Repeat(RepeatUnit.NTH_WEEKDAY, 1)
+    /** What is to come of [e], with the days [out] left out of its series. */
+    private fun dates(e: Event, out: Set<LocalDate>, now: LocalDateTime, zone: ZoneId): List<PhotoDate> {
+        val rule = e.rule ?: return listOfNotNull(date(e, e.start).takeUnless { over(e, e.start, now) })
+        val starts = starts(e, rule, now) ?: return listOfNotNull(date(e, e.start).takeUnless { over(e, e.start, now) })
+        val count = rule["COUNT"]?.toIntOrNull()
+        val until = rule["UNTIL"]?.let { untilOf(it, zone) }
+        val finite = count != null || until != null
+        // Dates that are over or left out count towards COUNT.
+        val all = (if (count != null) starts.take(count) else starts).takeWhile { until == null || !it.isAfter(until) }
+        val left = all.filterNot { it.toLocalDate() in out || over(e, it, now) }
+        val parts = parts(e, rule)
+        if (parts == null || (finite && left.take(PhotoReader.MAX_DATES + 1).count() <= PhotoReader.MAX_DATES)) {
+            // A few dates each on their own; so are those of a series Merks cannot repeat, for the coming year.
+            val some = if (finite) left else left.takeWhile { it.isBefore(now.plusYears(1)) }
+            return some.take(MAX + 1).toList().ifEmpty { listOfNotNull(left.firstOrNull()) }.map { date(e, it) }
+        }
+        // As a series in Merks, from the next date on.
+        return parts.mapNotNull { part ->
+            val own = left.filter { part.fits(it.toLocalDate()) }
+            val next = own.firstOrNull() ?: return@mapNotNull null
+            val last = if (finite) own.last().toLocalDate() else null
+            if (last == next.toLocalDate()) return@mapNotNull date(e, next)
+            val gaps = out.filter { it.isAfter(next.toLocalDate()) && (last == null || it.isBefore(last)) && part.fits(it) }.sorted()
+            date(e, next).copy(repeat = part.repeat.copy(until = last), without = gaps)
+        }
+    }
+
+    /** The ways Merks can repeat what [rule] says, or null when it cannot. */
+    private fun parts(e: Event, rule: Map<String, String>): List<Part>? {
+        val first = e.start.toLocalDate()
+        val every = every(rule)
+        val byDay = byDay(rule)
+        val days = byDay.map { it.second }.distinct().sorted()
+        val monthDay = rule["BYMONTHDAY"]
+        // What the start says already ("on the 3rd of December") limits nothing.
+        val sameDay = monthDay == null || monthDay.toIntOrNull() == first.dayOfMonth || (monthDay == "-1" && first.dayOfMonth == 31)
+        val sameMonth = rule["BYMONTH"] == null || (rule["FREQ"] == "YEARLY" && rule["BYMONTH"]?.toIntOrNull() == first.monthValue)
+        if (!sameDay || !sameMonth) return null
+        return when (rule["FREQ"]) {
+            "DAILY" -> when {
+                days.isEmpty() -> listOf(Part(Repeat(RepeatUnit.DAY, every)))
+                every == 1 && days == WORKDAYS -> listOf(Part(Repeat(RepeatUnit.WORKDAY, 1)))
+                every == 1 -> days.map { Part(Repeat(RepeatUnit.WEEK, 1), it) }
+                else -> null
+            }
+            "WEEKLY" -> when {
+                days.size <= 1 -> listOf(Part(Repeat(RepeatUnit.WEEK, every)))
+                every == 1 && days == WORKDAYS -> listOf(Part(Repeat(RepeatUnit.WORKDAY, 1)))
+                else -> days.map { Part(Repeat(RepeatUnit.WEEK, every), it) }
+            }
+            "MONTHLY" -> if (byDay.isEmpty()) listOf(Part(Repeat(RepeatUnit.MONTH, every))) else {
+                val (n, day) = byDay.singleOrNull() ?: return null
+                val at = n ?: rule["BYSETPOS"]?.toIntOrNull()
+                when {
+                    day != first.dayOfWeek -> null
+                    at == -1 && first.plusDays(7).month != first.month -> listOf(Part(Repeat(RepeatUnit.LAST_WEEKDAY, every)))
+                    at in 1..4 && at == Repeat.nth(first) -> listOf(Part(Repeat(RepeatUnit.NTH_WEEKDAY, every)))
+                    else -> null
+                }
+            }
+            "YEARLY" -> if (byDay.isEmpty()) listOf(Part(Repeat(RepeatUnit.YEAR, every))) else null
             else -> null
         }
     }
 
     private val WORKDAYS = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
 
-    private fun weekday(v: String): DayOfWeek? = when (v.trim().uppercase().takeLast(2)) {
+    private fun every(rule: Map<String, String>): Int = rule["INTERVAL"]?.toIntOrNull()?.coerceIn(1, 1000) ?: 1
+
+    /** "MO", "2TU", "-1FR": a weekday, and which one of the month, when it is said. */
+    private fun byDay(rule: Map<String, String>): List<Pair<Int?, DayOfWeek>> = rule["BYDAY"]?.split(',')?.mapNotNull { v ->
+        val m = Regex("([+-]?\\d{1,2})?([A-Z]{2})").matchEntire(v.trim()) ?: return@mapNotNull null
+        weekday(m.groupValues[2])?.let { m.groupValues[1].toIntOrNull() to it }
+    }.orEmpty()
+
+    private fun weekday(v: String): DayOfWeek? = when (v) {
         "MO" -> DayOfWeek.MONDAY
         "TU" -> DayOfWeek.TUESDAY
         "WE" -> DayOfWeek.WEDNESDAY
@@ -257,38 +313,63 @@ object IcsReader {
         else -> null
     }
 
-    private fun untilOf(v: String): LocalDateTime? = try {
-        if (v.length == 8) LocalDate.parse(v, dayFormat).atTime(LocalTime.MAX) else LocalDateTime.parse(v.trim().removeSuffix("Z").take(15), timeFormat)
+    /** The moment "UNTIL" names, in the phone's time; a day until its end. In UTC as a rule, whatever the start is in. */
+    private fun untilOf(v: String, zone: ZoneId): LocalDateTime? = try {
+        val t = v.trim()
+        when {
+            t.length == 8 -> LocalDate.parse(t, dayFormat).atTime(LocalTime.MAX)
+            t.endsWith("Z") -> LocalDateTime.parse(t.dropLast(1).take(15), timeFormat).atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toLocalDateTime()
+            else -> LocalDateTime.parse(t.take(15), timeFormat)
+        }
     } catch (e: Exception) {
         null
     }
 
-    /** The starts of a series, in order, stopping at [count] (counted from the first) or [until]. */
-    private fun occurrences(e: Event, unit: RepeatUnit, every: Int, days: List<DayOfWeek>, count: Int?, until: LocalDateTime?): Sequence<LocalDateTime> = sequence {
-        var made = 0
-        var step = 0L
-        // Enough steps for years of a weekly series, never endless.
-        while (step < 800) {
-            val base = when (unit) {
-                RepeatUnit.DAY -> e.start.plusDays(step * every)
-                RepeatUnit.WEEK -> e.start.plusWeeks(step * every)
-                RepeatUnit.MONTH -> e.start.plusMonths(step * every)
-                else -> e.start.plusYears(step * every)
-            }
-            val starts = if (unit == RepeatUnit.WEEK && days.isNotEmpty()) {
-                val monday = base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                days.map { monday.plusDays((it.value - 1).toLong()) }.filter { !it.isBefore(e.start) }
-            } else {
-                listOf(base)
-            }
-            for (s in starts) {
-                if (until != null && s.isAfter(until)) return@sequence
-                if (count != null && made >= count) return@sequence
-                made++
-                yield(s)
-            }
-            step++
+    /**
+     * The starts of the series [e] by its [rule], in order, as far as twenty years ahead of [now] and
+     * without a look at "COUNT" and "UNTIL"; null when the rule says something unknown here.
+     */
+    private fun starts(e: Event, rule: Map<String, String>, now: LocalDateTime): Sequence<LocalDateTime>? {
+        val known = setOf("FREQ", "INTERVAL", "UNTIL", "COUNT", "WKST", "BYDAY", "BYMONTH", "BYMONTHDAY", "BYSETPOS")
+        if (rule.keys.any { it !in known }) return null
+        val first = e.start.toLocalDate()
+        val every = every(rule).toLong()
+        val byDay = byDay(rule)
+        val days = byDay.map { it.second }.distinct().sorted()
+        val months = rule["BYMONTH"]?.split(',')?.mapNotNull { it.trim().toIntOrNull()?.takeIf { m -> m in 1..12 } }.orEmpty().sorted()
+        val monthDays = rule["BYMONTHDAY"]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }.orEmpty()
+        val places = rule["BYSETPOS"]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }.orEmpty()
+
+        fun inMonth(m: YearMonth): List<LocalDate> {
+            val named = when {
+                monthDays.isNotEmpty() -> monthDays.map { if (it > 0) it else m.lengthOfMonth() + 1 + it }.filter { it in 1..m.lengthOfMonth() }
+                    .map { m.atDay(it) }.filter { days.isEmpty() || it.dayOfWeek in days }
+                byDay.isNotEmpty() -> byDay.flatMap { (n, day) ->
+                    val own = (1..m.lengthOfMonth()).map { m.atDay(it) }.filter { it.dayOfWeek == day }
+                    if (n == null) own else listOfNotNull(own.getOrNull(if (n > 0) n - 1 else own.size + n))
+                }
+                // A month without the 31st has no such date.
+                else -> listOfNotNull(first.dayOfMonth.takeIf { it <= m.lengthOfMonth() }?.let { m.atDay(it) })
+            }.distinct().sorted()
+            return if (places.isEmpty()) named else places.mapNotNull { named.getOrNull(if (it > 0) it - 1 else named.size + it) }.distinct().sorted()
         }
+
+        val end = now.toLocalDate().plusYears(20)
+        val periods: Sequence<List<LocalDate>> = when (rule["FREQ"]) {
+            "DAILY" -> generateSequence(first) { it.plusDays(every) }.takeWhile { it.isBefore(end) }
+                .map { d -> listOf(d).filter { (days.isEmpty() || it.dayOfWeek in days) && (months.isEmpty() || it.monthValue in months) } }
+            "WEEKLY" -> generateSequence(first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))) { it.plusWeeks(every) }.takeWhile { it.isBefore(end) }
+                .map { monday -> days.ifEmpty { listOf(first.dayOfWeek) }.map { monday.plusDays(it.value - 1L) }.filter { months.isEmpty() || it.monthValue in months } }
+            "MONTHLY" -> generateSequence(YearMonth.from(first)) { it.plusMonths(every) }.takeWhile { it.atDay(1).isBefore(end) }
+                .map { if (months.isEmpty() || it.monthValue in months) inMonth(it) else emptyList() }
+            // "The second Sunday" of a year is no date anybody means; of a month it is.
+            "YEARLY" -> if (byDay.isNotEmpty() && months.isEmpty()) return null else {
+                generateSequence(first.year) { it + every.toInt() }.takeWhile { it < end.year }
+                    .map { y -> months.ifEmpty { listOf(first.monthValue) }.flatMap { inMonth(YearMonth.of(y, it)) } }
+            }
+            else -> return null
+        }
+        return periods.flatMap { it.asSequence() }.filter { !it.isBefore(first) }.map { it.atTime(e.start.toLocalTime()) }
     }
 
     private fun over(e: Event, start: LocalDateTime, now: LocalDateTime): Boolean {
@@ -306,11 +387,13 @@ object IcsReader {
         val length = e.end?.let { Duration.between(e.start, it) }
         val source = listOf(e.title, e.place).filter { it.isNotEmpty() }.joinToString(", ").take(100)
         if (e.allDay) {
-            val days = length?.toDays() ?: 1
+            val days = e.end?.let { ChronoUnit.DAYS.between(e.start.toLocalDate(), it.toLocalDate()) } ?: 1
             val last = start.toLocalDate().plusDays(days - 1).takeIf { days > 1 }
             return PhotoDate(start.toLocalDate(), lastDay = last, source = source)
         }
-        val end = length?.let { start.plus(it) }?.takeIf { it.toLocalDate() == start.toLocalDate() }?.toLocalTime()
-        return PhotoDate(start.toLocalDate(), start.toLocalTime(), end, source = source)
+        val end = length?.let { start.plus(it) }
+        // Until the night after is still one evening; longer than a day, it ends on another one.
+        val last = end?.toLocalDate()?.takeIf { length >= Duration.ofDays(1) }
+        return PhotoDate(start.toLocalDate(), start.toLocalTime(), end?.toLocalTime(), last, source = source)
     }
 }

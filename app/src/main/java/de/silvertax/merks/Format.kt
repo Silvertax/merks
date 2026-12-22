@@ -96,6 +96,13 @@ object Format {
     fun dayAndMonth(ctx: Context, day: LocalDate): String =
         pattern(ctx, if (Lang.isGerman(ctx)) "d. MMMM" else "MMMM d").format(day)
 
+    /** "5. Januar bis 21. Dezember 2027": the first and the last of many dates; the year when it is not this one. */
+    fun span(ctx: Context, first: LocalDate, last: LocalDate): String {
+        val start = if (first.year == last.year) dayAndMonth(ctx, first) else dayOfBirth(ctx, first)
+        val end = if (last.year == LocalDate.now().year) dayAndMonth(ctx, last) else dayOfBirth(ctx, last)
+        return Lang.context(ctx).getString(R.string.span, start, end)
+    }
+
     /** The start time alone, large on the list's cards: "10:00" / "10:00 AM". */
     fun startClock(ctx: Context, start: Long): String = when {
         Lang.isGerman(ctx) || DateFormat.is24HourFormat(ctx) -> pattern(ctx, "HH:mm")
@@ -414,6 +421,8 @@ object Format {
         val c = Lang.context(ctx)
         val t = d.time ?: return d.lastDay?.let { c.getString(R.string.photo_until, dayText(ctx, it)) } ?: c.getString(R.string.photo_all_day)
         val end = d.end ?: return clockTime(ctx, t)
+        // Until some days later: "15:00 Uhr bis Mittwoch, 23. Dezember 2026, 11:00 Uhr".
+        d.lastDay?.takeIf { it.isAfter(d.day) }?.let { return clockTime(ctx, t) + " " + c.getString(R.string.photo_until, dayText(ctx, it) + ", " + clockTime(ctx, end)) }
         return when {
             Lang.isGerman(ctx) -> pattern(ctx, "HH:mm").format(t) + "–" + clockTime(ctx, end)
             DateFormat.is24HourFormat(ctx) -> clockTime(ctx, t) + "–" + clockTime(ctx, end)

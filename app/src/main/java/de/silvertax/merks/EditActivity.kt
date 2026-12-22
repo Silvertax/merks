@@ -687,7 +687,7 @@ class EditActivity : MerksActivity() {
             return
         }
         if (several.isNotEmpty()) {
-            for (p in several) Store.save(this, p, Store.TYPED_MARK + typed)
+            Store.saveAll(this, several.map { Store.New(it, Store.TYPED_MARK + typed) })
             Toast.makeText(this, resources.getQuantityString(R.plurals.saved_several, several.size, several.size), Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -715,7 +715,7 @@ class EditActivity : MerksActivity() {
         val all = severalAsSaved()
         if (all.isNotEmpty()) {
             val typed = text.text.toString().trim()
-            for (p in all) Store.save(this, p, Store.TYPED_MARK + typed)
+            Store.saveAll(this, all.map { Store.New(it, Store.TYPED_MARK + typed) })
             Toast.makeText(this, resources.getQuantityString(R.plurals.saved_several, all.size, all.size), Toast.LENGTH_SHORT).show()
             finish()
             return

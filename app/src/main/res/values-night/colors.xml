@@ -25,7 +25,7 @@
     <color name="m_on_error">#601410</color>
     <color name="m_inverse_surface">#E8E4DD</color>
     <color name="m_inverse_on_surface">#31302D</color>
-    <color name="m_inverse_primary">#0D7A6F</color>
+    <color name="m_inverse_primary">#0A665C</color>
 
     <!-- Widgets: a slightly teal grey, so the card and its teal buttons belong together on any wallpaper. -->
     <color name="w_surface">#1D2524</color>

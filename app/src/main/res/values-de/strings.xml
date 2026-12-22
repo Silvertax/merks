@@ -310,6 +310,17 @@
         <item quantity="one">%d weiteren Termin zeigen</item>
         <item quantity="other">%d weitere Termine zeigen</item>
     </plurals>
+    <plurals name="photo_group">
+        <item quantity="one">%d Termin</item>
+        <item quantity="other">%d Termine</item>
+    </plurals>
+    <plurals name="photo_left">
+        <item quantity="one">Die Datei enthält noch einen späteren Termin, der hier nicht dabei ist.</item>
+        <item quantity="other">Die Datei enthält noch %d spätere Termine, die hier nicht dabei sind.</item>
+    </plurals>
+    <string name="photo_group_open">Einzelne Termine zeigen</string>
+    <string name="photo_group_close">Einzelne Termine ausblenden</string>
+    <string name="span">%1$s bis %2$s</string>
     <plurals name="photo_saved">
         <item quantity="one">%d Termin eingetragen</item>
         <item quantity="other">%d Termine eingetragen</item>
@@ -420,7 +431,7 @@
     <string name="from_file">Aus Bild oder Datei</string>
     <string name="photo_title_file">Termin aus Datei</string>
     <string name="photo_title_text">Termin aus Text</string>
-    <string name="photo_title_birthdays">Geburtstage aus einer Liste</string>
+    <string name="photo_title_birthdays">Geburtstagsliste</string>
     <string name="photo_reading_file">Ich lese die Datei …</string>
     <string name="photo_reading_text">Ich lese den Text …</string>
     <string name="photo_pick_other">Andere Datei wählen</string>

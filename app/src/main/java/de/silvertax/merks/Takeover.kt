@@ -1,5 +1,6 @@
 package de.silvertax.merks
 
+import de.silvertax.merks.parse.IcsReader
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.Repeat
@@ -302,12 +303,7 @@ object Takeover {
 
     /** The place and the first line of the description, as a note; the calendar's markup taken out. */
     private fun noteOf(e: CalEvent): String? {
-        val text = e.details
-            .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\n")
-            .replace(Regex("<[^>]+>"), "")
-            .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-            .replace("&quot;", "\"").replace("&#39;", "'")
-        val line = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        val line = IcsReader.plain(e.details).lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
         return listOf(e.place.trim(), line).filter { it.isNotEmpty() }.distinct().joinToString("\n").take(200).ifEmpty { null }
     }
 

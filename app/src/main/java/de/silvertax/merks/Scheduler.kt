@@ -191,16 +191,18 @@ object Scheduler {
             ?: Plan.currentStart(e, now, zone) ?: return
         // A reminder made up for later says when it was meant for.
         val late = e.kind == Kind.REMINDER && now - at > LATE
+        // Reminded ahead of its time, by a time of its own: then it says when it is due.
+        val ahead = e.kind == Kind.REMINDER && !e.remind.isNullOrEmpty() && start - now >= 2 * 60_000L
         val text = when {
             late -> texts.getString(R.string.notif_reminder_late, Format.dueText(ctx, e, at, now))
-            e.kind == Kind.REMINDER -> texts.getString(R.string.notif_reminder)
+            e.kind == Kind.REMINDER && !ahead -> texts.getString(R.string.notif_reminder)
             else -> Format.dueText(ctx, e, start, now)
         }
         // The note is what matters now, e.g. what to bring: shown right away, with an appointment's time.
         val note = e.note?.takeIf { it.isNotBlank() }
         val line = when {
             note == null -> text
-            e.kind == Kind.REMINDER && !late -> note
+            e.kind == Kind.REMINDER && !late && !ahead -> note
             else -> text + " · " + note.lines().joinToString(" · ") { it.trim() }
         }
         val n = Notification.Builder(ctx, CHANNEL)
