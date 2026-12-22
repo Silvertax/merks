@@ -174,7 +174,7 @@ class EditActivity : MerksActivity() {
             text.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                override fun afterTextChanged(s: android.text.Editable?) = recognize()
+                override fun afterTextChanged(s: android.text.Editable?) = textChanged()
             })
             recognize()
         }
@@ -261,8 +261,19 @@ class EditActivity : MerksActivity() {
     /** A reminder needs a time to ring at; an appointment may be for the whole day. */
     private val needsTime get() = (entry?.kind ?: recognized?.kind) == Kind.REMINDER
 
+    // A long text is read once the typing pauses: with every letter it would hold up a slow phone.
+    private val readLater = Runnable { recognize() }
+    private var unread = false
+
+    private fun textChanged() {
+        text.removeCallbacks(readLater)
+        unread = text.length() > LONG_TEXT
+        if (unread) text.postDelayed(readLater, READ_PAUSE_MS) else recognize()
+    }
+
     /** The typed text, read like spoken words; the day and time it names fill the rows, unless set by hand. */
     private fun recognize() {
+        unread = false
         val typed = text.text.toString().trim()
         // "Was steht morgen an?" is answered below the text; saved all the same, it stays a note.
         answer = if (typed.isEmpty() || asText || taking != Taking.ANYTHING || whenChanged) null else Answers.to(this, typed)
@@ -675,6 +686,7 @@ class EditActivity : MerksActivity() {
      * As the text has it, with its end and repetition; with a day or time set by hand, at those.
      */
     private fun saveNew() {
+        if (unread) recognize()
         val typed = text.text.toString().trim()
         val box = findViewById<TextInputLayout>(R.id.edit_text_box)
         if (typed.isEmpty()) {
@@ -747,6 +759,10 @@ class EditActivity : MerksActivity() {
         private const val NONE = Long.MIN_VALUE
         private const val NEW = -1L
         private const val AS_TEXT = "as_text"
+
+        /** From so many letters on a typed text is read when the typing pauses this long (see textChanged). */
+        private const val LONG_TEXT = 300
+        private const val READ_PAUSE_MS = 400L
         private const val REPEAT = "repeat"
         private const val END = "end"
         private const val LAST_DAY = "last_day"

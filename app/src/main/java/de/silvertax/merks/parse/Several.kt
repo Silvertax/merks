@@ -15,6 +15,9 @@ object Several {
     /** More in one go is no list of appointments any more. */
     const val MOST = 12
 
+    /** Longer than anyone says in one go: a text to keep, which is not looked through piece by piece. */
+    private const val LONG = 600
+
     private class Words(
         /** Where one entry can end and the next begin. */
         val joint: Regex,
@@ -102,6 +105,7 @@ object Several {
     fun read(text: String, now: LocalDateTime, english: Boolean, monthFirst: Boolean = RuleParserEn.monthFirstHere()): List<Parsed> {
         fun one(s: String, at: LocalDateTime = now) = if (english) RuleParserEn.read(s, at, monthFirst) else RuleParser.read(s, at)
         val whole = one(text)
+        if (text.length > LONG) return listOf(whole.parsed)
         val core = Wording.core(text, english).text
         val plain = if (english) RuleParserEn.plainDates(core) else RuleParser.plainDates(core)
         // "Erinnere mich heute Abend daran, dass ich morgen …": two days, one entry.
@@ -250,7 +254,13 @@ object Several {
                 val part = m.groupValues[1].lowercase()
                 (w.hours[part] ?: w.hours[part + "s"])?.let { said.replaceRange(m.range, it) }
             } ?: said
-            if (apart(one(current), one(piece), current, piece, joint, w)) {
+            // Without a day or a time of its own it goes with what was before, whatever that is.
+            val next = one(piece)
+            if (!next.daySaid && !next.timeSaid) {
+                current += joint + piece
+                return
+            }
+            if (apart(one(current), next, current, piece, joint, w)) {
                 pieces += current
                 current = piece
             } else {

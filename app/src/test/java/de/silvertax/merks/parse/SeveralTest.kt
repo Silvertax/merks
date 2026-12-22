@@ -44,6 +44,12 @@ class SeveralTest {
         saysEn("Tomorrow at 9 lab and at 11 doctor", "2026-12-23T09:00 Lab", "2026-12-23T11:00 Doctor")
     }
 
+    /** A long text is no list of appointments, and is read in no time (it took seconds). */
+    @Test(timeout = 5_000) fun aLongTextStaysOne() {
+        val text = "Morgen um 10 Zahnarzt, " + "Milch, Brot, Butter und Eier kaufen, dann zur Post und das Paket für Oma abholen, danach tanken. ".repeat(40)
+        for (n in 1..5) assertEquals(1, de(text).size)
+    }
+
     /** "… und nachmittags zum Friseur": another part of the same day. */
     @Test fun anotherPartOfTheDay() {
         says("Morgen Vormittag Fenster putzen und nachmittags zum Friseur", "2026-12-23T09:00 Fenster putzen", "2026-12-23T15:00 Zum Friseur")

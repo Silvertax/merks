@@ -56,6 +56,20 @@ class TypingTest {
     private fun appointment(title: String, at: LocalDateTime, end: LocalDateTime? = null, allDay: Boolean = false, repeat: Repeat? = null) =
         Store.save(app, Parsed(Kind.APPOINTMENT, title, at, end, allDay, repeat), title)
 
+    /** A long text is read when the typing pauses, and when it is saved right away before that. */
+    @Test fun aLongTextIsReadInAPause() {
+        val long = "Freitag 15 Uhr Friseur " + "und dabei an die Bilder der Frisur denken ".repeat(10)
+        val a = writing()
+        a.findViewById<EditText>(R.id.edit_text).setText(long)
+        assertEquals("Kein Tag", a.shown(R.id.date_value))
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        assertEquals("15:00 Uhr", a.shown(R.id.time_value))
+        val b = writing()
+        b.findViewById<EditText>(R.id.edit_text).setText(long)
+        b.findViewById<View>(R.id.save).performClick()
+        assertEquals(LocalTime.of(15, 0), java.time.Instant.ofEpochMilli(Db(app).all().single().start!!).atZone(zone).toLocalTime())
+    }
+
     // ---------- The end ----------
 
     @Test fun anEndIsSetMovedAndTakenOff() {
