@@ -29,7 +29,7 @@ Take your time: a pause to think does not end the recording, and nothing on the 
 
 Tapping an entry opens its details from below: what kind it is, what and when, its note and where it came from, then a row each for "Change by voice", "Edit by typing", "Add a note by voice", "Share" and "Delete", and "Done" to tick it off.
 
-Something goes with an appointment, like what to bring? Tap "Add note" on the confirmation, or tap the entry and then "Note", and say it. The note shows below the appointment, in the calendar and in the reminder. A note you already spoke on its own can join an appointment too: tap it and choose "Attach".
+Something goes with an appointment, like what to bring? Tap "Add note" on the confirmation, or tap the entry and then "Add a note by voice", and say it. The note shows below the appointment, in the calendar and in the reminder. A note you already spoke on its own can join an appointment too: tap it and choose "Attach".
 
 Forgot the date, said the wrong time, or a word came out wrong? Tap "Change" on the confirmation, or tap the entry in the app and then "Change by voice", and say what is different, in one sentence: "Friday at 10", "at 3 pm" (keeps the day), "Monday" (keeps the time), "an hour later", "call it dentist", "not Zahnart but Zahnarzt", "note: bring the insurance card", "every year", "just once", "as a reminder", "all day", "until 5 pm", "remind me two hours before". "Delete it" deletes it, and "it's off this week" leaves out one date of a series. What you do not mention stays as it was; words that say none of these become the new name. The calendar entry and the reminders move along, a note that gets a date becomes an appointment, and "Undo" puts everything back. With an AI key, the AI reads the change, so freer sentences work too.
 
@@ -37,7 +37,7 @@ Prefer typing? "Type" in the app writes a new entry: what it is, and when. Pick 
 
 What you add goes where you are: in the notes tab, "Speak" and "Type" make a note, also when a day is in it; in the birthdays tab, a birthday. There, whose and when is enough ("Ronny February 14"): it is saved as "Ronny's birthday", every year and for the whole day. A single whole-day entry that should have been a birthday becomes one with "Make it a birthday" in its details.
 
-A word was understood wrongly? Tap the entry and then "Edit": there you correct the text and the note, pick the day, the time and when it ends (or the last of several days), under "Repeat" how often it comes back (never, daily, on weekdays, weekly, every 2 weeks, monthly, on a weekday of the month such as every first Monday, or yearly) and until when, and under "Reminder" when it reminds you, if not as set for all. Leaving with something changed asks first.
+A word was understood wrongly? Tap the entry and then "Edit by typing": there you correct the text and the note, pick the day, the time and when it ends (or the last of several days), under "Repeat" how often it comes back (never, daily, on weekdays, weekly, every 2 weeks, monthly, on a weekday of the month such as every first Monday, or yearly) and until when, and under "Reminder" when it reminds you, if not as set for all. Leaving with something changed asks first.
 
 Deleted something by mistake? "Undo" at the bottom brings it back. Of a series, Merks asks whether only this date is off or the whole series goes.
 

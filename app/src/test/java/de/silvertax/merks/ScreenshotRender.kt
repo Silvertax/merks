@@ -381,8 +381,10 @@ class ScreenshotRender {
         Store.save(app, Parsed(Kind.NOTE, t("Brot und Milch besorgen", "Get bread and milk"), null, null, false), "x")
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val list = main.findViewById<android.widget.ListView>(R.id.list)
-        for ((position, name) in listOf(0 to "11_entry_dialog_dark", 1 to "11b_note_dialog_dark")) {
-            list.adapter.getView(position, null, list).findViewById<View>(R.id.card).performClick()
+        for ((tab, name) in listOf(0 to "11_entry_dialog_dark", 1 to "11b_note_dialog_dark")) {
+            main.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tabs).getTabAt(tab)!!.select()
+            idle()
+            list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
             idle(400)
             val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
             shot(dialog.window!!.decorView, name, android.graphics.Color.parseColor("#101418"))
@@ -412,6 +414,8 @@ class ScreenshotRender {
         val words = (1..60).joinToString(" ") { t("Wort$it Beispieltext", "word$it sample text") }
         Store.save(app, Parsed(Kind.NOTE, t("Brot und Milch besorgen", "Get bread and milk"), null, null, false), Store.PHOTO_MARK + words)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        main.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tabs).getTabAt(1)!!.select()
+        idle()
         val list = main.findViewById<android.widget.ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
         idle(400)

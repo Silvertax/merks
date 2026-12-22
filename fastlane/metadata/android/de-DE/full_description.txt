@@ -10,18 +10,20 @@ Was du zum Beispiel sagen kannst:
 • „Jeden Montag Mülltonne rausstellen“
 • „Jedes Jahr am 3. Dezember Geburtstag von Oma“
 
-Und zum Ändern, ebenso einfach: „Auf Freitag um 10“, „eine Stunde später“ oder „Heißt Fenster putzen“. Der Rest bleibt, wie er war.
+Auch mehrere Termine in einem Satz: „Morgen um 10 Zahnarzt und übermorgen um 3 Friseur“. Und fragen kannst du auch: „Was steht morgen an?“
+
+Zum Ändern sagst du, was anders ist: „Auf Freitag um 10“, „eine Stunde später“ oder „Heißt Fenster putzen“. Der Rest bleibt, wie er war.
 
 Funktionen:
 • Widgets für den Startbildschirm: „Alles in einem“ mit dem, was als Nächstes ansteht, und den Knöpfen zum Sprechen und Fotografieren, oder alles einzeln; große runde Knöpfe, bis 1x1; dazu ein Widget mit allen Notizen
 • Drei Reiter: Termine, Notizen und Geburtstage. Geburtstage und Jahrestage stehen bei den Terminen erst eine Woche vorher
 • Termine vom Foto: Merks liest Datum, Uhrzeit und worum es geht, und du prüfst alles, bevor es gespeichert wird. Das Foto wird gleich danach gelöscht
-• Bilder, PDFs und Nachrichten aus anderen Apps: „Teilen“ antippen und Merks wählen. Kalenderdateien (.ics) werden genau übernommen, Wochenpläne mit jedem Termin
+• Bilder, PDFs und Nachrichten aus anderen Apps: „Teilen“ antippen und Merks wählen. Kalenderdateien (.ics) werden genau übernommen, auch ein ganzer Müllkalender, Wochenpläne mit jedem Termin
 • Termine kommen in deinen Kalender, wiederkehrende als Serie, oder bleiben in Merks, wenn Merks dein Kalender ist
 • Termine übernehmen: die kommenden Termine aus dem Google-Kalender und anderen Kalendern auf dem Handy mit einem Tipp in Merks, Geburtstage und Serien inklusive
 • Du wählst, wann Termine erinnern: eine Woche, einen Tag oder zwei Stunden vorher, am Vorabend, eine Stunde, 30 oder 15 Minuten vorher oder zu Beginn
 • Jede Erinnerung hat die Knöpfe „In 15 Min.“ und „In 1 Std.“
-• Termin per Sprache verschieben: einfach den neuen Tag oder die neue Uhrzeit sagen
+• Verschiebst du einen Termin in der Kalender-App, zieht er in Merks mit um
 • Eine Benachrichtigung zeigt, was eingetragen wurde; „Rückgängig“ löscht es wieder
 • Teilen, was ansteht, zum Beispiel in den Familien-Chat
 • Deutsch und Englisch, helles und dunkles Design, OLED-Modus

@@ -3,10 +3,10 @@
 ## Build
 
 ```
-./gradlew testDebugUnitTest assembleRelease
+./gradlew testGithubDebugUnitTest assembleGithubRelease
 ```
 
-Requires JDK 21 and the Android SDK (platform 35). Release signing reads `MERKS_KEYSTORE`, `MERKS_KEYSTORE_PASSWORD`, `MERKS_KEY_ALIAS` and `MERKS_KEY_PASSWORD` from the environment, or `storeFile`, `storePassword`, `keyAlias` and `keyPassword` from a local `keystore.properties` (never committed). Without them the debug key is used and the build warns: such an APK does not install over the released app.
+Requires JDK 21 and the Android SDK (platform 36). There are two versions: `github`, which looks for updates itself, and `play` for Google Play, without the updater and the accessibility shortcut. Release signing reads `MERKS_KEYSTORE`, `MERKS_KEYSTORE_PASSWORD`, `MERKS_KEY_ALIAS` and `MERKS_KEY_PASSWORD` from the environment, or `storeFile`, `storePassword`, `keyAlias` and `keyPassword` from a local `keystore.properties` (never committed). Without them the debug key is used and the build warns: such an APK does not install over the released app.
 
 ## Releasing
 
@@ -22,7 +22,8 @@ Not submitted yet; the app is distributed through GitHub releases for now. Prepa
 
 ## Tests
 
-`./gradlew testDebugUnitTest` runs the unit tests and the app tests in a simulated Android 15 (Robolectric), in German and English: update from an old database, speaking to confirmation, changing a date by voice, the "Up next" widget and notification, calendar series, reminder buttons, settings, language choice, list and widget. Nothing goes to the network.
+`./gradlew testGithubDebugUnitTest` runs the unit tests and the app tests in a simulated Android 15 (Robolectric), in German and English: update from an old database, speaking to confirmation, changing a date by voice, the "Up next" widget and notification, calendar series, reminder buttons, settings, language choice, list and widget. Nothing goes to the network.
 
-- `MERKS_LIVE=1 ./gradlew testDebugUnitTest --tests '*LiveApiTest'` also talks to the real Anthropic API; with `MERKS_API_KEY` set it checks a working key as well.
+- `MERKS_LIVE=1 ./gradlew testGithubDebugUnitTest --tests '*LiveApiTest'` also talks to the real Anthropic API; with `MERKS_API_KEY` set it checks a working key as well.
 - `MERKS_SCREENSHOTS=<folder>` renders the screens as PNG files; `MERKS_SCREENSHOTS_LANG=en` renders the English app.
+- `MERKS_PATTERNS=<file>` writes down all text patterns and what they find in the texts of the tests; `python3 tools/patterns/check.py <file>` then compares that with ICU, the engine Android uses instead of the JDK's. The workflow does this on every build.

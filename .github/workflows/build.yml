@@ -40,9 +40,16 @@ jobs:
 
       # The whole suite on the GitHub version; for the Play version what differs.
       - name: Unit tests
+        env:
+          MERKS_PATTERNS: ${{ runner.temp }}/patterns.jsonl
         run: |
           ./gradlew testGithubDebugUnitTest
           ./gradlew testPlayDebugUnitTest --tests '*PlayBuildTest'
+
+      # The tests run on the JDK's engine for text patterns, phones on another one: a pattern only the JDK
+      # understands would close the app there.
+      - name: Check the text patterns with Android's engine
+        run: python3 tools/patterns/check.py "$RUNNER_TEMP/patterns.jsonl"
 
       # Without the signing secrets the APK is built with a throwaway debug key.
       - name: Decode keystore
