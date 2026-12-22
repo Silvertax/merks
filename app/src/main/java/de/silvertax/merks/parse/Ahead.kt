@@ -63,7 +63,7 @@ object Ahead {
     private val deHint = re("${L}erinner|${L}bescheid$R")
     private val enHint = re("${L}remind|${L}alert\\s+me$R|${L}notify\\s+me$R|${L}let\\s+me\\s+know$R")
     private val dePhrases = listOf(
-        re("$L(?:(?:und|bitte|dann)\\s+)*erinner\\p{L}*\\s+mich(?:\\s+(?:bitte|schon|auch|noch))*(?:\\s+(?:daran|dran)$R)?(?:,?\\s*dass$R)?"),
+        re("$L(?:(?:und|bitte|dann)\\s+)*erinner\\p{L}*\\s+mich(?:\\s+(?:bitte|schon|auch|noch))*(?:\\s+(?:daran|dran)$R)?"),
         re("$L(?:(?:und|bitte)\\s+)*(?:sag|sage|gib)\\s+mir(?:\\s+(?:bitte|schon))*(?:\\s+bescheid$R)?"),
         re("$L(?:mit\\s+)?(?:einer\\s+)?erinnerung(?:en)?$R"),
         re("$L(?:(?:daran|dran)\\s+)?erinnern$R"),

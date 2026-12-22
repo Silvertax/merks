@@ -207,31 +207,46 @@ object RuleParserEn {
     private val nightHint = re("${L}(?:tonight|night)$R")
 
     private val reminderHint = re(
-        "${L}remind(?:er)?$R|${L}don['’]?t\\s+forget$R|${L}do\\s+not\\s+forget$R|${L}remember\\s+to$R|${L}wake\\s+me(?:\\s+up)?$R|${L}set\\s+(?:me\\s+)?(?:an|the|my)\\s+alarm$R",
+        "${L}remind(?:er)?$R|^remember$R|^(?:tell\\s+me|let\\s+me\\s+know)$R|${L}(?:don['’]?t|do\\s+not)\\s+let\\s+me\\s+forget$R|${L}don['’]?t\\s+forget$R|${L}do\\s+not\\s+forget$R|${L}remember\\s+to$R|${L}wake\\s+me(?:\\s+up)?$R|${L}set\\s+(?:me\\s+)?(?:an|the|my)\\s+alarm$R",
     )
 
     /** "Remind me about …": what follows is a thing, without its article. */
-    private val remindOf = re("${L}(?:remind\\s+me|(?:a\\s+)?reminder)\\s+(?:about|of)$R")
+    private val remindOf = re("(?:^remember(?=\\s+(?:the|my|our|your)$R)|${L}(?:remind\\s+me|(?:a\\s+)?reminder)\\s+(?:about|of)$R)")
     private val article = re("^(?:the|an?|some)$R\\s+")
     private val wakeHint = re("${L}wake\\s+me(?:\\s+up)?$R|${L}set\\s+(?:me\\s+)?(?:an|the|my)\\s+alarm$R")
     private val reminderPhrases = listOf(
         re("$L(?:please\\s+)?(?:can|could|would)\\s+you\\s+(?:please\\s+)?remind\\s+me(?:\\s+(?:to|about|of|that))?$R"),
         re("$L(?:please\\s+)?remind\\s+me(?:\\s+(?:to|about|of|that))?$R"),
-        re("$L(?:please\\s+)?(?:don'?t|do\\s+not)\\s+forget(?:\\s+(?:to|about))?$R"),
+        re("$L(?:please\\s+)?(?:don['’]?t|do\\s+not)\\s+(?:let\\s+me\\s+)?forget(?:\\s+(?:to|about|that))?$R"),
         re("${L}remember\\s+to$R"),
+        re("^\\s*remember$R"),
+        re("^\\s*(?:tell\\s+me|let\\s+me\\s+know)(?:\\s+that)?$R"),
         re("$L(?:a\\s+)?reminder(?:\\s+(?:to|about|for))?$R"),
         re("$L(?:please\\s+)?wake\\s+me(?:\\s+up)?$R"),
         re("${L}set\\s+(?:me\\s+)?(?:an|the|my)\\s+alarm(?:\\s+(?:for|at|to))?$R"),
     )
 
-    /** Said in front of a note: "Note to self: …", "Write down …". */
-    private val noteLead = re("^(?:(?:new\\s+)?note(?:\\s+to\\s+self)?|make\\s+a\\s+note(?:\\s+(?:of|that))?|write\\s+down(?:\\s+that)?|remember\\s+that)$R[\\s:,.-]*")
+    /** "I have to be at the dentist": where to be says it all. */
+    private const val BE = "(?:\\s+be(?=\\s+(?:at|in|on)$R))?"
     private val leadFiller = re(
         "^(?:so|okay|ok|um|uh|and|then|please|note|make\\s+a\\s+note|write\\s+down|" +
-            "i\\s+(?:have|need|must|want|got)(?:\\s+to)?|i['’]ve\\s+got(?:\\s+to)?|i['’]d\\s+like\\s+to|i['’]m\\s+going\\s+to|we\\s+have(?:\\s+to)?|there\\s+is|there['’]s)$R[\\s,:]*",
+            "(?:i|we)\\s+(?:think|believe|guess)(?:\\s+that)?|(?:i|we)(?:\\s+(?:still|also|really))?\\s+(?:have|need|must|should|ought|want|got)(?:\\s+to)?$BE|(?:i|we)['’]ve\\s+got(?:\\s+to)?$BE|" +
+            "(?:i|we)['’]d\\s+like\\s+to$BE|(?:i['’]m|i\\s+am|we['’]re|we\\s+are)(?:\\s+(?:going|supposed|meant)\\s+to)?$BE|(?:i|we)(?:['’]ll|\\s+will|\\s+shall)?$BE|there\\s+is|is(?=\\s+(?:the|my)\\s+\\p{L}+$)|there['’]s)$R[\\s,:]*",
     )
     private val leadArticle = re("^(?:a|an|to|that|about)$R\\s+")
-    private val tailFiller = re("\\s(?:at\\s+the\\s+latest|at|on|in|and|for|by|from|between|of|the)$")
+    // Left over from a day or a time. "On", "in" and "by" may belong to the verb: "turn the heating on".
+    private val tailFiller = re(
+        "\\s(?:at\\s+the\\s+latest|at|and|for|from|between|of|the)$|" +
+            "(?<!^(?:turn|switch|put|hand|fill|bring|check|log|sign|plug|let|come|go|drop|get|try|move|keep|leave)$R[^,]{0,60})\\s(?:on|in|by)$",
+    )
+
+    // "The appointment with the skin doctor is" is what is left of "… is on January 12".
+    private val tailIs = re("^(?!.*$L(?:if|whether|when|what|how|where|who|because)$R)(.+?)\\s+(?:is|are|takes\\s+place)$")
+
+    // "Set a timer for 10 minutes (for the eggs)": something to be reminded of then.
+    private val timer = re(
+        "^(?:(?:please\\s+)?(?:set|start)\\s+(?:me\\s+)?(?:an?\\s+|the\\s+)?)?timer\\s+(?:for|to|in)?\\s*((?:half\\s+an|an?|$COUNT)\\s+(?:minutes?|mins?|hours?))$R\\s*(?:for\\s+)?(.+)?$",
+    )
 
     /** Whether "11/12" means 12 November where the phone is set up, as in the USA. */
     internal fun monthFirstHere() = Locale.getDefault().country.uppercase() in monthFirstRegions
@@ -261,6 +276,9 @@ object RuleParserEn {
     private val ordinalOfMonth = re("$L($ORDINALS)(\\s+of\\s+(?:$MONTHS)\\.?)$R")
     private val monthOrdinal = re("$L((?:$MONTHS)\\.?\\s+(?:the\\s+)?)($ORDINALS)$R")
 
+    /** "On the third at half past eight": the 3rd, where nothing follows that it could count. */
+    private val ordinalAlone = re("$L(on\\s+the\\s+)($ORDINALS)(?=\\s*(?:,|$)|\\s+(?:at|from|around|by)$R)")
+
     private fun ordinalNumber(word: String): String {
         val n = ordinalWords.first { Regex(it.first, RegexOption.IGNORE_CASE).matches(word) }.second
         val suffix = when {
@@ -274,7 +292,9 @@ object RuleParserEn {
     }
 
     /** Dates written in words, as the rules read them: "the first of February" → "the 1st of February". */
-    internal fun plainDates(text: String): String {
+    internal fun plainDates(said: String): String {
+        val text = timer.find(said)?.let { m -> "Remind me in ${m.groupValues[1]} about ${m.groupValues.last().ifEmpty { "timer" }}" }
+            ?: ordinalAlone.replace(said) { m -> m.groupValues[1] + ordinalNumber(m.groupValues[2]) }
         val before = ordinalOfMonth.replace(text) { m -> ordinalNumber(m.groupValues[1]) + m.groupValues[2] }
         return monthOrdinal.replace(before) { m -> m.groupValues[1] + ordinalNumber(m.groupValues[2]) }
     }
@@ -284,9 +304,31 @@ object RuleParserEn {
 
     fun parse(text: String, now: LocalDateTime, monthFirst: Boolean = monthFirstHere()): Parsed = read(text, now, monthFirst).parsed
 
+    // "Remind me tonight that …", "… on Thursday to buy a present for the party on Saturday": when, and what about.
+    private val hinge = re("${L}remind\\s+me$R.*?$L(?:that|to|about|of)$R\\s*")
+
+    private val another = re("(?:,|\\s(?:and|then))\\s+(?:then\\s+)?(?:on|at|in|today|tonight|tomorrow|next|every|$DAYS)$R")
+
+    /**
+     * "Remind me tonight that the bins go out tomorrow": two days in one sentence, the one to ring on and
+     * the one it is about, which stays in the text. Null when it is not said so.
+     */
+    internal fun reminded(plain: String, now: LocalDateTime, monthFirst: Boolean): Reading? {
+        val m = hinge.find(plain) ?: return null
+        val about = plain.substring(m.range.last + 1).trim()
+        // "… about the pills and on Friday about the trash" are two reminders, not one about Friday.
+        if (about.isEmpty() || another.containsMatchIn(about) || !read(about, now, monthFirst).daySaid) return null
+        val ring = read(plain.substring(0, m.range.last + 1).trim(), now, monthFirst)
+        if (!ring.daySaid || ring.parsed.start == null) return null
+        val title = article.replaceFirst(leadFiller.replaceFirst(about.trim(' ', ',', '.', '!'), ""), "")
+        return Reading(ring.parsed.copy(title = title.replaceFirstChar { it.uppercase() }), daySaid = true, timeSaid = ring.timeSaid, clockSaid = ring.clockSaid)
+    }
+
     /** [parse], and what of it was said: for a change, "at 10" keeps the day it had. */
     fun read(text: String, now: LocalDateTime, monthFirst: Boolean = monthFirstHere()): Reading {
-        val plain = plainDates(text.trim())
+        val core = Wording.core(text, english = true)
+        val plain = plainDates(core.text)
+        reminded(plain, now, monthFirst)?.let { return it }
         // "…, remind me two hours before": when to remind of an appointment, which it stays.
         val ahead = Ahead.take(plain, english = true)
         val w = Work(ahead?.rest ?: plain)
@@ -840,12 +882,11 @@ object RuleParserEn {
 
         if (start == null) {
             // Just a note, all of it as said, without "Note:" in front.
-            val note = tidy(text, removeFillers = false)
-            val own = noteLead.replace(note, "").trim().replaceFirstChar { it.uppercase() }
-            return Reading(Parsed(Kind.NOTE, own.ifEmpty { note }.ifEmpty { text.trim() }, null, null, false), false, false)
+            val note = tidy(Wording.note(text, english = true), removeFillers = false).ifEmpty { tidy(text, removeFillers = false) }
+            return Reading(Parsed(Kind.NOTE, note.ifEmpty { text.trim() }, null, null, false), false, false)
         }
 
-        val thing = isReminder && remindOf.containsMatchIn(w.s)
+        val thing = core.thing || (isReminder && remindOf.containsMatchIn(w.s))
         val wakes = wakeHint.containsMatchIn(w.s)
         for (r in reminderPhrases) w.take(r)
         val bare = tidy(w.s, removeFillers = true).let { if (thing) article.replaceFirst(it, "").replaceFirstChar { c -> c.uppercase() } else it }
@@ -899,6 +940,7 @@ object RuleParserEn {
             }
             t = leadArticle.replaceFirst(t, "")
             repeat(2) { t = tailFiller.replaceFirst(t, "").trim(' ', ',', '.', ';', ':', '-') }
+            tailIs.find(t)?.let { m -> t = article.replaceFirst(m.groupValues[1], "") }
         }
         t = t.replace(Regex("\\s+,"), ",").replace(Regex("\\s+"), " ").trim()
         return t.replaceFirstChar { it.uppercase() }

@@ -153,7 +153,7 @@ object SpokenChange {
             "^(?:delete|remove|erase)(?:\\s+(?:it|this|that|all|(?:the|this)\\s+(?:whole\\s+)?(?:appointment|reminder|note|entry|series)|please))*$|" +
                 "^cancel\\s+(?:it|this|(?:the|this)\\s+(?:whole\\s+)?(?:appointment|reminder|series))$|^(?:i\\s+)?(?:don['’]?t|do\\s+not)\\s+need\\s+(?:it|this|that)(?:\\s+any\\s?more)?$",
         ),
-        off = r("^(?:.*\\s)?(?:is\\s+|was\\s+)?(?:cancell?ed|called\\s+off)(?:\\s+(?:this|next)\\s+week)?$|^skip\\b.*$|^not\\s+(?:this|next)\\s+week$"),
+        off = r("^(?:.*\\s)?(?:is\\s+|was\\s+)?(?:cancell?ed|called\\s+off)(?:\\s+(?:this|next)\\s+week)?$|^(?:it(?:['’]s|\\s+is)\\s+)?off(?:\\s+(?:this|next)\\s+week|\\s+(?:on\\s+)?\\p{L}+day)?$|^skip\\b.*$|^not\\s+(?:this|next)\\s+week$"),
         until = r("^(?:(?:it|this)\\s+)?(?:(?:goes|lasts|runs|is)\\s+)?(?:only\\s+)?(?:until|till|til)\\s+(.+)$"),
         lasts = r("^(?:(?:it|this)\\s+)?(?:lasts|takes|for)\\s+(.+)$"),
     )

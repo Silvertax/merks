@@ -44,6 +44,30 @@ class SeveralTest {
         saysEn("Tomorrow at 9 lab and at 11 doctor", "2026-12-23T09:00 Lab", "2026-12-23T11:00 Doctor")
     }
 
+    /** "… und nachmittags zum Friseur": another part of the same day. */
+    @Test fun anotherPartOfTheDay() {
+        says("Morgen Vormittag Fenster putzen und nachmittags zum Friseur", "2026-12-23T09:00 Fenster putzen", "2026-12-23T15:00 Zum Friseur")
+        says(
+            "Am Samstag um 10 Einkaufen, mittags Essen mit Oma und abends Kino",
+            "2026-12-26T10:00 Einkaufen", "2026-12-26T12:00 Essen mit Oma", "2026-12-26T19:00 Kino",
+        )
+        saysEn("Tomorrow morning clean the windows and in the afternoon hairdresser", "2026-12-23T09:00 Clean the windows", "2026-12-23T15:00 Hairdresser")
+    }
+
+    /** "The day after": counted from the one named just before, not from today. */
+    @Test fun theDayAfterTheOneBefore() {
+        says("Morgen um 10 Zahnarzt und am nächsten Tag um 3 Friseur", "2026-12-23T10:00 Zahnarzt", "2026-12-24T15:00 Friseur")
+        says(
+            "Freitag um 9 Labor, am Tag darauf um 11 Hausarzt und einen Tag später um 15 Uhr Physiotherapie",
+            "2026-12-25T09:00 Labor", "2026-12-26T11:00 Hausarzt", "2026-12-27T15:00 Physiotherapie",
+        )
+        saysEn("Tomorrow at 10 dentist and the day after at 3 hairdresser", "2026-12-23T10:00 Dentist", "2026-12-24T15:00 Hairdresser")
+        saysEn("Friday dentist at 10 and the next day hairdresser", "2026-12-25T10:00 Dentist", "2026-12-26 Hairdresser")
+        // "The day after tomorrow" is what it always was, and with nothing before it there is nothing to count from.
+        saysEn("The day after tomorrow at 3 hairdresser", "2026-12-24T15:00 Hairdresser")
+        saysEn("The day after the party clean up", "The day after the party clean up")
+    }
+
     /** Pills twice a day, a class twice a week: what it is about is said once. */
     @Test fun theSameThingAtSeveralTimes() {
         says("Um 8, 12 und 18 Uhr Tabletten", "2026-12-23T08:00 Tabletten", "2026-12-23T12:00 Tabletten", "2026-12-22T18:00 Tabletten")

@@ -144,6 +144,7 @@ class SpokenChangeTest {
         assertEquals(java.time.LocalDate.parse("2027-01-04"), de("Fällt am 4. Januar aus", choir)!!.day)
         assertTrue(en("Skip this week", choir)!!.oneDate)
         assertTrue(en("It is cancelled", choir)!!.oneDate)
+        assertTrue(en("It's off this week", choir)!!.oneDate)
     }
 
     @Test fun whenItEnds() {

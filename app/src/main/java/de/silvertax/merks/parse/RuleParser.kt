@@ -91,7 +91,7 @@ object RuleParser {
     // Word boundaries that also work with umlauts.
     private const val L = "(?<![\\p{L}\\d])"
     private const val R = "(?![\\p{L}\\d])"
-    private const val PRE = "(?:(?:so\\s+)?(?:am|um|den|dem|gegen|ab|für|vom|bis(?:\\s+zum)?|(?:aller)?spätestens|jeweils|schon|erst)\\s+)*"
+    private const val PRE = "(?:(?:so\\s+)?(?:am|um|den|dem|gegen|ab|für|vom|bis(?:\\s+zum)?|auf(?=\\s+den\\s+\\d)|(?:aller)?spätestens|jeweils|schon|erst)\\s+)*"
     private const val HOUR = "(\\d{1,2}|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)"
     private const val COUNT =
         "(\\d{1,3}|ein|eine|einem|einer|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|vierzehn|fünfzehn|zwanzig|dreißig|dreissig|vierzig|fünfundvierzig)"
@@ -228,21 +228,24 @@ object RuleParser {
     private val eveningHint = re("$L(abends?|nachmittags?)$R")
 
     private val reminderHint = re(
-        "erinner|${L}denk\\p{L}*\\s+(?:bitte\\s+)?(?:dran|daran)$R|$L(?:dran|daran)\\s+(?:zu\\s+)?denken$R|nicht\\s+vergessen|vergiss\\s+nicht|" +
+        "erinner|^denk[et]?$R(?=.*\\s(?:an|ans)$R)|^(?:sag|sage|gib)\\s+mir$R(?=.*\\sbescheid$R)|${L}denk\\p{L}*\\s+(?:bitte\\s+)?(?:dran|daran)$R|$L(?:dran|daran)\\s+(?:zu\\s+)?denken$R|nicht\\s+vergessen|vergiss\\s+nicht|" +
             "${L}weck(?:e|t|en)?\\s+mich$R|$L(?:stell\\p{L}*\\s+(?:mir\\s+)?(?:bitte\\s+)?(?:den|einen)\\s+)wecker$R",
     )
 
     /** "Erinnere mich an …": what follows is a thing, without its article. */
-    private val remindOf = re("$L(?:erinner\\p{L}*\\s+mich(?:\\s+bitte)?|(?:kannst|könntest|würdest)\\s+du\\s+mich(?:\\s+bitte)?|(?:eine\\s+)?erinnerung)\\s+(?:an|ans)$R")
+    private val remindOf = re("$L(?:denk[et]?(?:\\s+bitte)?|erinner\\p{L}*\\s+mich(?:\\s+bitte)?|(?:kannst|könntest|würdest|erinnerst)\\s+du\\s+mich(?:\\s+(?:bitte|mal))*|(?:eine\\s+)?erinnerung)\\s+(?:an|ans)$R")
     private val article = re("^(?:die|der|das|den|dem|einen|eine|ein)$R\\s+")
     private val reminderPhrases = listOf(
         re("${L}erinner\\p{L}*\\s+mich(?:\\s+bitte)?(?:\\s+(?:daran|dran|an)$R)?(?:,?\\s*dass$R)?"),
-        re("$L(?:kannst|könntest|würdest)\\s+du\\s+mich(?:\\s+bitte)?(?:\\s+(?:daran|dran|an)$R)?"),
+        re("$L(?:kannst|könntest|würdest|erinnerst)\\s+du\\s+mich(?:\\s+(?:bitte|mal))*(?:\\s+(?:daran|dran|an|ans)$R)?"),
         re("$L(?:(?:daran|dran)\\s+)?(?:zu\\s+)?erinnern$R"),
         re("^\\s*(?:eine\\s+)?erinnerung(?:\\s+(?:an|für)$R)?\\s*:?"),
         re("$L(?:bitte\\s+)?nicht\\s+vergessen$R"),
         re("${L}vergiss\\s+nicht$R"),
         re("${L}denk\\p{L}*\\s+(?:bitte\\s+)?(?:dran|daran)(?:,?\\s*dass$R)?"),
+        re("^\\s*denk[et]?\\s+(?:bitte\\s+)?(?:an|ans)$R"),
+        re("^\\s*(?:sag|sage|gib)\\s+mir(?:\\s+(?:bitte|dann|mal))*(?=\\s.*bescheid$R|\\s*bescheid$R)"),
+        re("${L}bescheid(?:\\s+(?:sagen|geben))?$R"),
         re("$L(?:dran|daran)\\s+(?:zu\\s+)?denken$R"),
         re("${L}weck(?:e|t|en)?\\s+mich(?:\\s+(?:bitte|auf))*$R"),
         re("${L}stell\\p{L}*\\s+(?:mir\\s+)?(?:bitte\\s+)?(?:den|einen)\\s+wecker(?:\\s+(?:auf|für)$R)?"),
@@ -254,19 +257,31 @@ object RuleParser {
     private val zuVerb = re("\\s+zu\\s+(\\p{L}{2,}n)$")
     private val zuInside = re("^(.*\\s)?(ab|an|auf|aus|bei|ein|fest|fort|her|hin|los|mit|nach|rein|raus|runter|rauf|rüber|um|vor|weg|zu|zurück|zusammen|heraus|hinaus|herein|herunter)zu(\\p{L}{2,}n)$")
 
+    // Said along with what is meant: "ich muss zum Zahnarzt", "am Freitag haben wir Besuch".
+    private const val OWN_VERBS = "habe|hab|muss|soll|sollte|möchte|will|darf|brauche|brauch|bin|gehe|geh|fahre|fahr"
+    private const val OUR_VERBS = "haben|müssen|sollen|sollten|wollen|dürfen|brauchen|sind|gehen|fahren"
     private val leadFiller = re(
         "^(?:also|ja|ähm|äh|und|bitte|dann|noch|mal|notiz|notiere|schreib\\s+auf|merk\\p{L}*\\s+dir(?:\\s+mal)?|da(?=\\s+(?:ist|hab|muss|haben))|es\\s+gibt|gibt\\s+es|" +
-            "(?:da\\s+)?ist|ich\\s+(?:habe|hab|muss|soll|möchte|will|gehe|geh|fahre|fahr)|(?:habe?|muss|soll|möchte|will|gehe|geh|fahre|fahr)\\s+ich|" +
-            "wir\\s+(?:haben|müssen|wollen|gehen|fahren)|(?:haben|müssen|wollen|gehen|fahren)\\s+wir)$R[\\s,:]*",
+            "(?:da\\s+)?ist|ich\\s+(?:glaube|glaub|denke|denk|meine)(?:\\s+dass)?|(?:es|da)(?=\\s+(?:kommt|kommen|beginnt|startet))|" +
+            "ich\\s+(?:$OWN_VERBS)|(?:$OWN_VERBS)\\s+ich|wir\\s+(?:$OUR_VERBS)|(?:$OUR_VERBS)\\s+wir)$R[\\s,:]*",
     )
     private val leadArticle = re("^(?:einen|eine|ein|dass|an|ans|daran)$R\\s+")
-    private val tailFiller = re("\\s(?:um|am|an|den|dem|gegen|ab|und|bis|von|zwischen|jeweils|spätestens)$")
+    // Left over from a day or a time. "An", "ab" and "um" only after a single word: else they belong to the verb ("Ruf Mama an").
+    private val tailFiller = re("\\s(?:am|den|dem|gegen|und|bis|von|zwischen|jeweils|spätestens)$|(?<=^[\\p{L}\\d.-]{1,40})\\s(?:um|an|ab)$")
+
+    // "Der Termin beim Hautarzt ist" is what is left of "… ist am 12. Januar".
+    private val tailIs = re("^(?!.*$L(?:ob|dass|wenn|was|wie|wo|wer|weil)$R)(.+?)\\s+(?:ist|sind|findet(?:\\s+statt)?)$")
+
+    // "Beim Arbeitsamt sein": where to be says it all.
+    private val beingThere = re("^((?:beim|bei|im|in|am|an|auf)\\s+.+)\\s+sein$")
 
     // "Kommt der Techniker" is what is left of "Morgen kommt der Techniker".
-    private val verbFirst = re("^(kommt|kommen|beginnt|startet|öffnet|schließt)\\s+((?:(?:der|die|das|ein|eine|mein|meine|unser|unsere)\\s+)?[\\p{L}\\d.-]+)(\\s.*)?$")
-
-    /** Said in front of a note: "Notiz: …", "Schreib auf …". */
-    private val noteLead = re("^(?:(?:neue\\s+)?notiz|notiere(?:\\s+mir)?|schreib(?:\\s+mir)?\\s+auf|merke?(?:\\s+dir)?(?:\\s+mal)?)$R[\\s:,.-]*(?:dass$R\\s*)?")
+    private val verbFirst = re(
+        "^(kommt|kommen|beginnt|beginnen|startet|öffnet|schließt|geht|gehen|fängt|fangen|ruft|rufen|fährt|fahren|fliegt|fliegen|findet|finden|macht|machen|bringt|bringen|holt|holen|" +
+            "besucht|besuchen|feiert|feiern|fällt|fallen|endet|liefert|liefern|hat|haben|wird|werden|muss|müssen|braucht|brauchen|spielt|spielen|bleibt|zieht|ziehen)\\s+" +
+            "((?:(?:der|die|das|ein|eine|mein|meine|unser|unsere|dein|deine|sein|seine|ihr|ihre)\\s+(?:(?:Frau|Herr|Tante|Onkel|Dr\\.)\\s+)?[\\p{L}\\d.-]+|" +
+            "(?-i:(?:(?:Frau|Herr|Tante|Onkel|Oma|Opa|Dr\\.)\\s+)?\\p{Lu})[\\p{L}\\d.-]*))(\\s.*)?$",
+    )
 
     /** The [n]th (or with -1 the last) [weekday] of the month that [first] starts. */
     private fun nthInMonth(first: LocalDate, n: Int, weekday: Int): LocalDate =
@@ -325,8 +340,27 @@ object RuleParser {
     // "1430 Uhr", as some speech recognition writes it.
     private val closeClock = re("$L([01]?\\d|2[0-3])([0-5]\\d)(?=\\s*uhr$R)")
 
+    // "Am dritten um halb neun": the 3rd, where nothing follows that it could count ("am dritten Advent").
+    private val ordinalAlone = run {
+        val any = ordinalStems.joinToString("|") { it.first }
+        re("$L((?:am|den|dem|zum|ab)\\s+)($any)(?:en|e)(?=\\s*(?:,|$)|\\s+(?:um|von|gegen|habe?|muss|soll|ist|kommt|geht|gehe)$R)")
+    }
+
+    // "Nächsten Dienstag statt Mittwoch": the other day is no part of it.
+    private val instead = re("$L(?:an)?statt\\s+(?:am\\s+)?(?:$DAYS|heute|morgen|übermorgen)$R")
+
+    // "Stell einen Timer auf 10 Minuten (für die Eier)": something to be reminded of then.
+    private val timer = re(
+        "^(?:(?:bitte\\s+)?(?:stelle?|mache?|setze?|starte?)\\s+(?:mir\\s+)?(?:bitte\\s+)?(?:einen?\\s+|den\\s+)?)?(?:timer|kurzzeitwecker|eieruhr)\\s+(?:auf|für|von|mit|in)?\\s*" +
+            "((?:eine\\s+)?(?:halbe|viertel|dreiviertel)\\s*stunde|$COUNT\\s+(?:minuten?|min|stunden?|std))$R\\s*(?:(?:für|zum|wegen)\\s+)?(.+)?$",
+    )
+
     /** Dates and times as the rules read them: "am ersten Februar" → "am 1. Februar", "Freitagabend" → "Freitag abend". */
-    internal fun plainDates(text: String): String {
+    internal fun plainDates(said: String): String {
+        val text = timer.find(said)?.let { m ->
+            val time = m.groupValues[1].replace(Regex("(?i)^eine\\b"), "einer").replace(Regex("(?i)\\bhalbe\\b"), "halben")
+            "Erinnere mich in ${if (time.startsWith("halben") || time.startsWith("viertel") || time.startsWith("dreiviertel")) "einer " else ""}$time an ${m.groupValues[3].ifEmpty { "Timer" }}"
+        } ?: instead.replace(ordinalAlone.replace(said) { m -> "${m.groupValues[1]}${ordinal(m.groupValues[2])}." }, " ")
         val parts = dayAndPart.replace(text) { m ->
             val part = m.groupValues[2].lowercase().let { if (it == "morgen") "morgens" else it }
             m.groupValues[1] + m.groupValues[3] + " " + part
@@ -350,9 +384,32 @@ object RuleParser {
 
     fun parse(text: String, now: LocalDateTime): Parsed = read(text, now).parsed
 
+    // "Erinnere mich heute Abend daran, dass …", "… am Donnerstag an den Zahnarzt am Freitag": when, and what about.
+    private val hinge = re("${L}erinner\\p{L}*\\s+mich$R.*?(?:$L(?:daran|dran)$R\\s*,?\\s*(?:dass$R)?|$L(?:dass|das(?=\\s+(?:ich|wir)$R))$R|$L(?:an|ans)$R)\\s*")
+
+    private val another = re("(?:,|\\s(?:und|sowie|dann|danach))\\s+(?:dann\\s+)?(?:am|um|den|ab|in|heute|morgen|übermorgen|nächste[nrs]?|jede[nrs]?|$DAYS)$R")
+
+    /**
+     * "Erinnere mich heute Abend daran, dass ich morgen um 10 zum Zahnarzt muss": two days in one sentence,
+     * the one to ring on and the one it is about, which stays in the text. Null when it is not said so.
+     */
+    internal fun reminded(plain: String, now: LocalDateTime): Reading? {
+        val m = hinge.find(plain) ?: return null
+        val about = plain.substring(m.range.last + 1).trim()
+        // "… an die Tabletten und am Freitag an den Müll" are two reminders, not one about Friday.
+        if (about.isEmpty() || another.containsMatchIn(about) || !read(about, now).daySaid) return null
+        val ring = read(plain.substring(0, m.range.last + 1).trim(' ', ',').replace(Regex("[,\\s]+dass?$", RegexOption.IGNORE_CASE), ""), now)
+        if (!ring.daySaid || ring.parsed.start == null) return null
+        val clause = m.value.trimEnd().lowercase().let { it.endsWith("dass") || it.endsWith("das") }
+        val title = if (clause) Wording.clause(about, english = false) else asTask(about.trim(' ', ',', '.', '!'), thing = true)
+        return Reading(ring.parsed.copy(title = title.replaceFirstChar { it.uppercase() }), daySaid = true, timeSaid = ring.timeSaid, clockSaid = ring.clockSaid)
+    }
+
     /** [parse], and what of it was said: for a change, "um 10" keeps the day it had. */
     fun read(text: String, now: LocalDateTime): Reading {
-        val plain = plainDates(text.trim())
+        val core = Wording.core(text, english = false)
+        val plain = plainDates(core.text)
+        reminded(plain, now)?.let { return it }
         // "…, erinnere mich zwei Stunden vorher": when to remind of an appointment, which it stays.
         val ahead = Ahead.take(plain, english = false)
         val w = Work(ahead?.rest ?: plain)
@@ -868,15 +925,23 @@ object RuleParser {
 
         if (start == null) {
             // Just a note, all of it as said, without "Notiz" in front.
-            val note = tidy(text, removeFillers = false)
-            val own = noteLead.replace(note, "").trim().replaceFirstChar { it.uppercase() }
-            return Reading(Parsed(Kind.NOTE, own.ifEmpty { note }.ifEmpty { text.trim() }, null, null, false), false, false)
+            val note = tidy(Wording.note(text, english = false), removeFillers = false).ifEmpty { tidy(text, removeFillers = false) }
+            return Reading(Parsed(Kind.NOTE, note.ifEmpty { text.trim() }, null, null, false), false, false)
         }
 
-        val thing = isReminder && remindOf.containsMatchIn(w.s)
+        val thing = core.thing || (isReminder && remindOf.containsMatchIn(w.s))
         val wakes = wakeHint.containsMatchIn(w.s)
+        // "…, dass ich zum Zahnarzt muss": a sentence of its own, told as what is to be done.
+        val that = Wording.that(w.s, english = false)?.let { at ->
+            Wording.clause(w.s.substring(at.last + 1), english = false).also { w.s = w.s.substring(0, at.first) }
+        }
         for (r in reminderPhrases) w.take(r)
-        val bare = tidy(w.s, removeFillers = true).let { if (thing || isReminder) asTask(it, thing) else it }.replace(wakeSetTo, "$1")
+        val lead = tidy(w.s, removeFillers = true)
+        val bare = when {
+            that != null -> listOf(lead, that.replaceFirstChar { it.uppercase() }).filter { it.isNotEmpty() }.joinToString(", ")
+            thing || isReminder -> asTask(lead, thing)
+            else -> lead
+        }.replace(wakeSetTo, "$1")
         val titled = bare.ifEmpty { if (wakes) WAKE_TITLE else "" }
         // Whether a time was said; a reminder without one rings at 9.
         val timeSaid = !allDay
@@ -941,9 +1006,11 @@ object RuleParser {
             repeat(4) {
                 t = leadFiller.replaceFirst(t, "").trim(' ', ',', '.', ';', ':', '-')
             }
-            t = leadArticle.replaceFirst(t, "")
+            t = leadArticle.replaceFirst(Wording.doing(t), "")
             repeat(2) { t = tailFiller.replaceFirst(t, "").trim(' ', ',', '.', ';', ':', '-') }
-            verbFirst.find(t)?.let { m -> t = m.groupValues[2] + " " + m.groupValues[1].lowercase() + m.groupValues[3] }
+            if (!Yearly.mentionsDay(t)) verbFirst.find(t)?.let { m -> t = m.groupValues[2] + " " + m.groupValues[1].lowercase() + m.groupValues[3] }
+            tailIs.find(t)?.let { m -> t = article.replaceFirst(m.groupValues[1], "") }
+            t = beingThere.replace(t, "$1")
         }
         t = t.replace(Regex("\\s+,"), ",").replace(Regex(",(?:\\s*,)+"), ",").replace(Regex("\\s+"), " ").trim()
         return t.replaceFirstChar { it.uppercase() }

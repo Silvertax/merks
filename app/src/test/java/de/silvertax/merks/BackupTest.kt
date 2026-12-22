@@ -194,6 +194,32 @@ class BackupTest {
         assertEquals(before, Db(app).all())
     }
 
+    /** A backup written by 0.26.1, without anything newer: all of it comes back, and what rang then does not ring again. */
+    @Test fun aBackupFromBeforeComesBack() {
+        val now = System.currentTimeMillis()
+        val hour = 60 * 60 * 1000L
+        val day = LocalDate.now().plusDays(4).atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val file = """
+            {"app":"merks","format":1,"version":"0.26.1","saved":${now - hour},
+             "entries":[
+              {"kind":"APPOINTMENT","title":"Zahnarzt","raw":"Zahnarzt","start":$day,"allDay":false,"created":${now - 90 * hour},"done":false,"calendarEventId":12},
+              {"kind":"REMINDER","title":"Tabletten","raw":"Tabletten","start":${now - 51 * hour},"allDay":false,"created":${now - 80 * hour},"done":false,"repeatUnit":"DAY","repeatEvery":1},
+              {"kind":"NOTE","title":"Milch","raw":"Milch","allDay":false,"created":${now - 70 * hour},"done":false}],
+             "settings":{"accent":"red","own_calendar":true,"pause":"long"}}
+        """.trimIndent()
+        val content = Backup.read(ByteArrayInputStream(file.toByteArray()))!!
+        assertEquals(3, content.entries.size)
+        Prefs.remindersSince(app, now - 1000 * hour)
+        Backup.restore(app, content)
+        assertEquals(setOf("Zahnarzt", "Tabletten", "Milch"), Db(app).all().map { it.title }.toSet())
+        assertEquals(Appearance.RED, Prefs.accent(app))
+        assertTrue(Prefs.ownCalendar(app))
+        assertEquals(6000L, Prefs.speechPause(app))
+        // Three hours ago the pills rang on the phone that wrote the backup.
+        assertEquals(0, Scheduler.catchUp(app))
+        assertNotNull(Plan.nextTrigger(Db(app).all().single { it.title == "Tabletten" }, now, Prefs.leads(app), java.time.ZoneId.systemDefault()))
+    }
+
     @Test fun otherFilesAreNoBackup() {
         assertNull(Backup.read(ByteArrayInputStream("{\"app\":\"other\"}".toByteArray())))
         assertNull(Backup.read(ByteArrayInputStream("not json".toByteArray())))

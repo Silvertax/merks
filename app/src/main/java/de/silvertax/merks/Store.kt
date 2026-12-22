@@ -18,6 +18,7 @@ import de.silvertax.merks.parse.RuleParser
 import de.silvertax.merks.parse.RuleParserEn
 import de.silvertax.merks.parse.Several
 import de.silvertax.merks.parse.SpokenChange
+import de.silvertax.merks.parse.Wording
 import de.silvertax.merks.parse.Yearly
 import java.time.Duration
 import java.time.LocalDate
@@ -822,14 +823,8 @@ object Store {
     /** A spoken note as it is kept: without spaces around it, starting with a capital letter. */
     fun tidyNote(text: String): String = text.trim().replaceFirstChar { it.uppercase() }
 
-    // "Notiz: …", "Notiere …", "Note: …" in front of a note said as one: the note is what follows.
-    // ("Note" only in English: in German it is a word of its own, a mark at school.)
-    private val NOTE_LEAD_DE = Regex("^(?:neue\\s+)?(?:notiz|notiere|schreib\\s+auf)\\b[\\s:,.-]*", RegexOption.IGNORE_CASE)
-    private val NOTE_LEAD_EN = Regex("^(?:new\\s+)?(?:note|write\\s+down)\\b[\\s:,.-]*", RegexOption.IGNORE_CASE)
-
-    /** What a note said as one says, without "Notiz:" in front; empty when nothing else was said. */
-    fun noteText(ctx: Context, said: String): String =
-        tidyNote(said.trim().replace(if (Lang.isGerman(ctx)) NOTE_LEAD_DE else NOTE_LEAD_EN, ""))
+    /** What a note said as one says, without "Notiz:" or "Schreib auf" in front; empty when nothing else was said. */
+    fun noteText(ctx: Context, said: String): String = Wording.note(said, english = !Lang.isGerman(ctx))
 
     /**
      * [p] as a birthday, as said or typed in the birthdays tab: its day every year, all day long, with a

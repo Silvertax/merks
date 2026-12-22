@@ -60,7 +60,7 @@ class RuleParserTest {
 
     @Test fun reminderTomorrowMorning() = check(
         "Erinner mich bitte morgen früh daran, dass ich die Mülltonne rausstelle",
-        Kind.REMINDER, "2026-11-12T08:00", "Ich die Mülltonne rausstelle",
+        Kind.REMINDER, "2026-11-12T08:00", "Mülltonne rausstellen",
     )
 
     @Test fun quarterTo() = check("Donnerstag viertel vor acht abends Chor", Kind.APPOINTMENT, "2026-11-12T19:45", "Chor")

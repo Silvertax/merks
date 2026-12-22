@@ -66,14 +66,15 @@ internal enum class Leaning {
 
         private val deChore = re(
             "\\p{L}*tabletten?|pillen?|medikamente?n?|medizin|\\p{L}*tropfen|nasenspray|salbe|spritze|insulin|antibiotik\\p{L}*|vitamine?|blutdruck|blutzucker|" +
-                "inhalieren|aufstehen|aufwachen|weck\\p{L}*|wecker|müll(?:tonnen?|eimer|beutel|sack)?|(?:bio|papier|rest|gelbe)\\s?tonne|gelbe[rn]?\\s+sack|gießen|wäsche|waschmaschine|" +
+                "inhalieren|aufstehen|aufwachen|weck\\p{L}*|wecker|\\p{L}*müll(?:tonnen?|eimer|beutel|sack)?|(?:bio|papier|rest|gelbe|blaue|schwarze|braune)\\s?tonne|" +
+                "\\p{L}*(?:abfall|tonnen?|altpapier|glas|flaschen)\\s+(?:raus|weg|hoch|runter)(?:stellen|bringen|tragen)|gelbe[rn]?\\s+s[aä]ck\\p{L}*|gießen|wäsche|waschmaschine|" +
                 "trockner|spülmaschine|geschirrspüler|(?:herd|ofen|backofen)(?:\\s+(?:aus|ausmachen|ausschalten|an))?|kuchen\\s+raus\\p{L}*|füttern|gassi(?:\\s+gehen)?|" +
-                "lüften|anrufen|zurückrufen",
+                "lüften|anrufen|zurückrufen|ruf\\p{L}*\\s+(?!.*nicht).+\\s+(?:an|zurück)|(?:mach|schalt|stell|dreh)\\p{L}*\\s+.+\\s+(?:an|aus|ab|ein)",
         )
         private val enChore = re(
             "pills?|tablets?|medication|medicines?|meds|(?:eye|ear)\\s*drops|insulin|injection|antibiotics?|vitamins?|blood\\s+(?:pressure|sugar)|get\\s+up|wake\\s+\\p{L}+(?:\\s+up)?|" +
                 "(?:set\\s+(?:an?|my|the)\\s+)?alarm$|(?:take|put)\\s+out\\s+the\\s+(?:trash|garbage|rubbish|bins?)|water\\s+the\\s+\\p{L}+|laundry|washing\\s+machine|dryer|dishwasher|" +
-                "(?:turn|switch)\\s+(?:off|on)\\s+.*|feed\\s+.*|walk\\s+the\\s+dog|call\\s+(?!with\\b).*|call\\s+back",
+                "(?:turn|switch)\\s+(?:off|on)\\s+.*|(?:turn|switch)\\s+.+\\s+(?:off|on)|feed\\s+.*|walk\\s+the\\s+dog|call\\s+(?!with\\b).*|call\\s+back",
         )
 
         // "Spritze beim Hausarzt": somewhere to go after all.

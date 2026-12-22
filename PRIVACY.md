@@ -13,7 +13,7 @@ Merks is an Android app for appointments, reminders and notes. It is made by a p
 ## Permissions and what they are used for
 
 - **Microphone:** when you tap "Speak", Merks hands your voice to your phone's speech recognition (on most phones the one from Google) and receives the text. Merks itself does not record or store audio. How the speech recognition handles your voice is up to its provider.
-- **Calendar:** to put your appointments into your phone's calendar and to change or remove what Merks put there. If your calendar is synced with an account (e.g. Google), that account receives these appointments, as with any calendar entry. With "Merks as the calendar" switched on, nothing goes into the phone's calendar, unless you also switch on "Visible to other apps": then Merks keeps the appointments in a calendar "Merks" of its own on the phone, under a "Merks" account without password or connection to anywhere, so other apps with access to the calendar can read them; it stays on the phone, and it goes when you switch it off or uninstall Merks. Only when you choose "Import appointments" does Merks read the calendars on your phone, to copy the coming appointments into the app; that stays on your phone, and nothing in those calendars is changed.
+- **Calendar:** to put your appointments into your phone's calendar and to change or remove what Merks put there. So that an appointment you move or rename in your calendar app moves in Merks too, Merks looks at the appointments it put there, and at the ones it was told to import, when you open it, before it reminds you of one, and when Android says that something changed in the calendar. That stays on your phone. If your calendar is synced with an account (e.g. Google), that account receives these appointments, as with any calendar entry. With "Merks as the calendar" switched on, nothing goes into the phone's calendar, unless you also switch on "Visible to other apps": then Merks keeps the appointments in a calendar "Merks" of its own on the phone, under a "Merks" account without password or connection to anywhere, so other apps with access to the calendar can read them; it stays on the phone, and it goes when you switch it off or uninstall Merks. The other appointments in your calendars Merks reads only when you choose "Import appointments", to copy the coming ones into the app; that stays on your phone, and nothing in those calendars is changed.
 - **Notifications and alarms:** to remind you on time.
 - **Camera:** only when you photograph something for Merks to read.
 - **Digital assistant (only if you choose Merks as it):** each time you use the assistant gesture, Android hands Merks a picture of the screen and a description of the app on it. Merks reads the picture as above; the description it does not use. Merks does not listen as the assistant.
@@ -28,7 +28,7 @@ Merks is an Android app for appointments, reminders and notes. It is made by a p
 ## Backups
 
 - **Backup file:** Settings → Backup writes your entries and settings into a file at a place you choose. The AI key is left out. What happens to that file is up to you.
-- **Android backup:** Android may include the app's data in your phone's own backup (e.g. to your Google account), if that is switched on in your phone's settings.
+- **Android backup:** Android may include the app's data in your phone's own backup (e.g. to your Google account), if that is switched on in your phone's settings. The AI key is left out there too.
 
 ## Deleting your data
 
@@ -42,7 +42,7 @@ Merks is not directed at children.
 
 Questions: open an issue at <https://github.com/Silvertax/merks/issues>. Changes to this policy are shown in the history of this file.
 
-Last updated: 19 November 2026
+Last updated: 22 December 2026
 
 ---
 
@@ -59,7 +59,7 @@ Merks ist eine Android-App für Termine, Erinnerungen und Notizen von einem priv
 ## Berechtigungen und wofür sie da sind
 
 - **Mikrofon:** Tippst du auf „Sprechen“, gibt Merks deine Stimme an die Spracherkennung deines Handys (meist die von Google) und bekommt den Text zurück. Merks selbst nimmt keinen Ton auf und speichert keinen. Wie die Spracherkennung mit deiner Stimme umgeht, bestimmt ihr Anbieter.
-- **Kalender:** um deine Termine in den Kalender des Handys einzutragen und zu ändern oder zu entfernen, was Merks dort eingetragen hat. Ist dein Kalender mit einem Konto verbunden (z. B. Google), bekommt dieses Konto die Termine wie jeden anderen Kalendereintrag. Mit „Merks als Kalender“ kommt nichts in den Kalender des Handys, außer du schaltest auch „Für andere Apps sichtbar“ ein: Dann führt Merks die Termine in einem eigenen Kalender „Merks“ auf dem Handy, unter einem Konto „Merks“ ohne Passwort und ohne Verbindung nach außen, damit andere Apps mit Kalenderzugriff sie lesen können; das bleibt auf dem Handy und verschwindet, wenn du es ausschaltest oder Merks deinstallierst. Nur wenn du „Termine übernehmen“ wählst, liest Merks die Kalender auf dem Handy, um die kommenden Termine in die App zu kopieren; das bleibt auf dem Handy, und an diesen Kalendern ändert sich nichts.
+- **Kalender:** um deine Termine in den Kalender des Handys einzutragen und zu ändern oder zu entfernen, was Merks dort eingetragen hat. Damit ein Termin, den du in der Kalender-App verschiebst oder umbenennst, auch in Merks umzieht, sieht Merks nach den Terminen, die es dort eingetragen oder auf deinen Wunsch übernommen hat: wenn du es öffnest, bevor es an einen erinnert und wenn Android meldet, dass sich im Kalender etwas geändert hat. Das bleibt auf dem Handy. Ist dein Kalender mit einem Konto verbunden (z. B. Google), bekommt dieses Konto die Termine wie jeden anderen Kalendereintrag. Mit „Merks als Kalender“ kommt nichts in den Kalender des Handys, außer du schaltest auch „Für andere Apps sichtbar“ ein: Dann führt Merks die Termine in einem eigenen Kalender „Merks“ auf dem Handy, unter einem Konto „Merks“ ohne Passwort und ohne Verbindung nach außen, damit andere Apps mit Kalenderzugriff sie lesen können; das bleibt auf dem Handy und verschwindet, wenn du es ausschaltest oder Merks deinstallierst. Die anderen Termine in deinen Kalendern liest Merks nur, wenn du „Termine übernehmen“ wählst, um die kommenden in die App zu kopieren; das bleibt auf dem Handy, und an diesen Kalendern ändert sich nichts.
 - **Benachrichtigungen und Wecker:** um rechtzeitig zu erinnern.
 - **Kamera:** nur, wenn du etwas fotografierst, das Merks lesen soll.
 - **Digitaler Assistent (nur, wenn du Merks dazu wählst):** Jedes Mal, wenn du die Assistenten-Geste nutzt, gibt Android Merks ein Bild des Bildschirms und eine Beschreibung der App darauf. Merks liest das Bild wie oben; die Beschreibung nutzt es nicht. Als Assistent hört Merks nicht zu.
@@ -74,7 +74,7 @@ Merks ist eine Android-App für Termine, Erinnerungen und Notizen von einem priv
 ## Sicherungen
 
 - **Sicherungsdatei:** Einstellungen → Sichern schreibt deine Einträge und Einstellungen in eine Datei an einem Ort, den du wählst. Der KI-Schlüssel kommt nicht mit. Was mit der Datei geschieht, entscheidest du.
-- **Android-Sicherung:** Android kann die Daten der App in die Sicherung des Handys aufnehmen (z. B. in dein Google-Konto), wenn das in den Einstellungen des Handys eingeschaltet ist.
+- **Android-Sicherung:** Android kann die Daten der App in die Sicherung des Handys aufnehmen (z. B. in dein Google-Konto), wenn das in den Einstellungen des Handys eingeschaltet ist. Der KI-Schlüssel kommt auch da nicht mit.
 
 ## Daten löschen
 
@@ -88,4 +88,4 @@ Merks richtet sich nicht an Kinder.
 
 Fragen: bitte als Issue unter <https://github.com/Silvertax/merks/issues>. Änderungen dieser Erklärung stehen im Verlauf dieser Datei.
 
-Stand: 19. November 2026
+Stand: 22. Dezember 2026

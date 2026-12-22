@@ -112,8 +112,10 @@ object Backup {
     /** The entries of [content] in the time zone of this phone, oldest first. */
     private fun here(content: Content): List<Entry> {
         val zone = java.time.ZoneId.systemDefault()
+        // Backups from before the zone was written say nothing about what rang already: all until they were written.
+        val rang = content.saved.takeIf { content.zone == null && it > 0 }
         return content.entries.sortedBy { it.created }.map { e ->
-            (if (content.zone == null || content.zone == zone) e else Store.moveZone(e, content.zone, zone) ?: e).copy(id = 0)
+            (if (content.zone == null || content.zone == zone) e else Store.moveZone(e, content.zone, zone) ?: e).copy(id = 0, reminded = e.reminded ?: rang)
         }
     }
 

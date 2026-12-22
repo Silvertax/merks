@@ -34,10 +34,15 @@ object Several {
         /** Parts of the day joined, a habit: "morgens und abends Tabletten", each with the hour it stands for. */
         val habit: Regex,
         val hours: Map<String, String>,
+        /** One part of the day in front of a piece: "… und nachmittags zum Friseur". */
+        val partFirst: Regex,
         val daily: String,
         val with: String,
         /** A piece that begins with its day or time. */
         val dateFirst: Regex,
+        /** The day after the one named before: "und am nächsten Tag um 3 Friseur", and how a date is written. */
+        val dayAfter: Regex,
+        val date: java.time.format.DateTimeFormatter,
     )
 
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
@@ -67,9 +72,12 @@ object Several {
             "morgens" to "um 8 Uhr", "früh" to "um 8 Uhr", "vormittags" to "um 10 Uhr", "mittags" to "um 12 Uhr",
             "nachmittags" to "um 15 Uhr", "abends" to "um 19 Uhr", "nachts" to "um 22 Uhr",
         ),
+        partFirst = re("^\\s*(?:am\\s+)?(morgens|früh|vormittags?|mittags?|nachmittags?|abends?|nachts)$R(?=\\s+\\p{L})"),
         daily = "jeden Tag ",
         with = " und ",
         dateFirst = re("^\\s*(?:um|gegen|ab|am|den|in|von|vom|\\d|heute|morgen|übermorgen|nächste[nrs]?|halb|viertel|dreiviertel|$DE_DAYS)"),
+        dayAfter = re("$L(?:am\\s+(?:nächsten|folgenden)\\s+tag|am\\s+tage?\\s+(?:darauf|danach)|tags\\s+darauf|(?:einen|1)\\s+tag\\s+(?:später|darauf|danach))$R"),
+        date = java.time.format.DateTimeFormatter.ofPattern("'am' d.M.yyyy"),
     )
     private val EN = Words(
         joint = re("\\s*[,;\\n]\\s*(?:(?:and|then|also|after\\s+that)\\s+)*|(?<=\\p{L}{3})\\.\\s+|\\s+(?:and|then|also|after\\s+that)\\s+(?:(?:then|also)\\s+)?"),
@@ -82,20 +90,26 @@ object Several {
         remind = "Remind me ",
         habit = re("$L(?:(?:every\\s+day|daily)\\s+)?(?:every\\s+|in\\s+the\\s+)?(?:mornings?|noon|afternoons?|evenings?|nights?)(?:\\s*(?:,|and|,\\s*and)\\s*(?:every\\s+|in\\s+the\\s+|at\\s+)?(?:mornings?|noon|afternoons?|evenings?|nights?))+$R"),
         hours = mapOf("morning" to "at 8 am", "noon" to "at 12 pm", "afternoon" to "at 3 pm", "evening" to "at 7 pm", "night" to "at 10 pm"),
+        partFirst = re("^\\s*(?:in\\s+the\\s+|at\\s+)(morning|noon|afternoon|evening|night)$R(?=\\s+\\p{L})"),
         daily = "every day ",
         with = " and ",
         dateFirst = re("^\\s*(?:at|on|in|by|from|the\\s+day|\\d|today|tonight|tomorrow|next|noon|half|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday)"),
+        dayAfter = re("$L(?:on\\s+)?(?:the\\s+day\\s+after(?!\\s+tomorrow)|the\\s+(?:next|following)\\s+day|(?:a|one)\\s+day\\s+later)$R"),
+        date = java.time.format.DateTimeFormatter.ofPattern("'on' MMMM d, yyyy", java.util.Locale.ENGLISH),
     )
 
     /** What [text] says: one entry, or several, in the order they were said. Never empty. */
     fun read(text: String, now: LocalDateTime, english: Boolean, monthFirst: Boolean = RuleParserEn.monthFirstHere()): List<Parsed> {
         fun one(s: String, at: LocalDateTime = now) = if (english) RuleParserEn.read(s, at, monthFirst) else RuleParser.read(s, at)
         val whole = one(text)
-        val plain = if (english) RuleParserEn.plainDates(text.trim()) else RuleParser.plainDates(text.trim())
+        val core = Wording.core(text, english).text
+        val plain = if (english) RuleParserEn.plainDates(core) else RuleParser.plainDates(core)
+        // "Erinnere mich heute Abend daran, dass ich morgen …": two days, one entry.
+        (if (english) RuleParserEn.reminded(plain, now, monthFirst) else RuleParser.reminded(plain, now))?.let { return listOf(it.parsed) }
         // When to remind belongs to all of it: "…, erinnere mich zwei Stunden vorher".
         val ahead = Ahead.take(plain, english)
         val w = if (english) EN else DE
-        val parts = parts(spread(habits(ahead?.rest ?: plain, w, ::one), w, english), w, ::one)
+        val parts = parts(daysAfter(spread(habits(ahead?.rest ?: plain, w, ::one), w, english), w, ::one), w, ::one)
         if (parts.size !in 2..MOST) return listOf(whole.parsed)
 
         fun asks(s: String) = if (english) RuleParserEn.asksToRemind(s) else RuleParser.asksToRemind(s)
@@ -189,6 +203,18 @@ object Several {
         return text.replaceRange(m.range, (if (day) "" else w.daily) + times.joinToString(w.with))
     }
 
+    /** "Morgen um 10 Zahnarzt und am nächsten Tag um 3 Friseur": the day after what was said just before, as a date. */
+    private fun daysAfter(said: String, w: Words, one: (String) -> Reading): String {
+        var text = said
+        for (n in 1..MOST) {
+            val m = w.dayAfter.find(text) ?: break
+            val before = parts(text.substring(0, m.range.first), w, one).lastOrNull { it.isNotBlank() }?.let(one) ?: break
+            val day = before.parsed.start?.takeIf { before.daySaid || before.timeSaid } ?: break
+            text = text.replaceRange(m.range, day.toLocalDate().plusDays(1).format(w.date))
+        }
+        return text
+    }
+
     /** "Am 5., 12. und 19. Januar" as three dates; "24. und 25. Dezember" too, which [together] joins again. */
     private fun spread(said: String, w: Words, english: Boolean): String = w.days.replace(
         // "Um 8, 12 und 18 Uhr": each with its own "Uhr".
@@ -213,12 +239,17 @@ object Several {
         var from = 0
         var current = ""
         var joint = ""
-        fun add(piece: String) {
-            if (piece.isBlank()) return
+        fun add(said: String) {
+            if (said.isBlank()) return
             if (current.isEmpty()) {
-                current = piece
+                current = said
                 return
             }
+            // "Morgen Vormittag Fenster putzen und nachmittags zum Friseur": another time of the same day.
+            val piece = w.partFirst.find(said)?.takeIf { (pieces.isNotEmpty() || one(current).let { it.daySaid || it.clockSaid }) && !one(said).timeSaid }?.let { m ->
+                val part = m.groupValues[1].lowercase()
+                (w.hours[part] ?: w.hours[part + "s"])?.let { said.replaceRange(m.range, it) }
+            } ?: said
             if (apart(one(current), one(piece), current, piece, joint, w)) {
                 pieces += current
                 current = piece

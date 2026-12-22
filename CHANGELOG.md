@@ -2,11 +2,41 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
-## Unreleased
+## 0.27.0
+
+Merks was gone through from end to end: speaking, typing, photos and files, reminders, the calendar, widgets and backups, on small and large screens, sideways, in large print, in the dark, in German and English.
+
+### New
+
+- **Several at once**: "Tomorrow at 10 dentist and the day after at 3 hairdresser" becomes two entries, spoken, typed or shared; so do "pills at 8 am and 6 pm" and "Mondays and Wednesdays at 7 yoga".
+- **Whole sentences** become short titles: "Remind me that I have to be at the dentist tomorrow at 10" is saved as "At the dentist", "Morgen um 16 Uhr hole ich die Kinder ab" as "Die Kinder abholen". A greeting, a "please" or "put it in my calendar" is left out. "Remind me tonight that the bins go out tomorrow" rings tonight.
+- **Timers**: "Set a timer for 10 minutes for the eggs".
+- **Ask Merks**: "What's on tomorrow?" or "When is my dentist appointment?" is answered instead of saved.
+- **Its own reminder times** for an entry: "remind me two hours before", or pick them when editing.
+- **More to change by voice**: "delete it", "it's off this week" (one date of a series), "until 5 pm", "remind me a day before". When editing by typing: the end or last day, and the last day of a series.
+- **More rhythms**: "every first Monday of the month", "the last Friday of the month", "until the end of March".
+- **Lists of birthdays**: "Photo" and "File" in the birthdays tab read a list as birthdays. With the year of birth, Merks says how old someone turns.
+- **Whole calendar files** (.ics), such as a year of refuse collections: every date comes in, one row for each name to tick or leave out at once. Before, all after the 40th date was missing.
+- **The calendar app and Merks stay together**: an appointment moved or renamed there moves here too; one deleted there is asked about.
+- **Restoring a backup** can also "Only add" what is missing.
 
 ### Changed
 
-- **Notes without symbols**: in the notes tab a note has no symbol on the left any more, nor a small one in front of its text; there it said nothing, and the text gets the whole width. Appointments and reminders keep theirs.
+- **Main screen**: deleting can be undone, and of a series a single date left out; a reminder that rang is ticked off on its card; a swipe changes the tab; sideways, the buttons stand beside the list; notes have no symbols any more, so their text gets the whole width.
+- **Days and times**: many more ways to say a day or a time ("ten past eight", "in half a year", "Easter Monday", "viertel acht"), and the half of the day that fits (the dentist at 7 is in the morning). Pills, alarms and chores ring on time instead of an hour ahead.
+- **Photos and files**: what is in Merks already is not ticked again, and two appointments at the same time are seen before saving.
+- Typed text and dates found are not lost by leaving without a question.
+- Widgets in very large print still say what comes next and when. Everything to tap has a name for screen readers.
+- The AI key stays out of Android's own backup.
+
+### Fixed
+
+- **No reminder gets lost**: those due while the phone was off, or while a battery saver had stopped Merks, are shown on the next start; one not ticked off stays in the list instead of vanishing after an hour; a notice says when the phone keeps reminders quiet.
+- On a new phone and after restoring a backup, links to the phone's calendar are checked, so nobody else's appointment is changed or deleted. A backup is restored completely or not at all.
+- Changing an appointment keeps what was added to it in the calendar app, such as a place or guests.
+- Whole days stay on their day in another time zone.
+- Speaking survives turning the phone, and works offline when the internet is gone.
+- On small phones and in large print nothing is cut off any more.
 
 ## 0.26.1
 
