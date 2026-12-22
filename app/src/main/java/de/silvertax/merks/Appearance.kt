@@ -108,7 +108,13 @@ open class MerksApp : Application() {
         super.onCreate()
         Appearance.applyNightMode(this)
         Lang.sync(this)
+        // Before anything is shown or rings: the phone may be in another time zone than last time.
+        runCatching { Store.followZone(this) }
+        lookAfter()
     }
+
+    /** In the background, so nothing waits for it. */
+    protected open fun lookAfter() = Upkeep.start(this)
 }
 
 /**

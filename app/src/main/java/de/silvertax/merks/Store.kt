@@ -16,6 +16,7 @@ import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
 import de.silvertax.merks.parse.RuleParser
 import de.silvertax.merks.parse.RuleParserEn
+import de.silvertax.merks.parse.Several
 import de.silvertax.merks.parse.SpokenChange
 import de.silvertax.merks.parse.Yearly
 import java.time.Duration
@@ -37,7 +38,7 @@ class Db(ctx: Context) {
     private val writableDatabase: SQLiteDatabase get() = helper.writableDatabase
     private val readableDatabase: SQLiteDatabase get() = helper.readableDatabase
 
-    private class Helper(app: Context) : SQLiteOpenHelper(app, "merks.db", null, 4) {
+    private class Helper(app: Context) : SQLiteOpenHelper(app, "merks.db", null, 5) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, raw TEXT, " +
@@ -46,12 +47,22 @@ class Db(ctx: Context) {
             addVersion2Columns(db)
             addVersion3Columns(db)
             addVersion4Columns(db)
+            addVersion5Columns(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             if (oldVersion < 2) addVersion2Columns(db)
             if (oldVersion < 3) addVersion3Columns(db)
             if (oldVersion < 4) addVersion4Columns(db)
+            if (oldVersion < 5) addVersion5Columns(db)
+        }
+
+        /** Reminder times of its own, when it last reminded, how it looked in the phone's calendar, dates left out. */
+        private fun addVersion5Columns(db: SQLiteDatabase) {
+            db.execSQL("ALTER TABLE entries ADD COLUMN remind TEXT")
+            db.execSQL("ALTER TABLE entries ADD COLUMN reminded INTEGER")
+            db.execSQL("ALTER TABLE entries ADD COLUMN cal_state TEXT")
+            db.execSQL("ALTER TABLE entries ADD COLUMN without TEXT")
         }
 
         /** The last day of a series (as a day count), and where an entry was taken over from. */
@@ -88,50 +99,33 @@ class Db(ctx: Context) {
         }
     }
 
-    fun insert(e: Entry): Long = writableDatabase.insert(
-        "entries", null,
-        ContentValues().apply {
-            put("kind", e.kind.name)
-            put("title", e.title)
-            put("raw", e.raw)
-            put("start", e.start)
-            put("end_", e.end)
-            put("all_day", if (e.allDay) 1 else 0)
-            put("cal_id", e.calendarEventId)
-            put("created", e.created)
-            put("done", if (e.done) 1 else 0)
-            put("snooze", e.snooze)
-            put("repeat_unit", e.repeat?.unit?.name)
-            put("repeat_every", e.repeat?.every)
-            put("repeat_until", e.repeat?.until?.toEpochDay())
-            put("note", e.note)
-            put("source", e.source)
-        },
-    )
+    private fun values(e: Entry) = ContentValues().apply {
+        put("kind", e.kind.name)
+        put("title", e.title)
+        put("raw", e.raw)
+        put("start", e.start)
+        put("end_", e.end)
+        put("all_day", if (e.allDay) 1 else 0)
+        put("cal_id", e.calendarEventId)
+        put("created", e.created)
+        put("done", if (e.done) 1 else 0)
+        put("snooze", e.snooze)
+        put("repeat_unit", e.repeat?.unit?.name)
+        put("repeat_every", e.repeat?.every)
+        put("repeat_until", e.repeat?.until?.toEpochDay())
+        put("note", e.note)
+        put("source", e.source)
+        put("remind", e.remind?.joinToString(","))
+        put("reminded", e.reminded)
+        put("cal_state", e.calendarState)
+        put("without", e.without.joinToString(",").ifEmpty { null })
+    }
+
+    fun insert(e: Entry): Long = writableDatabase.insert("entries", null, values(e))
 
     /** Writes all fields of [e] into its existing row. */
     fun replace(e: Entry) {
-        writableDatabase.update(
-            "entries",
-            ContentValues().apply {
-                put("kind", e.kind.name)
-                put("title", e.title)
-                put("raw", e.raw)
-                put("start", e.start)
-                put("end_", e.end)
-                put("all_day", if (e.allDay) 1 else 0)
-                put("cal_id", e.calendarEventId)
-                put("created", e.created)
-                put("done", if (e.done) 1 else 0)
-                put("snooze", e.snooze)
-                put("repeat_unit", e.repeat?.unit?.name)
-                put("repeat_every", e.repeat?.every)
-                put("repeat_until", e.repeat?.until?.toEpochDay())
-                put("note", e.note)
-                put("source", e.source)
-            },
-            "id=?", arrayOf(e.id.toString()),
-        )
+        writableDatabase.update("entries", values(e), "id=?", arrayOf(e.id.toString()))
     }
 
     fun delete(id: Long) {
@@ -154,6 +148,12 @@ class Db(ctx: Context) {
     fun setDone(id: Long, done: Boolean) = update(id, ContentValues().apply { put("done", if (done) 1 else 0) })
 
     fun setSnooze(id: Long, until: Long?) = update(id, ContentValues().apply { put("snooze", until) })
+
+    fun setReminded(id: Long, at: Long) = update(id, ContentValues().apply { put("reminded", at) })
+
+    /** Which entry of the phone's calendar belongs to it (none: null), and how that looked when last read. */
+    fun setCalendar(id: Long, event: Long?, state: String?) =
+        update(id, ContentValues().apply { put("cal_id", event); put("cal_state", state) })
 
     private fun update(id: Long, values: ContentValues) {
         writableDatabase.update("entries", values, "id=?", arrayOf(id.toString()))
@@ -187,10 +187,21 @@ class Db(ctx: Context) {
                     repeat = if (unit != null && every != null && every >= 1) Repeat(RepeatUnit.valueOf(unit), every, until) else null,
                     note = c.getString(col("note"))?.takeIf { it.isNotBlank() },
                     source = c.getString(col("source")),
+                    remind = c.getString(col("remind"))?.let { readRemind(it) },
+                    reminded = long("reminded"),
+                    calendarState = c.getString(col("cal_state")),
+                    without = c.getString(col("without"))?.let { readDays(it) }.orEmpty(),
                 )
             }
         }
         return out
+    }
+
+    companion object {
+        /** "120,-1": the times as numbers; "" is none at all. */
+        fun readRemind(text: String): List<Int> = text.split(',').mapNotNull { it.trim().toIntOrNull() }
+
+        fun readDays(text: String): List<Long> = text.split(',').mapNotNull { it.trim().toLongOrNull() }
     }
 }
 
@@ -234,7 +245,6 @@ object Prefs {
     fun setMixedAccents(ctx: Context, accents: Collection<String>) =
         p(ctx).edit().putString("mixed_accents", accents.joinToString(",")).apply()
 
-    /** Extra notification at 18:00 on the day before an appointment. */
     /** When appointments remind. Until chosen, what the former "evening before" switch said. */
     fun leads(ctx: Context): Set<Lead> = Lead.parse(p(ctx).getString("leads", null))
         ?: if (p(ctx).getBoolean("eve_before", true)) Lead.DEFAULT else setOf(Lead.HOUR)
@@ -253,8 +263,23 @@ object Prefs {
     fun lang(ctx: Context): String = p(ctx).getString("lang", "")!!
     fun setLang(ctx: Context, lang: String) = p(ctx).edit().putString("lang", lang).apply()
 
-    fun apiKey(ctx: Context): String = p(ctx).getString("api_key", "")!!.trim()
-    fun setApiKey(ctx: Context, key: String) = p(ctx).edit().putString("api_key", key.trim()).apply()
+    /**
+     * The key lies in a file of its own, which Android's backup in the cloud leaves out (see
+     * res/xml/backup_rules.xml); from before that, it is moved there once.
+     */
+    fun apiKey(ctx: Context): String {
+        val own = secret(ctx)
+        p(ctx).getString("api_key", null)?.let { old ->
+            if (!own.contains("api_key")) own.edit().putString("api_key", old).apply()
+            p(ctx).edit().remove("api_key").apply()
+        }
+        return own.getString("api_key", "")!!.trim()
+    }
+    fun setApiKey(ctx: Context, key: String) {
+        p(ctx).edit().remove("api_key").apply()
+        secret(ctx).edit().putString("api_key", key.trim()).apply()
+    }
+    private fun secret(ctx: Context) = ctx.getSharedPreferences("secret", Context.MODE_PRIVATE)
 
     /**
      * Stored tidied ("Sonnet 5.5" becomes "claude-sonnet-5-5"). The default is stored as empty,
@@ -355,6 +380,25 @@ object Prefs {
 
     const val MAX_PAUSE_MS = 20_000L
 
+    /**
+     * From when on missed reminders are made up for (see Scheduler.catchUp): the first start of a version
+     * that does so, else all reminders of the past weeks would ring at once after that update.
+     */
+    fun remindersSince(ctx: Context, now: Long): Long {
+        val at = p(ctx).getLong("reminders_since", 0L)
+        if (at in 1..now) return at
+        p(ctx).edit().putLong("reminders_since", now).apply()
+        return now
+    }
+
+    /** The time zone the phone was in when the entries were last looked after (see Store.followZone). */
+    fun zone(ctx: Context): String? = p(ctx).getString("zone", null)
+    fun setZone(ctx: Context, zone: String) = p(ctx).edit().putString("zone", zone).apply()
+
+    /** Until when links to appointments in the calendar of a new phone are looked for (see Links). */
+    fun searchLinks(ctx: Context): Long = p(ctx).getLong("search_links", 0L)
+    fun setSearchLinks(ctx: Context, until: Long) = p(ctx).edit().putLong("search_links", until).apply()
+
     fun askedPermissions(ctx: Context): Boolean = p(ctx).getBoolean("asked", false)
     fun setAskedPermissions(ctx: Context) = p(ctx).edit().putBoolean("asked", true).apply()
 }
@@ -375,22 +419,48 @@ object Store {
     /** The same for an appointment taken over from a calendar on the phone, with the calendar's name. */
     const val CALENDAR_MARK = "📅 "
 
-    /** Sorts the spoken text: AI when a key is set and the request works, fixed rules otherwise. */
     /** [text] read with the built-in rules only, as it is typed or spoken: quick and without the internet. */
     fun readByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now()): Parsed =
         if (Lang.isGerman(ctx)) RuleParser.parse(text, now) else RuleParserEn.parse(text, now)
+
+    /** The same, for a text that may name several appointments at once ("morgen um 10 Zahnarzt und um 12 Friseur"). */
+    fun readAllByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now()): List<Parsed> =
+        Several.read(text, now, english = !Lang.isGerman(ctx))
 
     /** "Gleichzeitig: …" when [e] overlaps another appointment with a time, else null. */
     fun overlapWarning(ctx: Context, e: Entry, all: List<Entry> = Db(ctx).all()): String? =
         Format.overlap(ctx, Plan.overlaps(e, all, ZoneId.systemDefault()))
 
-    fun sort(ctx: Context, text: String): Parsed {
+    /** The first of what [text] says, where only one thing is wanted (see [sortAll]). */
+    fun sort(ctx: Context, text: String): Parsed = sortAll(ctx, text).first()
+
+    /**
+     * Sorts the spoken text, which may name several appointments at once: with the AI when a key is set
+     * and the request works, with the built-in rules otherwise. Never empty.
+     */
+    fun sortAll(ctx: Context, text: String): List<Parsed> {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
         // A birthday the AI left single still comes back every year, as with the built-in rules.
-        askAi(ctx) { key, model -> AiParser.parse(key, model, text, now, zone) }?.parsed?.let { return Yearly.apply(it, timeSaid = !it.allDay) }
-        return if (Lang.isGerman(ctx)) RuleParser.parse(text, now) else RuleParserEn.parse(text, now)
+        askAi(ctx) { key, model -> AiParser.parse(key, model, text, now, zone) }?.all?.takeIf { it.isNotEmpty() }
+            ?.let { found -> return found.map { Yearly.apply(it, timeSaid = !it.allDay) } }
+        return readAllByRules(ctx, text, now)
     }
+
+    /**
+     * What to point out about [e] as it is saved: that its time is over already, that it cannot remind
+     * without one, or another appointment at the same time.
+     */
+    fun warning(ctx: Context, e: Entry, all: List<Entry> = Db(ctx).all(), now: Long = System.currentTimeMillis()): String? =
+        when {
+            // "Erinnere mich an …" without a day or time: said, rather than waited for in vain.
+            e.kind == Kind.NOTE -> Lang.context(ctx).getString(R.string.warn_no_time).takeIf { asksToRemind(ctx, e.raw) }
+            Plan.isOver(e, now, ZoneId.systemDefault()) -> Lang.context(ctx).getString(R.string.warn_past)
+            else -> overlapWarning(ctx, e, all)
+        }
+
+    private fun asksToRemind(ctx: Context, said: String): Boolean =
+        if (Lang.isGerman(ctx)) RuleParser.asksToRemind(said) else RuleParserEn.asksToRemind(said)
 
     /**
      * Asks the AI with the key and model from the settings, or returns null without a key. A model
@@ -425,10 +495,13 @@ object Store {
             0, p.kind, p.title, raw, start, end, p.allDay, calId, System.currentTimeMillis(),
             repeat = if (start != null) p.repeat else null,
             note = tidyNote,
+            remind = p.remind.takeIf { start != null },
+            calendarState = calId?.let { CalendarSync.stateOf(ctx, it) },
         )
         val entry = draft.copy(id = Db(ctx).insert(draft))
         Scheduler.schedule(ctx, entry)
         Glance.refresh(ctx)
+        if (calId != null) CalendarWatch.start(ctx)
         return entry
     }
 
@@ -441,43 +514,107 @@ object Store {
         val db = Db(ctx)
         val now = System.currentTimeMillis()
         fun ms(t: LocalDateTime?) = t?.atZone(zone)?.toInstant()?.toEpochMilli()
+        // As they look in the calendar now, so a change there later on is seen (see CalendarSync).
+        val states = CalendarSync.states(ctx, items.mapNotNull { (t, _) -> CalendarSync.eventOf(t.source) })
         val saved = db.batch {
             items.map { (t, calendar) ->
                 val p = t.parsed
                 val draft = Entry(
                     0, p.kind, p.title, CALENDAR_MARK + calendar, ms(p.start), ms(p.end), p.allDay, null, now,
-                    repeat = p.repeat, note = t.note, source = t.source,
+                    repeat = p.repeat, note = t.note, source = t.source, without = t.without,
+                    calendarState = states[CalendarSync.eventOf(t.source)],
                 )
                 draft.copy(id = db.insert(draft))
             }
         }
         for (e in saved) Scheduler.schedule(ctx, e)
         Glance.refresh(ctx)
+        CalendarWatch.start(ctx)
         return saved
     }
 
     fun remove(ctx: Context, e: Entry) {
         Scheduler.cancel(ctx, e.id)
+        deleteCalendarEvent(ctx, e)
         Db(ctx).delete(e.id)
-        deleteCalendarEvent(ctx, e.calendarEventId)
         Glance.refresh(ctx)
     }
 
+    /** "Undo" of [remove]: [e] as it was, in the calendar too and with its reminders. */
+    fun bringBack(ctx: Context, e: Entry): Entry {
+        val fresh = e.copy(calendarEventId = null, calendarState = e.calendarState.takeIf { e.source != null })
+        val linked = withEvent(ctx, fresh)
+        val saved = linked.copy(id = Db(ctx).insert(linked))
+        Scheduler.schedule(ctx, saved)
+        Glance.refresh(ctx)
+        return saved
+    }
+
     /**
-     * Single appointments and reminders whose time is over leave the app by themselves, done or not, so
-     * the list shows only what is still to come; so does a series after its last date. Appointments stay
-     * in the phone's calendar, if they went there: that is where the past belongs. Notes and endless series stay.
+     * Leaves out one date of the series [e], the one on [day] ("no choir this week"): the others stay, in
+     * the phone's calendar too. "Undo" is [restore] with the entry as it was.
+     */
+    fun leaveOut(ctx: Context, e: Entry, day: LocalDate): Entry {
+        val saved = e.copy(without = (e.without + day.toEpochDay()).distinct().sorted(), snooze = null)
+        cancelDate(ctx, saved, day)
+        val known = saved.copy(calendarState = saved.calendarEventId?.let { CalendarSync.stateOf(ctx, it) } ?: saved.calendarState)
+        Db(ctx).replace(known)
+        Scheduler.dismiss(ctx, e.id)
+        Scheduler.schedule(ctx, known)
+        Glance.refresh(ctx)
+        return known
+    }
+
+    /**
+     * After a journey, or any change of the phone's time zone: a whole day stays the day it was, and a
+     * reminder rings at the same time on the clock. (An appointment is at its moment, as in the calendar.)
+     * Kept as moments in time, they would otherwise slip: a birthday to the day before, in a zone further
+     * west. Returns whether the zone had changed.
+     */
+    @Synchronized
+    fun followZone(ctx: Context): Boolean {
+        val zone = ZoneId.systemDefault()
+        val before = Prefs.zone(ctx)
+        if (before == zone.id) return false
+        val old = before?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+        if (old != null) {
+            val db = Db(ctx)
+            db.batch { for (e in db.all()) moveZone(e, old, zone)?.let { db.replace(it) } }
+        }
+        Prefs.setZone(ctx, zone.id)
+        return old != null
+    }
+
+    /** [e] with the clock times it had in [from], now in [to]; null when it stays as it is. */
+    fun moveZone(e: Entry, from: ZoneId, to: ZoneId): Entry? {
+        if (e.start == null || !(e.allDay || e.kind == Kind.REMINDER)) return null
+        fun moved(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(from).toLocalDateTime().atZone(to).toInstant().toEpochMilli()
+        val after = e.copy(start = moved(e.start), end = e.end?.let { moved(it) })
+        return after.takeIf { it != e }
+    }
+
+    /**
+     * What is over leaves the app by itself, so the list shows only what is still to come: a single
+     * appointment after its time, a reminder once ticked off (or not touched for a day), a series after its
+     * last date. Appointments stay in the phone's calendar, if they went there: that is where the past
+     * belongs. Notes and endless series stay.
      */
     fun clearPast(ctx: Context, now: Long = System.currentTimeMillis()): Int {
         val db = Db(ctx)
         val zone = ZoneId.systemDefault()
         val past = db.all().filter { Plan.isPast(it, now, zone) }
-        for (e in past) {
+        if (past.isEmpty()) return 0
+        val since = Prefs.remindersSince(ctx, now)
+        val leads = Prefs.leads(ctx)
+        // A reminder that came due while the phone was off was never seen: it is shown now, and stays a while.
+        val (late, over) = past.partition { Plan.missed(it, now, leads, zone, since) != null }
+        for (e in late) Scheduler.ring(ctx, e.id, Plan.missed(e, now, leads, zone, since)!!, now)
+        for (e in over) {
             Scheduler.cancel(ctx, e.id)
             db.delete(e.id)
         }
-        if (past.isNotEmpty()) Glance.refresh(ctx)
-        return past.size
+        Glance.refresh(ctx)
+        return over.size
     }
 
     /** [e] as it is at its current date: a series at its next one, or the last one when it is over. */
@@ -486,11 +623,14 @@ object Store {
         fun local(ms: Long?) = ms?.let { LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), zone) }
         val start = e.start?.let { Plan.currentStart(e, now, zone) ?: it }
         val end = if (e.start != null && start != null) e.end?.let { it - e.start + start } else null
-        return Parsed(e.kind, e.title, local(start), local(end), e.allDay, e.repeat)
+        return Parsed(e.kind, e.title, local(start), local(end), e.allDay, e.repeat, e.remind)
     }
 
-    /** A change said by voice, done: the entry after it, and whether only its note changed. */
-    class Changed(val entry: Entry, val noteOnly: Boolean, val added: String?)
+    /**
+     * A change said by voice, done: the entry after it, and whether only its note changed. [removed]: it
+     * was to be deleted, and is; [leftOut]: one date of the series was left out, the one on that day.
+     */
+    class Changed(val entry: Entry, val noteOnly: Boolean, val added: String?, val removed: Boolean = false, val leftOut: LocalDate? = null)
 
     /**
      * Changes [old] the way [said] says: another day or time, another name, something for the note, how
@@ -515,21 +655,30 @@ object Store {
             else -> old.note
         }
         val p = r.entry
+        if (r.remove) {
+            Prefs.rememberBefore(ctx, old)
+            // "Fällt aus": of a series only its next date, the rest goes on.
+            val next = cur.start?.toLocalDate().takeIf { r.oneDate && old.repeat != null }
+            if (next != null) return Changed(leaveOut(ctx, old, next), noteOnly = false, added = null, leftOut = next)
+            remove(ctx, old)
+            return Changed(old, noteOnly = false, added = null, removed = true)
+        }
         val moved = p.kind != cur.kind || p.start != cur.start || p.end != cur.end || p.allDay != cur.allDay || p.repeat != cur.repeat
         val renamed = p.title.trim() != old.title
-        if (!moved && !renamed && note == old.note) return null
+        val reminds = p.remind != cur.remind
+        if (!moved && !renamed && !reminds && note == old.note) return null
         Prefs.rememberBefore(ctx, old)
-        if (!moved && !renamed) {
+        if (!moved && !renamed && !reminds) {
             // Only the note: the date, the alarms and everything else stay as they are.
             val saved = old.copy(note = note)
             Db(ctx).replace(saved)
-            updateCalendarDescription(ctx, saved)
+            updateCalendarDescription(ctx, saved, old.note)
             Glance.refresh(ctx)
             return Changed(saved, noteOnly = true, added = r.addNote)
         }
         val target = if (!moved) {
-            // Another name: a series keeps its first date.
-            old.copy(title = p.title.trim(), raw = old.raw + " → " + said, note = note)
+            // Another name or other reminders: a series keeps its first date.
+            old.copy(title = p.title.trim(), raw = old.raw + " → " + said, note = note, remind = p.remind)
         } else {
             old.copy(
                 kind = p.kind,
@@ -543,19 +692,25 @@ object Store {
                 created = System.currentTimeMillis(),
                 done = false,
                 snooze = null,
+                remind = p.remind.takeIf { p.start != null },
+                without = emptyList(),
             )
         }
         return Changed(rewrite(ctx, old, target), noteOnly = false, added = r.addNote)
     }
 
+    /** When something ends, as set by hand: at a time (the next day, when that is before the start), or on a last day. */
+    class Until(val time: LocalTime?, val lastDay: LocalDate?)
+
     /**
      * A change made by typing: another text and, when [day] is given, another day and time ([time] null
-     * means the whole day), and how often it comes back. The kind stays; a note that gets a date becomes
-     * an appointment. The calendar entry and the reminders follow.
+     * means the whole day), how often it comes back and when it reminds. The kind stays; a note that gets
+     * a date becomes an appointment. The calendar entry and the reminders follow. Its length stays,
+     * unless [until] says when it ends.
      */
     fun edit(
         ctx: Context, old: Entry, title: String, day: LocalDate?, time: LocalTime?, note: String? = old.note,
-        repeat: Repeat? = old.repeat,
+        repeat: Repeat? = old.repeat, remind: List<Int>? = old.remind, until: Until? = null,
     ): Entry {
         var target = old.copy(title = title.trim().ifEmpty { old.title }, note = note?.trim()?.takeIf { it.isNotEmpty() })
         if (day != null) {
@@ -565,6 +720,8 @@ object Store {
             val allDay = at == null
             val start = (if (at == null) day.atStartOfDay() else day.atTime(at)).atZone(zone).toInstant().toEpochMilli()
             val end = when {
+                old.kind == Kind.REMINDER -> null
+                until != null -> endOf(day, at, until)?.atZone(zone)?.toInstant()?.toEpochMilli()
                 old.start == null || old.end == null || old.end <= old.start || old.allDay != allDay -> null
                 // Several days stay as many days, a time span as long as it was.
                 allDay -> day.plusDays(Plan.extraDays(old, zone)).atStartOfDay(zone).toInstant().toEpochMilli().takeIf { it > start }
@@ -578,12 +735,22 @@ object Store {
                 created = System.currentTimeMillis(),
                 done = false,
                 snooze = null,
+                // Dates left out belong to the series as it was.
+                without = if (start == old.start && repeat == old.repeat) old.without else emptyList(),
             )
         }
-        // Only what has a date can come back.
-        target = target.copy(repeat = repeat.takeIf { target.start != null })
+        // Only what has a date can come back, and can remind.
+        target = target.copy(repeat = repeat.takeIf { target.start != null }, remind = remind.takeIf { target.start != null })
         return rewrite(ctx, old, target)
     }
+
+    /** The end on [day] at [at] (null: the whole day) that [until] stands for; null for none. */
+    fun endOf(day: LocalDate, at: LocalTime?, until: Until): LocalDateTime? =
+        if (at == null) {
+            until.lastDay?.takeIf { it.isAfter(day) }?.atStartOfDay()
+        } else {
+            until.time?.takeIf { it != at }?.let { (if (it.isAfter(at)) day else day.plusDays(1)).atTime(it) }
+        }
 
     /** A spoken note as it is kept: without spaces around it, starting with a capital letter. */
     fun tidyNote(text: String): String = text.trim().replaceFirstChar { it.uppercase() }
@@ -616,11 +783,9 @@ object Store {
     fun birthdayTitle(ctx: Context, name: String): String =
         if (Yearly.mentionsDay(name)) name else Lang.context(ctx).getString(R.string.birthday_of, name)
 
-    /** A birthday said in the birthdays tab ("Ronny 14. Februar"); null when no day or no name was understood. */
-    fun saveBirthday(ctx: Context, said: String): Entry? {
-        val p = asBirthday(ctx, sort(ctx, said)) ?: return null
-        return save(ctx, p, said)
-    }
+    /** Birthdays said in the birthdays tab, one or several ("Ronny 14. Februar und Mia 3. März"); empty when no day or no name was understood. */
+    fun saveBirthdays(ctx: Context, said: String): List<Entry> =
+        sortAll(ctx, said).mapNotNull { asBirthday(ctx, it) }.map { save(ctx, it, said) }
 
     /** [e], a single day, as a birthday from now on: every year, and in the birthdays tab. */
     fun makeBirthday(ctx: Context, e: Entry): Entry =
@@ -640,7 +805,7 @@ object Store {
         val note = listOfNotNull(e.note?.takeIf { it.isNotBlank() }, tidyNote(text).takeIf { it.isNotEmpty() }).joinToString("\n")
         val saved = e.copy(note = note.ifEmpty { null })
         Db(ctx).replace(saved)
-        updateCalendarDescription(ctx, saved)
+        updateCalendarDescription(ctx, saved, e.note)
         Glance.refresh(ctx)
         return saved
     }
@@ -656,21 +821,33 @@ object Store {
     /** Puts [current] back the way [before] was (the "Undo" of a change). */
     fun restore(ctx: Context, current: Entry, before: Entry): Entry = rewrite(ctx, current, before.copy(id = current.id))
 
-    /** Replaces [current] with [target] under the same id, with a fresh calendar entry and alarms. */
+    /**
+     * Replaces [current] with [target] under the same id, with fresh alarms. Its appointment in the phone's
+     * calendar is changed, not made anew: what was added there (a place, guests, a colour) stays.
+     */
     private fun rewrite(ctx: Context, current: Entry, target: Entry): Entry {
         Scheduler.cancel(ctx, current.id)
-        deleteCalendarEvent(ctx, current.calendarEventId)
-        // A copy of an appointment from the phone's calendar never goes back into it.
-        val calId = if (target.kind == Kind.APPOINTMENT && target.start != null && target.source == null) {
-            insertCalendarEvent(ctx, parsed(target), description(target.raw, target.note))
+        val same = target.copy(id = current.id, calendarEventId = current.calendarEventId, calendarState = current.calendarState)
+        val saved = if (changeEvent(ctx, current, same)) {
+            same.copy(calendarState = CalendarSync.stateOf(ctx, current.calendarEventId!!))
         } else {
-            null
+            deleteCalendarEvent(ctx, current)
+            withEvent(ctx, same.copy(calendarEventId = null, calendarState = same.calendarState.takeIf { target.source != null }))
         }
-        val saved = target.copy(id = current.id, calendarEventId = calId)
         Db(ctx).replace(saved)
         Scheduler.schedule(ctx, saved)
         Glance.refresh(ctx)
         return saved
+    }
+
+    /** [e] with an appointment of its own in the phone's calendar, when it is one that goes there. */
+    private fun withEvent(ctx: Context, e: Entry): Entry {
+        // A copy of an appointment from the phone's calendar never goes back into it.
+        if (e.kind != Kind.APPOINTMENT || e.start == null || e.source != null) return e
+        val id = insertCalendarEvent(ctx, parsed(e), description(e.raw, e.note)) ?: return e
+        val linked = e.copy(calendarEventId = id)
+        for (day in e.without) cancelDate(ctx, linked, LocalDate.ofEpochDay(day))
+        return linked.copy(calendarState = CalendarSync.stateOf(ctx, id))
     }
 
     private fun parsed(e: Entry): Parsed {
@@ -695,9 +872,9 @@ object Store {
         val db = Db(ctx)
         var n = 0
         for (e in db.all()) {
-            val id = e.calendarEventId ?: continue
-            deleteCalendarEvent(ctx, id)
-            db.replace(e.copy(calendarEventId = null))
+            if (e.calendarEventId == null) continue
+            deleteCalendarEvent(ctx, e)
+            db.setCalendar(e.id, null, null)
             n++
         }
         return n
@@ -727,7 +904,7 @@ object Store {
         val db = Db(ctx)
         val linked = db.all().filter { it.calendarEventId != null }
         val there = MerksCalendar.existing(ctx, linked.map { it.calendarEventId!! })
-        for (e in linked) if (e.calendarEventId !in there) db.replace(e.copy(calendarEventId = null))
+        for (e in linked) if (e.calendarEventId !in there) db.setCalendar(e.id, null, null)
     }
 
     /** Puts the appointments that are only in the app into the phone's calendar, as when they were entered. */
@@ -737,10 +914,12 @@ object Store {
         for (e in db.all()) {
             // What was taken over from a calendar is there already.
             if (e.kind != Kind.APPOINTMENT || e.start == null || e.calendarEventId != null || e.source != null) continue
-            val calId = insertCalendarEvent(ctx, parsed(e), description(e.raw, e.note)) ?: continue
-            db.replace(e.copy(calendarEventId = calId))
+            val linked = withEvent(ctx, e)
+            if (linked.calendarEventId == null) continue
+            db.setCalendar(e.id, linked.calendarEventId, linked.calendarState)
             n++
         }
+        if (n > 0) CalendarWatch.start(ctx)
         return n
     }
 
@@ -748,26 +927,88 @@ object Store {
     private fun description(raw: String, note: String?): String =
         listOfNotNull(note?.takeIf { it.isNotBlank() }, raw).joinToString("\n\n")
 
-    private fun updateCalendarDescription(ctx: Context, e: Entry) {
-        val id = e.calendarEventId ?: return
-        if (!hasCalendarPermission(ctx)) return
+    /** The note of [e] was [before]: what the calendar shows below its title follows. */
+    private fun updateCalendarDescription(ctx: Context, e: Entry, before: String?) {
+        val id = trusted(ctx, e) ?: return
         try {
-            ctx.contentResolver.update(
-                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id),
-                ContentValues().apply { put(CalendarContract.Events.DESCRIPTION, description(e.raw, e.note)) },
-                null, null,
-            )
+            val values = ContentValues()
+            newDescription(ctx, id, description(e.raw, before), description(e.raw, e.note))?.let { values.put(CalendarContract.Events.DESCRIPTION, it) }
+            if (values.size() > 0) ctx.contentResolver.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), values, null, null)
         } catch (ex: Exception) {
             // The calendar entry may be gone; the note is kept in the app all the same.
         }
     }
 
-    private fun deleteCalendarEvent(ctx: Context, id: Long?) {
-        if (id == null || !hasCalendarPermission(ctx)) return
+    /** The calendar's text below the title with [old], Merks's part of it, become [new]; null when it stays. */
+    private fun newDescription(ctx: Context, id: Long, old: String, new: String): String? {
+        if (old == new) return null
+        val there = ctx.contentResolver.query(
+            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), arrayOf(CalendarContract.Events.DESCRIPTION), null, null, null,
+        )?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
+        return when {
+            there.isBlank() || there == old -> new
+            // Something was added in the calendar app: only Merks's own part changes.
+            old.isNotBlank() && there.contains(old) -> there.replace(old, new)
+            else -> null
+        }
+    }
+
+    /**
+     * The number of [e]'s appointment in the phone's calendar, sure to be from this phone (see [Links]);
+     * null when it has none or the calendar is not allowed.
+     */
+    private fun trusted(ctx: Context, e: Entry): Long? {
+        if (e.calendarEventId == null || !hasCalendarPermission(ctx)) return null
+        if (Links.sure(ctx)) return e.calendarEventId
+        Links.check(ctx)
+        return Db(ctx).get(e.id)?.calendarEventId
+    }
+
+    /**
+     * Changes [old]'s appointment in the phone's calendar into [new]. False when there is none to change,
+     * or it has to be made anew: a series with dates left out, which belong to its old times.
+     */
+    private fun changeEvent(ctx: Context, old: Entry, new: Entry): Boolean {
+        if (new.kind != Kind.APPOINTMENT || new.start == null || new.source != null) return false
+        if (old.without.isNotEmpty() || new.without.isNotEmpty()) return false
+        val id = trusted(ctx, old) ?: return false
+        return try {
+            val values = eventValues(parsed(new))
+            newDescription(ctx, id, description(old.raw, old.note), description(new.raw, new.note))?.let { values.put(CalendarContract.Events.DESCRIPTION, it) }
+            ctx.contentResolver.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), values, null, null) > 0
+        } catch (ex: Exception) {
+            false
+        }
+    }
+
+    private fun deleteCalendarEvent(ctx: Context, e: Entry) {
+        val id = trusted(ctx, e) ?: return
         try {
             ctx.contentResolver.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), null, null)
         } catch (ex: Exception) {
             // Calendar entry may already be gone.
+        }
+    }
+
+    /** Takes the date on [day] out of [e]'s series in the phone's calendar, as "only this event" does there. */
+    private fun cancelDate(ctx: Context, e: Entry, day: LocalDate) {
+        val id = trusted(ctx, e) ?: e.calendarEventId?.takeIf { hasCalendarPermission(ctx) } ?: return
+        val zone = ZoneId.systemDefault()
+        val begin = if (e.allDay) {
+            day.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        } else {
+            day.atTime(java.time.Instant.ofEpochMilli(e.start ?: return).atZone(zone).toLocalTime()).atZone(zone).toInstant().toEpochMilli()
+        }
+        try {
+            ctx.contentResolver.insert(
+                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_EXCEPTION_URI, id),
+                ContentValues().apply {
+                    put(CalendarContract.Events.ORIGINAL_INSTANCE_TIME, begin)
+                    put(CalendarContract.Events.STATUS, CalendarContract.Events.STATUS_CANCELED)
+                },
+            )
+        } catch (ex: Exception) {
+            // The series stays whole in the calendar; in Merks the date is out.
         }
     }
 
@@ -788,20 +1029,29 @@ object Store {
         return null
     }
 
-    /** The rule the calendar keeps a series by; a series with a last day ends with it ([allDay]: as a date). */
-    fun rrule(r: Repeat, allDay: Boolean = false, zone: ZoneId = ZoneId.systemDefault()): String {
-        val rule = if (r.unit == RepeatUnit.WORKDAY) {
-            "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
-        } else {
-            val freq = when (r.unit) {
-                RepeatUnit.DAY -> "DAILY"
-                RepeatUnit.WEEK -> "WEEKLY"
-                RepeatUnit.MONTH -> "MONTHLY"
-                RepeatUnit.YEAR -> "YEARLY"
-                RepeatUnit.WORKDAY -> "WEEKLY"
-            }
-            if (r.every > 1) "FREQ=$freq;INTERVAL=${r.every}" else "FREQ=$freq"
+    /**
+     * The rule the calendar keeps a series by, for one beginning on [first]; a series with a last day ends
+     * with it ([allDay]: as a date).
+     */
+    fun rrule(r: Repeat, allDay: Boolean = false, zone: ZoneId = ZoneId.systemDefault(), first: LocalDate? = null): String {
+        val parts = mutableListOf<String>()
+        parts += when (r.unit) {
+            RepeatUnit.DAY -> "FREQ=DAILY"
+            RepeatUnit.WEEK, RepeatUnit.WORKDAY -> "FREQ=WEEKLY"
+            RepeatUnit.MONTH, RepeatUnit.NTH_WEEKDAY, RepeatUnit.LAST_WEEKDAY -> "FREQ=MONTHLY"
+            RepeatUnit.YEAR -> "FREQ=YEARLY"
         }
+        if (r.every > 1) parts += "INTERVAL=${r.every}"
+        val weekday = first?.dayOfWeek?.name?.take(2)
+        when {
+            r.unit == RepeatUnit.WORKDAY -> parts += "BYDAY=MO,TU,WE,TH,FR"
+            r.unit == RepeatUnit.LAST_WEEKDAY || (r.unit == RepeatUnit.NTH_WEEKDAY && first != null && Repeat.nth(first) > 4) -> parts += "BYDAY=-1$weekday"
+            r.unit == RepeatUnit.NTH_WEEKDAY && first != null -> parts += "BYDAY=${Repeat.nth(first)}$weekday"
+            // On the last day where a month is shorter, as in Merks; the calendar would leave that month out.
+            r.unit == RepeatUnit.MONTH && first?.dayOfMonth == 31 -> parts += "BYMONTHDAY=-1"
+            r.unit == RepeatUnit.YEAR && first?.monthValue == 2 && first.dayOfMonth == 29 -> parts += "BYMONTH=2;BYMONTHDAY=-1"
+        }
+        val rule = parts.joinToString(";")
         val until = r.until ?: return rule
         val end = if (allDay) {
             until.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
@@ -825,39 +1075,48 @@ object Store {
     private fun insertCalendarEvent(ctx: Context, p: Parsed, description: String): Long? {
         return try {
             val (calendar, own) = targetCalendar(ctx) ?: return null
-            val start = p.start!!
-            val values = ContentValues().apply {
+            val values = eventValues(p).apply {
                 put(CalendarContract.Events.CALENDAR_ID, calendar)
-                put(CalendarContract.Events.TITLE, p.title)
                 put(CalendarContract.Events.DESCRIPTION, description)
-                val startMillis: Long
-                val length: Duration
-                if (p.allDay) {
-                    put(CalendarContract.Events.ALL_DAY, 1)
-                    put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
-                    startMillis = start.toLocalDate().atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-                    // Several days ("vom 20. bis 23. Dezember"): the end is the last day.
-                    val days = p.end?.let { ChronoUnit.DAYS.between(start.toLocalDate(), it.toLocalDate()) + 1 } ?: 1
-                    length = Duration.ofDays(days.coerceIn(1, 366))
-                } else {
-                    val end = p.end?.takeIf { it.isAfter(start) } ?: start.plusHours(1)
-                    put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
-                    startMillis = start.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    length = Duration.between(start, end)
-                }
-                put(CalendarContract.Events.DTSTART, startMillis)
-                if (p.repeat != null) {
-                    // The calendar wants a duration instead of an end for a series.
-                    put(CalendarContract.Events.RRULE, rrule(p.repeat, p.allDay))
-                    put(CalendarContract.Events.DURATION, if (p.allDay) "P${length.toDays()}D" else "PT${length.seconds}S")
-                } else {
-                    put(CalendarContract.Events.DTEND, startMillis + length.toMillis())
-                }
             }
             val uri = if (own) MerksCalendar.asOwner(CalendarContract.Events.CONTENT_URI) else CalendarContract.Events.CONTENT_URI
             ctx.contentResolver.insert(uri, values)?.lastPathSegment?.toLongOrNull()
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /** Title, day, time, length and rhythm of [p] as the calendar keeps them; what does not apply is empty, for a change. */
+    private fun eventValues(p: Parsed): ContentValues {
+        val start = p.start!!
+        return ContentValues().apply {
+            put(CalendarContract.Events.TITLE, p.title)
+            val startMillis: Long
+            val length: Duration
+            put(CalendarContract.Events.ALL_DAY, if (p.allDay) 1 else 0)
+            if (p.allDay) {
+                put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+                startMillis = start.toLocalDate().atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+                // Several days ("vom 20. bis 23. Dezember"): the end is the last day.
+                val days = p.end?.let { ChronoUnit.DAYS.between(start.toLocalDate(), it.toLocalDate()) + 1 } ?: 1
+                length = Duration.ofDays(days.coerceIn(1, 366))
+            } else {
+                val end = p.end?.takeIf { it.isAfter(start) } ?: start.plusHours(1)
+                put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+                startMillis = start.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                length = Duration.between(start, end)
+            }
+            put(CalendarContract.Events.DTSTART, startMillis)
+            if (p.repeat != null) {
+                // The calendar wants a duration instead of an end for a series.
+                put(CalendarContract.Events.RRULE, rrule(p.repeat, p.allDay, first = start.toLocalDate()))
+                put(CalendarContract.Events.DURATION, if (p.allDay) "P${length.toDays()}D" else "PT${length.seconds}S")
+                putNull(CalendarContract.Events.DTEND)
+            } else {
+                put(CalendarContract.Events.DTEND, startMillis + length.toMillis())
+                putNull(CalendarContract.Events.RRULE)
+                putNull(CalendarContract.Events.DURATION)
+            }
         }
     }
 }
@@ -882,6 +1141,10 @@ object EntryJson {
         }
         e.note?.let { put("note", it) }
         e.source?.let { put("source", it) }
+        e.remind?.let { put("remind", it.joinToString(",")) }
+        e.reminded?.let { put("reminded", it) }
+        e.calendarState?.let { put("calendarState", it) }
+        if (e.without.isNotEmpty()) put("without", e.without.joinToString(","))
     }.toString()
 
     fun read(json: String): Entry? = try {
@@ -909,6 +1172,10 @@ object EntryJson {
             },
             note = if (o.has("note")) o.getString("note") else null,
             source = if (o.has("source")) o.getString("source") else null,
+            remind = if (o.has("remind")) Db.readRemind(o.getString("remind")) else null,
+            reminded = long("reminded"),
+            calendarState = if (o.has("calendarState")) o.getString("calendarState") else null,
+            without = if (o.has("without")) Db.readDays(o.getString("without")) else emptyList(),
         )
     } catch (e: Exception) {
         null

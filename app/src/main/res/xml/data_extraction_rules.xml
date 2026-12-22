@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12 and later: everything comes along to a new phone and into Android's backup, only the key
+    for the AI stays out of the cloud. What belongs to one phone (see Links) is not backed up anyway.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="secret.xml" />
+    </cloud-backup>
+</data-extraction-rules>

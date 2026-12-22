@@ -24,9 +24,12 @@ interface AiOutcome {
     val ok: Boolean
 }
 
-/** Outcome of an AI request: either [parsed] or an [error] to show in the settings. */
-data class AiResult(val parsed: Parsed?, override val error: AiError?, override val modelUnknown: Boolean = false) : AiOutcome {
-    override val ok get() = parsed != null
+/** Outcome of an AI request: what the memo says ([all]; one memo can name several appointments), or an [error] to show in the settings. */
+data class AiResult(val all: List<Parsed>, override val error: AiError?, override val modelUnknown: Boolean = false) : AiOutcome {
+    constructor(parsed: Parsed?, error: AiError?, modelUnknown: Boolean = false) : this(listOfNotNull(parsed), error, modelUnknown)
+
+    val parsed: Parsed? get() = all.firstOrNull()
+    override val ok get() = all.isNotEmpty()
 }
 
 /**
@@ -226,28 +229,38 @@ object AiParser {
         return try {
             val weekday = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
             val system = """
-                You sort a dictated voice memo into a calendar appointment, a reminder or a plain note.
+                You sort a dictated voice memo for a calendar app: into a calendar appointment, a reminder or a plain note.
                 Current local time: ${now.withSecond(0).withNano(0)} ($weekday), time zone ${zone.id}.
                 The memo comes from speech recognition, so expect filler words and small errors.
                 Reply with one JSON object and nothing else:
-                {"type":"appointment"|"reminder"|"note","title":string,"start":string|null,"end":string|null,"all_day":boolean,"repeat":null|{"unit":"day"|"week"|"month"|"year"|"workday","every":number}}
-                - appointment: an event at a date or time. reminder: the speaker wants to be reminded of something at a time. note: everything else, or no usable date.
+                {"type":"appointment"|"reminder"|"note","title":string,"start":string|null,"end":string|null,"all_day":boolean,"repeat":null|$REPEAT_FORM,"remind":null|[number]}
+                When the memo names several separate things, or the same thing at several times or on several weekdays, reply with {"entries":[...]}: one such object for each, complete in itself. What belongs to one thing (what to bring, who comes along) stays in one entry.
+                - appointment: an event at a date or time. reminder: the speaker wants to be reminded of something at a time, or it is something to do at that very moment (take pills, take out the rubbish, get up). note: everything else, or no usable date.
                 - title: short and clear, in the memo's language, without the date, time or repetition.
-                - start/end: local time as YYYY-MM-DDTHH:MM, resolved from relative phrases. end only if stated.
+                - start/end: local time as YYYY-MM-DDTHH:MM, resolved from relative phrases. end only if stated, also as a length ("for two hours").
                 - all_day: true when a date is given without a time (start then uses T00:00). Over several days ("from the 20th to the 23rd"), end is the last day at T00:00.
-                - repeat: only when the memo says it recurs ("every Monday" -> unit week, every 1; "every two weeks" -> unit week, every 2; "every weekday" or "Monday to Friday" -> unit workday, every 1). start is then the first occurrence.
+                $REPEAT_RULES
+                - remind: when to remind before an appointment, only when the memo says so: minutes before the start ("two hours before" -> [120], "a day before" -> [1440]), -1 for the evening before, [] for not at all; otherwise null. It stays an appointment.
                 - A birthday, wedding anniversary or name day itself, given with a date but no time, recurs yearly (unit year, every 1) even when not said; a party, present or visit for it does not.
                 - Never pick a start in the past; move it to the next matching day.
             """.trimIndent()
             val answer = call(apiKey, model, system, text)
             when {
                 answer.error != null -> AiResult(null, answer.error, answer.modelUnknown)
-                else -> fromJson(answer.reply)?.let { AiResult(it, null) } ?: AiResult(null, AiError(AiProblem.UNREADABLE))
+                else -> entriesFromJson(answer.reply).takeIf { it.isNotEmpty() }?.let { AiResult(it, null) } ?: AiResult(null, AiError(AiProblem.UNREADABLE))
             }
         } catch (e: Exception) {
             AiResult(null, AiError(AiProblem.NO_CONNECTION, detail = e.message ?: e.javaClass.simpleName))
         }
     }
+
+    private const val REPEAT_FORM = """{"unit":"day"|"week"|"month"|"year"|"workday"|"nth_weekday"|"last_weekday","every":number,"until":string|null}"""
+
+    private const val REPEAT_RULES =
+        "- repeat: only when the memo says it recurs (\"every Monday\" -> unit week, every 1; \"every two weeks\" -> unit week, every 2; " +
+            "\"every weekday\" or \"Monday to Friday\" -> unit workday, every 1; \"every first Monday of the month\" -> unit nth_weekday, every 1; " +
+            "\"every last Friday of the month\" -> unit last_weekday, every 1). start is then the first occurrence. until: the last day " +
+            "(YYYY-MM-DD) when one is said (\"until the end of March\"), else null."
 
     /** The text of the answer to [user] with [system], or what went wrong. */
     private class Answer(val reply: String, val error: AiError?, val modelUnknown: Boolean = false)
@@ -286,12 +299,14 @@ object AiParser {
                 Current local time: ${now.withSecond(0).withNano(0)} ($weekday), time zone ${zone.id}.
                 The entry now: ${entryJson(current, note)}
                 Reply with one JSON object and nothing else: the entry after the change, in the same form, with two more fields:
-                {"type":"appointment"|"reminder"|"note","title":string,"start":string|null,"end":string|null,"all_day":boolean,"repeat":null|{"unit":"day"|"week"|"month"|"year"|"workday","every":number,"until":string|null},"note_add":string|null,"note_clear":boolean}
+                {"type":"appointment"|"reminder"|"note","title":string,"start":string|null,"end":string|null,"all_day":boolean,"repeat":null|$REPEAT_FORM,"remind":null|[number],"note_add":string|null,"note_clear":boolean}
                 - Keep everything the user does not change. A new time alone keeps the day; a new day alone keeps the time and the length; "an hour later" moves start and end.
                 - title: change it only when the user gives the entry another name or says what it is now; in the user's language.
                 - note_add: words to add to the note, such as what to bring, without a leading "note"; else null. note_clear: true only when the user wants the note removed.
                 - start/end: local time as YYYY-MM-DDTHH:MM. all_day: true when there is no time (start then uses T00:00). A reminder needs a time; a note has no start.
-                - repeat: how often it comes back, null when only once; until is the last day (YYYY-MM-DD) or null.
+                - repeat: how often it comes back, null when only once; until is the last day (YYYY-MM-DD) or null. nth_weekday is the weekday of start counted in its month ("every first Monday"), last_weekday the last one.
+                - remind: minutes before the start at which to remind ("two hours before" -> [120]), -1 for the evening before, [] for not at all, null for the app's usual times.
+                - If the user wants the entry gone ("delete it", "that is cancelled"), reply {"delete":true}; if only the next date of a repeating entry falls away ("cancelled this week"), reply {"delete_next":true}.
                 - If the words are no change of this entry, reply {"unclear":true}.
             """.trimIndent()
             val answer = call(apiKey, model, system, said)
@@ -315,11 +330,12 @@ object AiParser {
             "repeat",
             p.repeat?.let { r ->
                 JSONObject()
-                    .put("unit", if (r.unit == RepeatUnit.WORKDAY) "workday" else r.unit.name.lowercase())
+                    .put("unit", r.unit.name.lowercase())
                     .put("every", r.every)
                     .put("until", r.until?.toString() ?: JSONObject.NULL)
             } ?: JSONObject.NULL,
         )
+        .put("remind", p.remind?.let { JSONArray(it) } ?: JSONObject.NULL)
         .put("note", note ?: JSONObject.NULL)
 
     /**
@@ -335,6 +351,8 @@ object AiParser {
             val o = JSONObject(reply.substring(from, to + 1))
             if (o.optBoolean("unclear")) {
                 null
+            } else if (o.optBoolean("delete") || o.optBoolean("delete_next")) {
+                SpokenChange.Result(current, remove = true, oneDate = o.optBoolean("delete_next"))
             } else {
                 val title = o.optString("title").trim().ifEmpty { current.title }
                 val kind = when (o.optString("type")) {
@@ -355,7 +373,7 @@ object AiParser {
                         if (r.until == null && kept != null && kept.unit == r.unit && kept.every == r.every) r.copy(until = kept.until) else r
                     }
                     val end = dateTime(o, "end")?.takeIf { kind == Kind.APPOINTMENT && it.isAfter(at) }
-                    Parsed(kind, title, at, end, kind == Kind.APPOINTMENT && whole, repeat)
+                    Parsed(kind, title, at, end, kind == Kind.APPOINTMENT && whole, repeat, if (o.has("remind")) remind(o) else current.remind)
                 }
                 val added = text(o, "note_add")
                 val clear = o.optBoolean("note_clear")
@@ -457,11 +475,19 @@ object AiParser {
         body.take(200)
     }
 
-    private fun fromJson(reply: String): Parsed? {
+    /** What the memo says: one entry, or several in "entries"; what cannot be read is left out. */
+    internal fun entriesFromJson(reply: String): List<Parsed> = try {
         val from = reply.indexOf('{')
         val to = reply.lastIndexOf('}')
-        if (from < 0 || to <= from) return null
         val o = JSONObject(reply.substring(from, to + 1))
+        val list = o.optJSONArray("entries")
+        if (list == null) listOfNotNull(entry(o))
+        else (0 until list.length()).mapNotNull { list.optJSONObject(it)?.let { e -> entry(e) } }.take(Several.MOST)
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private fun entry(o: JSONObject): Parsed? {
         val start = dateTime(o, "start")
         val kind = when (o.optString("type")) {
             "appointment" -> Kind.APPOINTMENT
@@ -471,7 +497,8 @@ object AiParser {
         val title = o.optString("title").trim()
         if (title.isEmpty()) return null
         if (kind == Kind.NOTE || start == null) return Parsed(Kind.NOTE, title, null, null, false)
-        return Parsed(kind, title, start, dateTime(o, "end"), kind == Kind.APPOINTMENT && o.optBoolean("all_day"), repeat(o))
+        val end = dateTime(o, "end")?.takeIf { it.isAfter(start) }
+        return Parsed(kind, title, start, end, kind == Kind.APPOINTMENT && o.optBoolean("all_day"), repeat(o), remind(o))
     }
 
     private fun repeat(o: JSONObject): Repeat? {
@@ -481,12 +508,22 @@ object AiParser {
             "week" -> RepeatUnit.WEEK
             "month" -> RepeatUnit.MONTH
             "year" -> RepeatUnit.YEAR
-            "workday", "weekday" -> return Repeat(RepeatUnit.WORKDAY, 1)
+            "workday", "weekday" -> RepeatUnit.WORKDAY
+            "nth_weekday" -> RepeatUnit.NTH_WEEKDAY
+            "last_weekday" -> RepeatUnit.LAST_WEEKDAY
             else -> return null
         }
-        val every = r.optInt("every", 1)
+        val every = if (unit == RepeatUnit.WORKDAY) 1 else r.optInt("every", 1)
         val until = text(r, "until")?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() }
         return if (every in 1..1000) Repeat(unit, every, until) else null
+    }
+
+    /** When to remind, where the answer says so: numbers of minutes, or null. */
+    private fun remind(o: JSONObject): List<Int>? {
+        val list = o.optJSONArray("remind") ?: return null
+        val times = (0 until list.length()).mapNotNull { list.optInt(it, Int.MIN_VALUE).takeIf { n -> n in Ahead.EVE..Ahead.MOST } }
+        // All of it unreadable is not "no reminder".
+        return if (times.isEmpty() && list.length() > 0) null else Ahead.sorted(times)
     }
 
     /** A text value, or null when it is missing, empty or JSON null. */

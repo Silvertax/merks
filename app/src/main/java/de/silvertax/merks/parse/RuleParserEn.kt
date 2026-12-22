@@ -203,6 +203,9 @@ object RuleParserEn {
         return monthOrdinal.replace(before) { m -> m.groupValues[1] + ordinalNumber(m.groupValues[2]) }
     }
 
+    /** Whether [text] asks to be reminded of something. */
+    fun asksToRemind(text: String): Boolean = reminderHint.containsMatchIn(text)
+
     fun parse(text: String, now: LocalDateTime, monthFirst: Boolean = monthFirstHere()): Parsed = read(text, now, monthFirst).parsed
 
     /** [parse], and whether a day and a time were said: for a change, "at 10" keeps the day it had. */

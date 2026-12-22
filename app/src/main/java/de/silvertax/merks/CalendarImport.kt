@@ -46,8 +46,8 @@ object CalendarImport {
         val own = existing.mapNotNull { it.calendarEventId }.toSet()
         val sources = existing.mapNotNull { it.source }.toSet()
         val from = Takeover.from(now, zone)
-        val events = events(cr, ids, from).filter { it.id !in own && (it.changes == null || it.changes !in own) }
-        val dates = dates(cr, ids, from, Takeover.until(now, zone))
+        val events = coming(cr, ids, from).filter { it.id !in own && (it.changes == null || it.changes !in own) }
+        val dates = dates(cr, "${Instances.CALENDAR_ID} IN (${ids.joinToString(",")})", from, Takeover.until(now, zone))
         val untitled = Lang.context(ctx).getString(R.string.untitled_appointment)
         val taken = Takeover.plan(events, dates, now, zone, untitled).filter { !Takeover.isThere(it, existing, sources, zone) }
         return Found(calendars, taken)
@@ -78,31 +78,51 @@ object CalendarImport {
         return out
     }
 
-    private fun events(cr: ContentResolver, calendars: List<Long>, from: Long): List<CalEvent> {
+    /** The names of the calendars on the phone. */
+    fun names(cr: ContentResolver): Map<Long, String> = calendars(cr).associate { it.id to it.name }
+
+    /** Series that still go on, and what ends today or later; the years before stay where they are. */
+    private fun coming(cr: ContentResolver, calendars: List<Long>, from: Long): List<CalEvent> = events(
+        cr,
+        "${Events.CALENDAR_ID} IN (${calendars.joinToString(",")}) AND ${Events.DELETED}=0 AND (" +
+            "(${Events.RRULE} IS NOT NULL AND (${Events.LAST_DATE} IS NULL OR ${Events.LAST_DATE}>=?)) OR " +
+            "${Events.DTEND}>=? OR ${Events.DTSTART}>=?)",
+        arrayOf(from.toString(), from.toString(), (from - 24 * 60 * 60 * 1000L).toString()),
+    )
+
+    /** The events with these numbers that are still there. */
+    fun byId(cr: ContentResolver, ids: Collection<Long>): Map<Long, CalEvent> = ids.distinct().chunked(500)
+        .flatMap { part -> events(cr, "${Events._ID} IN (${part.joinToString(",")}) AND ${Events.DELETED}=0", null) }
+        .associateBy { it.id }
+
+    /** Single dates of the series [ids] that were moved, renamed or left out in the calendar. */
+    fun exceptions(cr: ContentResolver, ids: Collection<Long>): List<CalEvent> = ids.distinct().chunked(500)
+        .flatMap { part -> events(cr, "${Events.ORIGINAL_ID} IN (${part.joinToString(",")}) AND ${Events.DELETED}=0", null) }
+
+    fun events(cr: ContentResolver, where: String, args: Array<String>?): List<CalEvent> {
         val cols = arrayOf(
             Events._ID, Events.CALENDAR_ID, Events.TITLE, Events.DTSTART, Events.DTEND, Events.DURATION, Events.ALL_DAY,
             Events.RRULE, Events.LAST_DATE, Events.ORIGINAL_ID, Events.STATUS, Events.EVENT_LOCATION, Events.DESCRIPTION,
+            Events.ORIGINAL_INSTANCE_TIME,
         )
-        // Series that still go on, and what ends today or later; the years before stay where they are.
-        val where = "${Events.CALENDAR_ID} IN (${calendars.joinToString(",")}) AND ${Events.DELETED}=0 AND (" +
-            "(${Events.RRULE} IS NOT NULL AND (${Events.LAST_DATE} IS NULL OR ${Events.LAST_DATE}>=?)) OR " +
-            "${Events.DTEND}>=? OR ${Events.DTSTART}>=?)"
-        val args = arrayOf(from.toString(), from.toString(), (from - 24 * 60 * 60 * 1000L).toString())
         val out = ArrayList<CalEvent>()
         cr.query(Events.CONTENT_URI, cols, where, args, null)?.use { c ->
             fun long(i: Int): Long? = if (c.isNull(i)) null else c.getLong(i)
             while (c.moveToNext()) {
+                val changesAt = long(13)
                 out += CalEvent(
                     id = c.getLong(0),
                     calendar = c.getLong(1),
                     title = c.getString(2).orEmpty(),
-                    start = long(3) ?: continue,
+                    // A date left out may come without a start of its own.
+                    start = long(3) ?: changesAt ?: continue,
                     end = long(4),
                     duration = c.getString(5),
                     allDay = c.getInt(6) == 1,
-                    rule = c.getString(7),
+                    rule = c.getString(7)?.takeIf { it.isNotBlank() },
                     lastDate = long(8),
                     changes = long(9),
+                    changesAt = changesAt,
                     cancelled = long(10) == Events.STATUS_CANCELED.toLong(),
                     place = c.getString(11).orEmpty(),
                     details = c.getString(12).orEmpty(),
@@ -112,14 +132,13 @@ object CalendarImport {
         return out
     }
 
-    /** The dates the calendar works out for its series between [from] and [until]. */
-    private fun dates(cr: ContentResolver, calendars: List<Long>, from: Long, until: Long): List<CalDate> {
+    /** The dates the calendar works out between [from] and [until] for what [where] picks. */
+    fun dates(cr: ContentResolver, where: String, from: Long, until: Long): List<CalDate> {
         val uri = Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, from)
             ContentUris.appendId(it, until)
         }.build()
         val cols = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.END)
-        val where = "${Instances.CALENDAR_ID} IN (${calendars.joinToString(",")})"
         val out = ArrayList<CalDate>()
         cr.query(uri, cols, where, null, null)?.use { c ->
             while (c.moveToNext()) out += CalDate(c.getLong(0), c.getLong(1), c.getLong(2))

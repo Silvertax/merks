@@ -1,5 +1,6 @@
 package de.silvertax.merks
 
+import de.silvertax.merks.parse.Ahead
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
@@ -29,6 +30,17 @@ data class Entry(
      * entry is a copy: Merks never writes it back into the calendar it came from.
      */
     val source: String? = null,
+    /**
+     * When it reminds, where that was said or chosen for this one ("two hours before"): minutes before
+     * its start, or [Ahead.EVE] for the evening before; empty for not at all. Null: as the settings say.
+     */
+    val remind: List<Int>? = null,
+    /** When a reminder of it was last shown, so one that came due while the phone was off can be made up for. */
+    val reminded: Long? = null,
+    /** How it looked in the phone's calendar when Merks last read it there, to see what was changed (see CalendarSync). */
+    val calendarState: String? = null,
+    /** Dates of a series that are left out ("no yoga this Monday"), as day counts (LocalDate.toEpochDay). */
+    val without: List<Long> = emptyList(),
 )
 
 /**
@@ -48,6 +60,9 @@ enum class Lead(val minutes: Long) {
     MIN_15(15),
     START(0),
     ;
+
+    /** The same as a number, as an entry with times of its own keeps them. */
+    val code: Int get() = if (this == EVE) Ahead.EVE else minutes.toInt()
 
     companion object {
         /** What it was before there was a choice: the evening before, and an hour ahead. */
@@ -83,11 +98,13 @@ object Plan {
                     RepeatUnit.MONTH -> base.plusMonths(n)
                     RepeatUnit.YEAR -> base.plusYears(n)
                     RepeatUnit.WORKDAY -> base.plusDays(n)
+                    RepeatUnit.NTH_WEEKDAY, RepeatUnit.LAST_WEEKDAY -> base.with(r.dayInMonth(base.toLocalDate(), n))
                 }
             }
         }
-        val until = r.until ?: return all
-        return all.takeWhile { !it.toLocalDate().isAfter(until) }
+        val until = r.until
+        val some = if (until == null) all else all.takeWhile { !it.toLocalDate().isAfter(until) }
+        return if (e.without.isEmpty()) some else some.filter { it.toLocalDate().toEpochDay() !in e.without }
     }
 
     /** How many days before it a birthday shows among the appointments; until then only on its own tab. */
@@ -116,7 +133,8 @@ object Plan {
     fun inAgenda(e: Entry, now: Long, zone: ZoneId): Boolean {
         if (e.start == null) return false
         if (!isBirthday(e)) return true
-        val next = upcoming(e, now, zone)?.start ?: return false
+        // A birthday reminder that rang and is still open counts with its date.
+        val next = upcoming(e, now, zone)?.start ?: currentStart(e, now, zone) ?: return false
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         return !Instant.ofEpochMilli(next).atZone(zone).toLocalDate().isAfter(today.plusDays(BIRTHDAY_DAYS))
     }
@@ -124,30 +142,38 @@ object Plan {
     /** The starts of [e] in order, its first date included: one for a single date, more for a series. */
     fun starts(e: Entry, zone: ZoneId): Sequence<Long> = occurrences(e, zone).map { it.toInstant().toEpochMilli() }
 
-    /** Notification times for one occurrence of an appointment, with the chosen [leads]; a reminder rings on time. */
+    /**
+     * Notification times for one occurrence of an appointment: at its own times when it has any (see
+     * [Entry.remind]), else with the chosen [leads]. A reminder rings on time.
+     */
     private fun alerts(e: Entry, occ: ZonedDateTime, leads: Set<Lead>): List<Long> {
         val at = occ.toInstant().toEpochMilli()
         if (e.kind == Kind.NOTE) return emptyList()
         if (e.kind == Kind.REMINDER) return listOf(at)
-        if (leads.isEmpty()) return emptyList()
+        val chosen = e.remind ?: leads.map { it.code }
+        if (chosen.isEmpty()) return emptyList()
         val day = occ.toLocalDate()
         fun morning(d: LocalDate, hour: Int = 8) = d.atTime(hour, 0).atZone(occ.zone).toInstant().toEpochMilli()
-        val times = leads.map { lead ->
+        // What comes every day is not announced a day ahead: that would ring every day for the next one.
+        val useful = if (e.remind == null && isDaily(e.repeat)) chosen.filter { it in 0 until Ahead.DAY } else chosen
+        val times = useful.map { ahead ->
+            val days = if (ahead > 0 && ahead % Ahead.DAY == 0) (ahead / Ahead.DAY).toLong() else 0L
             when {
-                lead == Lead.EVE -> morning(day.minusDays(1), 18)
-                e.allDay && lead == Lead.WEEK -> morning(day.minusWeeks(1))
-                e.allDay && lead == Lead.DAY -> morning(day.minusDays(1))
-                e.allDay -> morning(day)
+                ahead == Ahead.EVE -> morning(day.minusDays(1), 18)
+                e.allDay -> morning(day.minusDays((ahead / Ahead.DAY).toLong()))
                 // By the clock on the wall, also across a change to or from summer time.
-                lead == Lead.WEEK -> occ.minusWeeks(1).toInstant().toEpochMilli()
-                lead == Lead.DAY -> occ.minusDays(1).toInstant().toEpochMilli()
-                else -> at - lead.minutes * MINUTE
+                days > 0 -> occ.minusDays(days).toInstant().toEpochMilli()
+                else -> at - ahead * MINUTE
             }
         }.distinct()
         // Entered at short notice: what would have been before that is left out, and when nothing is
-        // left, a quarter of an hour ahead (a whole day: its morning).
-        return times.filter { it > e.created }.ifEmpty { listOf(if (e.allDay) morning(day) else at - HOUR / 4) }
+        // left, a quarter of an hour ahead, or when it starts (a whole day: its morning).
+        return times.filter { it > e.created }.ifEmpty {
+            listOf(if (e.allDay) morning(day) else (at - HOUR / 4).let { if (it > e.created) it else at })
+        }
     }
+
+    private fun isDaily(r: Repeat?) = r != null && (r.unit == RepeatUnit.WORKDAY || (r.unit == RepeatUnit.DAY && r.every == 1))
 
     /** The next moment to notify, or null when nothing is left. */
     fun nextTrigger(e: Entry, now: Long, leads: Set<Lead>, zone: ZoneId): Long? {
@@ -158,6 +184,28 @@ object Plan {
             return if (snooze != null && snooze < next) snooze else next
         }
         return snooze
+    }
+
+    /** How long ago a reminder may have come due and still be made up for; one of a series only for half a day. */
+    private const val MISSED_FOR = 7 * 24 * HOUR
+    private const val MISSED_IN_SERIES = 12 * HOUR
+
+    /**
+     * When a reminder of [e] came due that was never shown, because the phone was off or the app was
+     * stopped: the last one after [since] that still matters. Not for an appointment that is over.
+     */
+    fun missed(e: Entry, now: Long, leads: Set<Lead>, zone: ZoneId, since: Long): Long? {
+        if (e.done || e.kind == Kind.NOTE || e.start == null) return null
+        // A clock set back since then must not hide what comes due now.
+        val after = maxOf(since, e.created, e.reminded?.takeIf { it <= now } ?: Long.MIN_VALUE)
+        var found = e.snooze?.takeIf { it in after + 1..now }
+        for (occ in occurrences(e, zone)) {
+            val due = alerts(e, occ, leads).filter { it <= now }
+            if (due.isEmpty()) break
+            if (e.kind == Kind.APPOINTMENT && over(e, occ) <= now) continue
+            due.filter { it > after }.maxOrNull()?.let { if (it > (found ?: Long.MIN_VALUE)) found = it }
+        }
+        return found?.takeIf { now - it <= if (e.repeat != null && e.kind == Kind.REMINDER) MISSED_IN_SERIES else MISSED_FOR }
     }
 
     /** One thing coming up: the entry and the start of the occurrence that counts. */
@@ -184,19 +232,39 @@ object Plan {
         }
     }
 
-    /** How long a reminder stays in the list after its time, so one that just rang can still be found. */
+    /** How long a reminder that was ticked off stays in the list after its time, in case it was ticked by mistake. */
     const val REMINDER_GRACE = 60 * 60 * 1000L
 
+    /** A reminder that is not ticked off stays to the end of the day it rang on, and at least this long. */
+    private const val OPEN_FOR = 12 * HOUR
+
+    /** Until when an occurrence stays in the list although its time is over. */
+    private fun keptUntil(e: Entry, occ: ZonedDateTime): Long {
+        fun endOfDay(ms: Long) = Instant.ofEpochMilli(ms).atZone(occ.zone).toLocalDate().plusDays(1).atStartOfDay(occ.zone).toInstant().toEpochMilli()
+        val at = over(e, occ)
+        if (e.done) return if (e.kind == Kind.REMINDER) at + REMINDER_GRACE else at
+        if (e.kind == Kind.REMINDER) {
+            // From when it rang: later than its time when it was put off, made up for, or entered late.
+            val rang = maxOf(at, e.created, e.reminded ?: at)
+            return maxOf(endOfDay(rang), rang + OPEN_FOR)
+        }
+        // Entered with a time that was over already: seen on that day, rather than gone without a word.
+        return if (e.created >= at) endOfDay(e.created) else at
+    }
+
     /**
-     * Whether [e] belongs to the past: a single appointment or reminder whose time is over (a reminder
-     * one hour after it rang), done or not, or a series past its last date. Notes and endless series never are.
+     * Whether [e] belongs to the past: a single appointment whose time is over, a reminder ticked off, or
+     * not touched for a day (see [keptUntil]), or a series past its last date. Notes and endless series never are.
      */
     fun isPast(e: Entry, now: Long, zone: ZoneId): Boolean {
         if (e.start == null || e.kind == Kind.NOTE || (e.repeat != null && e.repeat.until == null)) return false
-        val t = if (e.kind == Kind.REMINDER) now - REMINDER_GRACE else now
-        if ((e.snooze ?: Long.MIN_VALUE) > t) return false
-        return occurrences(e, zone).none { over(e, it) > t }
+        if ((e.snooze ?: Long.MIN_VALUE) > now) return false
+        return occurrences(e, zone).none { keptUntil(e, it) > now }
     }
+
+    /** Whether the time of [e] is over although it is not ticked off: a reminder that rang, or something entered too late. */
+    fun isOver(e: Entry, now: Long, zone: ZoneId): Boolean =
+        !e.done && e.kind != Kind.NOTE && e.start != null && upcoming(e, now, zone) == null
 
     /** The occurrence of [e] that is next or still going on at [now], or null. Notes and done entries have none. */
     fun upcoming(e: Entry, now: Long, zone: ZoneId): Upcoming? {
@@ -249,8 +317,8 @@ object Plan {
         return next
     }
 
-    /** The parts of the list, in their order: what is going on today, tomorrow, ..., notes, ticked off. */
-    enum class Section { TODAY, TOMORROW, THIS_WEEK, NEXT_WEEK, LATER, NOTES, DONE }
+    /** The parts of the list, in their order: what rang and is still open, what is going on today, tomorrow, ... */
+    enum class Section { OPEN, OVER, TODAY, TOMORROW, THIS_WEEK, NEXT_WEEK, LATER, NOTES, DONE }
 
     /**
      * Where an entry goes in the list. [start] is the date shown for it; something that began before
@@ -259,6 +327,7 @@ object Plan {
     fun section(e: Entry, start: Long?, now: Long, zone: ZoneId, firstDay: java.time.DayOfWeek): Section {
         if (e.done) return Section.DONE
         if (start == null) return Section.NOTES
+        if (isOver(e, now, zone)) return if (e.kind == Kind.REMINDER) Section.OPEN else Section.OVER
         val day = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val week = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(firstDay))

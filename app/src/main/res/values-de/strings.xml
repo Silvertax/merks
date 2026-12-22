@@ -21,8 +21,15 @@
     <string name="undo">Rückgängig</string>
     <string name="undone">Wieder gelöscht</string>
     <string name="undone_change">Alte Zeit wiederhergestellt</string>
+    <string name="undone_delete">Wieder da</string>
     <string name="change">Ändern</string>
     <string name="changed_label">Geändert</string>
+    <plurals name="saved_several">
+        <item quantity="one">%1$d Eintrag gespeichert</item>
+        <item quantity="other">%1$d Einträge gespeichert</item>
+    </plurals>
+    <string name="removed_label">Gelöscht</string>
+    <string name="left_out_label">Fällt einmal aus</string>
     <string name="edit_voice">Per Sprache ändern</string>
     <string name="edit_hint">Was ändert sich bei „%1$s“? Z. B. „Freitag um 10“, „Heißt Fenster putzen“ oder „Notiz: Eimer mitnehmen“</string>
     <string name="err_no_change">Daraus konnte ich keine Änderung machen.</string>
@@ -53,6 +60,9 @@
     <string name="hint_silence">Vom Mikrofon kam kein Ton. Ist es gesperrt, oder nutzt es gerade eine andere App?</string>
     <string name="err_network">Die Spracherkennung braucht gerade Internet.</string>
     <string name="err_mic">Ohne Mikrofon-Erlaubnis kann ich nicht zuhören.</string>
+    <string name="err_mic_settings">Erlaube Merks das Mikrofon in den Einstellungen des Handys unter „Berechtigungen“.</string>
+    <string name="open_phone_settings">Einstellungen öffnen</string>
+    <string name="allow">Erlauben</string>
     <string name="err_no_recognizer">Auf diesem Handy ist keine Spracherkennung eingerichtet.</string>
     <string name="err_generic">Die Spracherkennung hat nicht geklappt (Fehler %1$d).</string>
     <string name="err_not_ready">Die Spracherkennung war gerade nicht bereit. Bitte noch einmal versuchen.</string>
@@ -93,6 +103,7 @@
 
     <string name="channel_name">Erinnerungen</string>
     <string name="notif_reminder">Daran wolltest du erinnert werden.</string>
+    <string name="notif_reminder_late">Verpasst: %1$s</string>
 
     <string name="channel_confirm">Bestätigungen</string>
     <string name="update_text">Version %1$s ist verfügbar.</string>
@@ -188,6 +199,7 @@
 
     <string name="due_today">Heute</string>
     <string name="due_tomorrow">Morgen</string>
+    <string name="due_yesterday">Gestern</string>
     <string name="until_day">bis %1$s</string>
     <string name="due_at">%1$s um %2$s</string>
 
@@ -200,6 +212,13 @@
     <string name="repeat_every_months">alle %1$d Monate</string>
     <string name="repeat_every_years">alle %1$d Jahre</string>
     <string name="repeat_workdays">werktags (Mo–Fr)</string>
+    <string name="repeat_nth">jeden %1$s %2$s im Monat</string>
+    <string name="repeat_nth_some">alle %3$d Monate am %1$s %2$s</string>
+    <string name="nth_1">ersten</string>
+    <string name="nth_2">zweiten</string>
+    <string name="nth_3">dritten</string>
+    <string name="nth_4">vierten</string>
+    <string name="nth_last">letzten</string>
     <string name="repeat_until">%1$s bis %2$s</string>
 
     <string name="ai_err_bad_name">Ungültiger Modellname.</string>
@@ -291,7 +310,26 @@
     <string name="lead_min_30">30 Minuten vorher</string>
     <string name="lead_min_15">15 Minuten vorher</string>
     <string name="lead_start">zu Beginn</string>
+    <string name="lead_90">1½ Stunden vorher</string>
+    <plurals name="lead_minutes">
+        <item quantity="one">%1$d Minute vorher</item>
+        <item quantity="other">%1$d Minuten vorher</item>
+    </plurals>
+    <plurals name="lead_hours">
+        <item quantity="one">%1$d Stunde vorher</item>
+        <item quantity="other">%1$d Stunden vorher</item>
+    </plurals>
+    <plurals name="lead_days">
+        <item quantity="one">%1$d Tag vorher</item>
+        <item quantity="other">%1$d Tage vorher</item>
+    </plurals>
+    <plurals name="lead_weeks">
+        <item quantity="one">%1$d Woche vorher</item>
+        <item quantity="other">%1$d Wochen vorher</item>
+    </plurals>
     <string name="leads_none">Keine Erinnerung</string>
+    <string name="reminds">Erinnert %1$s</string>
+    <string name="reminds_not">Erinnert nicht</string>
     <string name="own_calendar_leave_title">Aus dem Kalender nehmen?</string>
     <string name="own_calendar_leave_yes">Aus dem Kalender nehmen</string>
     <string name="own_calendar_leave_no">Im Kalender lassen</string>
@@ -362,6 +400,8 @@
     <string name="photo_no_picker">Keine App zum Auswählen von Dateien gefunden.</string>
     <string name="read_from_file">Aus Datei oder Nachricht übernommen: „%1$s“</string>
     <string name="section_today">Heute</string>
+    <string name="section_open">Noch offen</string>
+    <string name="section_over">Schon vorbei</string>
     <string name="section_tomorrow">Morgen</string>
     <string name="section_this_week">Diese Woche</string>
     <string name="section_next_week">Nächste Woche</string>
@@ -412,6 +452,8 @@
     <string name="countdown_minutes">in %1$d Min.</string>
     <string name="countdown_hours">in %1$d Std.</string>
     <string name="overlap">Gleichzeitig: „%1$s“ um %2$s</string>
+    <string name="warn_past">Dieser Zeitpunkt ist schon vorbei.</string>
+    <string name="warn_no_time">Ohne Tag und Uhrzeit kann Merks nicht erinnern.</string>
     <plurals name="countdown_days">
         <item quantity="one">in %1$d Tag</item>
         <item quantity="other">in %1$d Tagen</item>
@@ -420,6 +462,8 @@
     <string name="understood">Verstanden: %1$s</string>
     <string name="understood_note">Notiz: %1$s</string>
     <string name="understood_no_note">Notiz entfernen</string>
+    <string name="understood_delete">wird gelöscht</string>
+    <string name="understood_left_out">nächster Termin fällt aus</string>
     <string name="write_as_text">Als Text lassen</string>
     <string name="write_read_again">Tag und Uhrzeit aus dem Text lesen</string>
     <string name="tile_speak_long">Merks: Sprechen</string>

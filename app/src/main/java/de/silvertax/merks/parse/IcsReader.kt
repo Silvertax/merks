@@ -199,6 +199,17 @@ object IcsReader {
         val every = rule["INTERVAL"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1
         val days = rule["BYDAY"]?.split(',')?.mapNotNull { weekday(it) }?.distinct()?.sorted().orEmpty()
         val finite = rule.containsKey("COUNT") || rule.containsKey("UNTIL")
+        // "2TU", "-1FR": every second Tuesday, every last Friday of the month.
+        val nth = if (unit == RepeatUnit.MONTH) nthWeekday(rule, e.start.toLocalDate()) else null
+        if (nth != null) {
+            val starts = generateSequence(0L) { it + 1 }.take(800)
+                .map { nth.copy(every = every).dayInMonth(e.start.toLocalDate(), it * every).atTime(e.start.toLocalTime()) }
+            val until = rule["UNTIL"]?.let { untilOf(it) }
+            val count = rule["COUNT"]?.toIntOrNull()
+            val left = starts.take(count ?: Int.MAX_VALUE).takeWhile { until == null || !it.isAfter(until) }.filterNot { over(e, it, now) }
+            if (!finite) return listOfNotNull(left.firstOrNull()?.let { date(e, it).copy(repeat = Repeat(nth.unit, every)) })
+            return left.take(PhotoReader.MAX_DATES).map { date(e, it) }.toList()
+        }
         if (!finite) {
             // As a series in Merks, when Merks can repeat it that way: from the next date on.
             val repeat = when {
@@ -219,6 +230,18 @@ object IcsReader {
             .take(PhotoReader.MAX_DATES)
             .map { date(e, it) }
             .toList()
+    }
+
+    /** The weekday of the month a monthly [rule] names, when [first] is such a day; its unit is what counts. */
+    private fun nthWeekday(rule: Map<String, String>, first: LocalDate): Repeat? {
+        val m = Regex("([+-]?\\d)?([A-Z]{2})").matchEntire(rule["BYDAY"]?.trim()?.uppercase() ?: return null) ?: return null
+        val n = m.groupValues[1].ifEmpty { rule["BYSETPOS"].orEmpty() }.toIntOrNull() ?: return null
+        if (weekday(m.groupValues[2]) != first.dayOfWeek) return null
+        return when {
+            n == -1 && first.plusDays(7).month != first.month -> Repeat(RepeatUnit.LAST_WEEKDAY, 1)
+            n in 1..4 && n == Repeat.nth(first) -> Repeat(RepeatUnit.NTH_WEEKDAY, 1)
+            else -> null
+        }
     }
 
     private val WORKDAYS = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)

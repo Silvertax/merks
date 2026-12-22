@@ -31,6 +31,9 @@ class RecordActivity : MerksActivity() {
     private var recognizer: SpeechRecognizer? = null
     private var saved: Entry? = null
 
+    /** What was saved, when one recording named several appointments; "Undo" takes them all back. */
+    private var savedAll: List<Entry> = emptyList()
+
     /** The entry that is changed, or null when something new is spoken. */
     private var changing: Entry? = null
 
@@ -45,6 +48,7 @@ class RecordActivity : MerksActivity() {
 
     /** The last result was a change (or a note), so "Undo" puts the old version back instead of deleting. */
     private var savedWasChange = false
+    private var savedWasRemoved = false
     private var compact = false
     private val handler = Handler(Looper.getMainLooper())
 
@@ -101,23 +105,9 @@ class RecordActivity : MerksActivity() {
             listen()
         }
         stop.setOnClickListener { stopSpeaking() }
-        retry.setOnClickListener { listen() }
+        retry.setOnClickListener { if (microphoneAllowed()) listen() else askForMicrophone() }
         done.setOnClickListener { finish() }
-        undo.setOnClickListener {
-            val e = saved
-            val before = if (savedWasChange && e != null) Prefs.takeBefore(this, e.id) else null
-            when {
-                e != null && before != null -> {
-                    Store.restore(this, e, before)
-                    Toast.makeText(this, R.string.undone_change, Toast.LENGTH_SHORT).show()
-                }
-                e != null -> {
-                    Store.remove(this, e)
-                    Toast.makeText(this, R.string.undone, Toast.LENGTH_SHORT).show()
-                }
-            }
-            finish()
-        }
+        undo.setOnClickListener { takeBack() }
 
         start(intent)
     }
@@ -128,8 +118,30 @@ class RecordActivity : MerksActivity() {
         start(intent)
     }
 
+    /** "Undo": what was saved goes again, a change or a deletion is reversed. */
+    private fun takeBack() {
+        val e = saved
+        val before = if (savedWasChange && e != null) Prefs.takeBefore(this, e.id) else null
+        when {
+            before != null && savedWasRemoved -> {
+                Store.bringBack(this, before)
+                Toast.makeText(this, R.string.undone_delete, Toast.LENGTH_SHORT).show()
+            }
+            e != null && before != null -> {
+                Store.restore(this, e, before)
+                Toast.makeText(this, R.string.undone_change, Toast.LENGTH_SHORT).show()
+            }
+            savedAll.isNotEmpty() -> {
+                savedAll.forEach { Store.remove(this, it) }
+                Toast.makeText(this, R.string.undone, Toast.LENGTH_SHORT).show()
+            }
+        }
+        finish()
+    }
+
     private fun start(intent: Intent) {
         saved = null
+        savedAll = emptyList()
         val db = Db(this)
         val changeId = intent.getLongExtra(EXTRA_CHANGE, -1L)
         val noteId = intent.getLongExtra(EXTRA_NOTE, -1L)
@@ -146,16 +158,53 @@ class RecordActivity : MerksActivity() {
             show(done)
             return
         }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            listen()
-        } else {
+        if (microphoneAllowed()) listen() else askForMicrophone()
+    }
+
+    private fun microphoneAllowed() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    // Android no longer asks after two refusals: then only the phone's settings help.
+    private var micRefused = false
+
+    /** Back from the phone's settings, or from Android's question. */
+    private var askedForMic = false
+
+    private fun askForMicrophone() {
+        askedForMic = true
+        if (!micRefused) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            return
+        }
+        try {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)),
+            )
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.err_mic, Toast.LENGTH_LONG).show()
         }
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) listen() else fail(getString(R.string.err_mic))
+        // Interrupted (another app came in front): no answer yet, asked again when this is back.
+        if (results.isEmpty()) return
+        if (results.first() == PackageManager.PERMISSION_GRANTED) {
+            askedForMic = false
+            listen()
+            return
+        }
+        micRefused = !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        fail(getString(R.string.err_mic), if (micRefused) getString(R.string.err_mic_settings) else "")
+        (retry as TextView).setText(if (micRefused) R.string.open_phone_settings else R.string.allow)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Allowed meanwhile in the phone's settings: straight on.
+        if (askedForMic && ended && microphoneAllowed()) {
+            askedForMic = false
+            listen()
+        }
     }
 
     private fun show(vararg visible: View) {
@@ -170,6 +219,9 @@ class RecordActivity : MerksActivity() {
 
     // Set after the recogniser refused the language once; then it listens in its own default.
     private var plainLanguage = false
+
+    // Set after it could not reach the internet: from then on with what is on the phone, if anything is.
+    private var offline = false
 
     // Whether any sound arrived in this attempt. Without it, "nothing understood" would be the wrong
     // message: the microphone was busy, muted or blocked, and speaking louder does not help.
@@ -243,6 +295,7 @@ class RecordActivity : MerksActivity() {
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         // Listen in the app's language, which is the one people speak to it.
         .apply { if (!plainLanguage) putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechTag()) }
+        .apply { if (offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true) }
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         // Asked for, though not every recogniser honours it; listening on after a pause does the rest.
         .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
@@ -262,6 +315,11 @@ class RecordActivity : MerksActivity() {
         restarts = 0
         waitsForTap = Prefs.waitsForTap(this)
         micWasBusy = otherAppRecords()
+        (retry as TextView).setText(R.string.retry)
+        // A pause to think can be longer than the display stays on; dark, the phone would stop listening.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // A tap beside the small sheet closes it, but not while someone is speaking: the words would be lost.
+        setFinishOnTouchOutside(false)
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             fail(getString(R.string.err_no_recognizer))
             return
@@ -361,7 +419,9 @@ class RecordActivity : MerksActivity() {
             return
         }
         if (goingOn) {
-            val soft = error in SOFT_ERRORS
+            // Without the internet in the middle of it, the phone's own recognition listens on.
+            if (error in NETWORK_ERRORS) offline = true
+            val soft = error in SOFT_ERRORS || error in NETWORK_ERRORS
             when {
                 stopAsked -> finishSpeaking()
                 // Speaking began again but nothing came of it (a cough, a noise): another pause.
@@ -380,6 +440,12 @@ class RecordActivity : MerksActivity() {
         if ((error == 12 || error == 13) && !plainLanguage && !stopAsked) {
             plainLanguage = true
             listen()
+            return
+        }
+        // No internet: once more with the speech recognition on the phone itself.
+        if (error in NETWORK_ERRORS && !offline && !stopAsked) {
+            offline = true
+            handler.postDelayed({ if (!ended) startRecognizer() }, 200)
             return
         }
         // Still busy, lost its service, or not ready yet: one fresh attempt, shortly after.
@@ -416,6 +482,7 @@ class RecordActivity : MerksActivity() {
         // The microphone is free at once, and late calls of the recogniser go nowhere.
         recognizer?.destroy()
         recognizer = null
+        atRest()
         said.keepPartial()
         val text = said.text.trim()
         val target = noteFor
@@ -508,14 +575,30 @@ class RecordActivity : MerksActivity() {
         handler.removeCallbacks(timeUp)
         recognizer?.destroy()
         recognizer = null
+        atRest()
         ring(0f)
         status.text = message
         detail.text = hint
         show(retry, done)
+        tell(message, hint)
     }
 
-    /** Shows "One moment …" while [work] runs in the background, then hands its result to [then]. */
-    private fun <T> working(text: String, work: () -> T?, then: (T?) -> Unit) {
+    /** Not listening any more: the display may go off again, and a tap beside the small sheet closes it. */
+    private fun atRest() {
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setFinishOnTouchOutside(compact)
+    }
+
+    /** Read out by the phone's screen reader; not while listening, when it would hear itself. */
+    private fun tell(vararg what: String) {
+        status.announceForAccessibility(what.filter { it.isNotBlank() }.joinToString(". "))
+    }
+
+    /**
+     * Shows "One moment …" while [work] runs in the background, then hands its result to [then]. When
+     * this screen was closed meanwhile, [away] gets it instead: what was saved is still confirmed.
+     */
+    private fun <T> working(text: String, work: () -> T?, away: (T) -> Unit = {}, then: (T?) -> Unit) {
         ring(0f)
         status.setText(R.string.working)
         spoken.text = text
@@ -526,36 +609,50 @@ class RecordActivity : MerksActivity() {
             } catch (e: Exception) {
                 null
             }
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) then(result)
-            }
+            // Not with this screen's own handler: what waits there is dropped when it closes.
+            Handler(Looper.getMainLooper()).post { if (!isFinishing && !isDestroyed) then(result) else if (result != null) away(result) }
         }.start()
     }
 
-    /** What was said changes [old]: its day or time, its name, its note, how often it comes back. */
-    private fun sortAndChange(old: Entry, text: String) = working(text, {
+    /** What was said changes [old]: its day or time, its name, its note, how often it comes back, or deletes it. */
+    private fun sortAndChange(old: Entry, text: String) = working(
+        text,
         // Asked again: the entry may have changed meanwhile.
-        Db(this).get(old.id)?.let { Store.changeBySpeech(this, it, text) }
-    }) { result ->
-        val how = if (result?.noteOnly == true) Scheduler.Confirm.NOTED else Scheduler.Confirm.CHANGED
+        work = { Db(this).get(old.id)?.let { Store.changeBySpeech(this, it, text) } },
+        away = { Scheduler.confirm(applicationContext, it.entry, howOf(it), added = addedOf(it)) },
+    ) { result ->
         when {
             result == null -> fail(getString(R.string.err_no_change), getString(R.string.edit_hint, old.title))
             compact && Scheduler.canConfirmByNotification(this) -> {
-                Scheduler.confirm(this, result.entry, how, added = result.added)
+                Scheduler.confirm(this, result.entry, howOf(result), added = addedOf(result))
                 finish()
             }
-            else -> confirm(result.entry, how, added = result.added)
+            else -> confirm(result.entry, howOf(result), added = addedOf(result))
         }
     }
 
+    private fun howOf(c: Store.Changed) = when {
+        c.removed -> Scheduler.Confirm.REMOVED
+        c.leftOut != null -> Scheduler.Confirm.LEFT_OUT
+        c.noteOnly -> Scheduler.Confirm.NOTED
+        else -> Scheduler.Confirm.CHANGED
+    }
+
+    /** What the confirmation adds: the note, or the date that was left out. */
+    private fun addedOf(c: Store.Changed): String? = c.leftOut?.let { Format.dayText(this, it) } ?: c.added
+
     /** What was said goes with [target] as a note; nothing is sorted. */
-    private fun addNote(target: Entry, text: String) = working(text, {
+    private fun addNote(target: Entry, text: String) = working(
+        text,
         // Asked again: the entry may have changed meanwhile.
-        Db(this).get(target.id)?.let {
-            Prefs.rememberBefore(this, it)
-            Store.addNote(this, it, text)
-        }
-    }) { result ->
+        work = {
+            Db(this).get(target.id)?.let {
+                Prefs.rememberBefore(this, it)
+                Store.addNote(this, it, text)
+            }
+        },
+        away = { Scheduler.confirm(applicationContext, it, Scheduler.Confirm.NOTED, added = text) },
+    ) { result ->
         when {
             result == null -> fail(getString(R.string.err_gone))
             compact && Scheduler.canConfirmByNotification(this) -> {
@@ -566,26 +663,47 @@ class RecordActivity : MerksActivity() {
         }
     }
 
-    private fun sortAndSave(text: String) = working(text, { Store.save(this, Store.sort(this, text), text) }) { afterSaving(it) }
+    private fun confirmAway(entries: List<Entry>) = entries.forEach { Scheduler.confirm(applicationContext, it) }
+
+    /** One recording may name several appointments: each becomes an entry of its own. */
+    private fun sortAndSave(text: String) =
+        working(text, { Store.sortAll(this, text).map { Store.save(this, it, text) } }, ::confirmAway) { afterSaving(it) }
 
     /** A new note from the notes widget: the words as they were said, nothing read into them. */
-    private fun saveNote(text: String) = working(text, { Store.saveNote(this, text) }) { afterSaving(it) }
+    private fun saveNote(text: String) = working(text, { listOfNotNull(Store.saveNote(this, text)) }, ::confirmAway) { afterSaving(it) }
 
-    /** A birthday from the birthdays tab: who and on which day, every year; without either, asked again. */
-    private fun saveBirthday(text: String) = working(text, { Store.saveBirthday(this, text) }) { entry ->
-        if (entry == null) fail(getString(R.string.birthday_not_understood), getString(R.string.birthday_new_hint)) else afterSaving(entry)
+    /** Birthdays from the birthdays tab: who and on which day, every year; without either, asked again. */
+    private fun saveBirthday(text: String) = working(text, { Store.saveBirthdays(this, text) }, ::confirmAway) { entries ->
+        if (entries.isNullOrEmpty()) fail(getString(R.string.birthday_not_understood), getString(R.string.birthday_new_hint)) else afterSaving(entries)
     }
 
-    private fun afterSaving(entry: Entry?) {
+    private fun afterSaving(entries: List<Entry>?) {
         when {
-            entry == null -> fail(getString(R.string.err_save))
+            entries.isNullOrEmpty() -> fail(getString(R.string.err_save))
             // Small mode: the info disappears and a notification says what was saved.
             compact && Scheduler.canConfirmByNotification(this) -> {
-                Scheduler.confirm(this, entry)
+                entries.forEach { Scheduler.confirm(this, it) }
                 finish()
             }
-            else -> confirm(entry)
+            entries.size == 1 -> confirm(entries.single())
+            else -> confirmAll(entries)
         }
+    }
+
+    /** Several at once: all of them listed, with one "Undo" for all. */
+    private fun confirmAll(entries: List<Entry>) {
+        saved = null
+        savedAll = entries
+        savedWasChange = false
+        savedWasRemoved = false
+        taking = Taking.ANYTHING
+        status.text = resources.getQuantityString(R.plurals.saved_several, entries.size, entries.size)
+        spoken.text = ""
+        mascot.cheer()
+        detail.text = entries.joinToString("\n") { Format.oneLine(this, it) }
+        tell(status.text.toString(), detail.text.toString())
+        show(done, undo)
+        closeLater(entries.size)
     }
 
     /**
@@ -599,10 +717,15 @@ class RecordActivity : MerksActivity() {
             text.isEmpty() -> null
             changing != null -> understoodChange(changing!!, text)
             // A birthday: whose, and the day it comes back on.
-            taking == Taking.BIRTHDAY -> Store.asBirthday(this, Store.readByRules(this, text))?.let { b ->
+            taking == Taking.BIRTHDAY -> Store.readAllByRules(this, text).mapNotNull { Store.asBirthday(this, it) }.joinToString("\n") { b ->
                 listOfNotNull("„${b.title}“", Format.understood(this, b, System.currentTimeMillis())).joinToString(" · ")
+            }.ifEmpty { null }
+            else -> {
+                val found = Store.readAllByRules(this, text)
+                // Several in one go: each with its name, so it is seen that they are kept apart.
+                if (found.size == 1) Format.understood(this, found.single(), System.currentTimeMillis())
+                else found.joinToString("\n") { p -> listOfNotNull(Format.understood(this, p, System.currentTimeMillis()), "„${p.title}“").joinToString(" · ") }
             }
-            else -> Format.understood(this, Store.readByRules(this, text), System.currentTimeMillis())
         }
         detail.text = read?.let { getString(R.string.understood, it) }
             ?: changing?.let { getString(R.string.edit_hint, it.title) }
@@ -620,18 +743,22 @@ class RecordActivity : MerksActivity() {
             ?: return null
         r.addNote?.let { return getString(R.string.understood_note, it) }
         if (r.clearNote) return getString(R.string.understood_no_note)
+        if (r.remove) return getString(if (r.oneDate && e.repeat != null) R.string.understood_left_out else R.string.understood_delete)
         val after = r.entry
         return listOfNotNull(
             "„${after.title}“".takeIf { after.title != before.title },
             Format.understood(this, after, System.currentTimeMillis())
                 .takeIf { after.start != before.start || after.allDay != before.allDay || after.repeat != before.repeat },
+            Format.leads(this, after.remind).takeIf { after.remind != before.remind },
             getString(R.string.kind_note).takeIf { after.kind == Kind.NOTE && before.kind != Kind.NOTE },
         ).joinToString(" · ").ifEmpty { null }
     }
 
     private fun confirm(e: Entry, how: Scheduler.Confirm = Scheduler.Confirm.NEW, added: String? = null) {
         saved = e
+        savedAll = listOf(e)
         savedWasChange = how != Scheduler.Confirm.NEW
+        savedWasRemoved = how == Scheduler.Confirm.REMOVED
         changing = null
         noteFor = null
         taking = Taking.ANYTHING
@@ -640,22 +767,43 @@ class RecordActivity : MerksActivity() {
                 Scheduler.Confirm.NEW -> Format.savedLabel(this, e)
                 Scheduler.Confirm.CHANGED -> R.string.changed_label
                 Scheduler.Confirm.NOTED -> R.string.note_added
+                Scheduler.Confirm.REMOVED -> R.string.removed_label
+                Scheduler.Confirm.LEFT_OUT -> R.string.left_out_label
             },
         )
         spoken.text = e.title
         mascot.cheer()
-        // With another appointment at the same time, said right away, in the colour of a warning.
-        detail.text = if (how == Scheduler.Confirm.NOTED) Store.tidyNote(added.orEmpty()) else {
-            val shown = android.text.SpannableStringBuilder(Format.whenText(this, e))
-            Store.overlapWarning(this, e)?.let { overlap ->
-                val color = com.google.android.material.color.MaterialColors.getColor(detail, com.google.android.material.R.attr.colorError)
-                shown.append("\n").append(overlap, android.text.style.ForegroundColorSpan(color), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        // With another appointment at the same time, or a time that is over, said right away, in the colour of a warning.
+        detail.text = when (how) {
+            Scheduler.Confirm.NOTED -> Store.tidyNote(added.orEmpty())
+            Scheduler.Confirm.LEFT_OUT -> added.orEmpty()
+            else -> {
+                val shown = android.text.SpannableStringBuilder(Format.whenText(this, e))
+                e.remind?.let { shown.append(if (shown.isEmpty()) "" else "\n").append(Format.leads(this, it)) }
+                Store.warning(this, e)?.takeIf { how != Scheduler.Confirm.REMOVED }?.let { warning ->
+                    val color = com.google.android.material.color.MaterialColors.getColor(detail, com.google.android.material.R.attr.colorError)
+                    if (shown.isNotEmpty()) shown.append("\n")
+                    shown.append(warning, android.text.style.ForegroundColorSpan(color), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                shown
             }
-            shown
         }
+        tell(status.text.toString(), e.title, detail.text.toString())
         // A note goes with an appointment or a reminder, not with a note.
-        if (e.kind == Kind.NOTE) show(done, undo, change) else show(done, undo, change, note)
-        handler.postDelayed({ finish() }, 8000)
+        when {
+            how == Scheduler.Confirm.REMOVED -> show(done, undo)
+            e.kind == Kind.NOTE -> show(done, undo, change)
+            else -> show(done, undo, change, note)
+        }
+        closeLater(1)
+    }
+
+    /** Closes by itself after a while: longer with more to read, and as long as the phone is set to for people who need more time. */
+    private fun closeLater(entries: Int) {
+        val time = 8000 + 2000 * (entries - 1).coerceIn(0, 10)
+        val wanted = if (android.os.Build.VERSION.SDK_INT < 29) time else getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            .getRecommendedTimeoutMillis(time, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS)
+        handler.postDelayed({ finish() }, wanted.toLong())
     }
 
     override fun onDestroy() {
@@ -706,6 +854,8 @@ class RecordActivity : MerksActivity() {
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
             SERVER_DISCONNECTED,
         )
+
+        private val NETWORK_ERRORS = setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
 
         /** Errors of the recogniser itself, for which a first attempt is tried once more. */
         private val RETRY_ERRORS = setOf(

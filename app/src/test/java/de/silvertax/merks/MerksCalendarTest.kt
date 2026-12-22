@@ -149,7 +149,7 @@ class MerksCalendarTest {
         assertEquals(listOf("Zahnarzt", "Friseur"), phone.inCalendar(id))
         // A change follows it there; nothing ever goes into the Google calendar.
         Store.edit(app, Db(app).get(dentist.id)!!, "Zahnarzt Dr. Muster", day, java.time.LocalTime.of(11, 0))
-        assertEquals(listOf("Friseur", "Zahnarzt Dr. Muster"), phone.inCalendar(id))
+        assertEquals(listOf("Zahnarzt Dr. Muster", "Friseur"), phone.inCalendar(id))
         assertTrue(phone.inCalendar(7).isEmpty())
 
         // The import leaves it out: it is Merks's own.

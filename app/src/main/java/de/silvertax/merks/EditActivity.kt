@@ -358,7 +358,7 @@ class EditActivity : MerksActivity() {
 
     /** "Nie", "Jährlich", "Wöchentlich bis 3. März 2027": the rhythm as the row shows it. */
     private fun repeatName(r: Repeat?): String =
-        if (r == null) getString(R.string.repeat_never) else Format.repeatText(this, r).replaceFirstChar { it.uppercase() }
+        if (r == null) getString(R.string.repeat_never) else Format.repeatText(this, r, day).replaceFirstChar { it.uppercase() }
 
     /** The usual rhythms to choose from; one the entry has that is not among them is offered as well. */
     internal fun repeatChoices(): List<Repeat?> {

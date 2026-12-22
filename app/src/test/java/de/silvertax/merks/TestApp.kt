@@ -6,4 +6,7 @@ class TestApp : MerksApp() {
         Updater.offline = true
         super.onCreate()
     }
+
+    /** Nothing in the background while a test looks at the same things; those about it call Upkeep.run. */
+    override fun lookAfter() = Unit
 }

@@ -91,8 +91,11 @@ class AppSmokeTest {
         val updated = mutableListOf<Pair<Uri, ContentValues>>()
 
         override fun onCreate() = true
-        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor =
-            MatrixCursor(arrayOf(CalendarContract.Calendars._ID)).apply { addRow(arrayOf<Any>(7L)) }
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor {
+            if (uri.pathSegments[0] == "calendars") return MatrixCursor(arrayOf(CalendarContract.Calendars._ID)).apply { addRow(arrayOf<Any>(7L)) }
+            val event = inserted.getOrNull((uri.lastPathSegment?.toLongOrNull() ?: 0L).toInt() - 101)
+            return MatrixCursor(p!!).apply { event?.let { e -> addRow(p.map { e.get(it) }.toTypedArray()) } }
+        }
         override fun insert(uri: Uri, values: ContentValues?): Uri {
             inserted += ContentValues(values ?: ContentValues())
             return ContentUris.withAppendedId(uri, 100L + inserted.size)
@@ -1055,8 +1058,10 @@ class AppSmokeTest {
         val moved = Db(app).get(first.id)!!
         assertEquals("Friseur", moved.title)
         assertEquals(ms(RuleParser.parse("Samstag um 11", now).start!!), moved.start)
-        assertEquals(2, calendar.inserted.size)
-        assertTrue(calendar.deleted.single().toString().endsWith("/$firstCalendarId"))
+        // Changed in the calendar too, not made anew: a place or guests added there stay.
+        assertEquals(firstCalendarId, moved.calendarEventId)
+        assertTrue(calendar.updated.single().first.toString().endsWith("/$firstCalendarId"))
+        assertEquals(moved.start, calendar.updated.single().second.getAsLong(CalendarContract.Events.DTSTART))
         val n = notifications.allNotifications.single { it.title() == "Geändert" }
         assertTrue(n.text()!!.endsWith("Friseur"))
         assertEquals(listOf("Rückgängig", "Ändern", "Notiz dazu"), n.actions.map { it.title.toString() })
@@ -1065,7 +1070,9 @@ class AppSmokeTest {
         UndoReceiver().onReceive(app, Intent(app, UndoReceiver::class.java).putExtra("id", first.id).putExtra("changed", true))
         val back = Db(app).get(first.id)!!
         assertEquals(first.start, back.start)
-        assertEquals(3, calendar.inserted.size)
+        assertEquals(first.start, calendar.updated.last().second.getAsLong(CalendarContract.Events.DTSTART))
+        assertEquals(1, calendar.inserted.size)
+        assertTrue(calendar.deleted.isEmpty())
         assertEquals(1, Db(app).all().size)
     }
 
@@ -1094,7 +1101,7 @@ class AppSmokeTest {
         assertEquals("Fenster putzen", changed.title)
         assertEquals(ms(day.atTime(10, 0)), changed.start)
         assertFalse(changed.allDay)
-        assertEquals("Fenster putzen", calendar.inserted.last().getAsString(CalendarContract.Events.TITLE))
+        assertEquals("Fenster putzen", calendar.updated.last().second.getAsString(CalendarContract.Events.TITLE))
 
         activity.findViewById<View>(R.id.undo).performClick()
         val back = Db(app).get(first.id)!!
@@ -1857,9 +1864,9 @@ class AppSmokeTest {
         assertEquals(millis(start), saved.start)
         assertEquals(millis(start.plusHours(2)), saved.end)
         assertEquals(e.created, saved.created)
-        // The calendar shows the new text: old event out, new one in.
-        assertEquals(1, calendar.deleted.size)
-        assertEquals("Zahnarzt bei Neupert", calendar.inserted.last().getAsString(CalendarContract.Events.TITLE))
+        // The calendar shows the new text, in the same appointment.
+        assertTrue(calendar.deleted.isEmpty())
+        assertEquals("Zahnarzt bei Neupert", calendar.updated.single().second.getAsString(CalendarContract.Events.TITLE))
     }
 
     /** Day and time are picked instead of spoken; a time span keeps its length. */
@@ -2027,14 +2034,17 @@ class AppSmokeTest {
         val calendar = fakeCalendar()
         val now = LocalDateTime.now()
         val today = LocalDate.now()
+        // Entered a week ago, and reminded of in time.
         fun save(kind: Kind, title: String, start: LocalDateTime?, end: LocalDateTime? = null, allDay: Boolean = false, repeat: Repeat? = null) =
-            Store.save(app, Parsed(kind, title, start, end, allDay, repeat), title)
+            Store.save(app, Parsed(kind, title, start, end, allDay, repeat), title).let { fresh ->
+                fresh.copy(created = ms(now.minusDays(30)), reminded = start?.let { ms(it) }).also { Db(app).replace(it) }
+            }
 
         // Over: yesterday, two hours ago (an hour is what an appointment without end takes), a reminder that
-        // rang two hours ago, and something ticked off yesterday.
+        // rang two days ago without being ticked off, and something ticked off yesterday.
         save(Kind.APPOINTMENT, "Arzt gestern", today.minusDays(1).atTime(10, 0))
         save(Kind.APPOINTMENT, "Vorhin vorbei", now.minusHours(2))
-        save(Kind.REMINDER, "Lange her", now.minusHours(2))
+        save(Kind.REMINDER, "Lange her", now.minusDays(2))
         Db(app).setDone(save(Kind.REMINDER, "Erledigt und vorbei", today.minusDays(1).atTime(9, 0)).id, true)
         // Still current: going on now, all day today, a holiday not over yet, a reminder that rang a moment
         // ago, a series, a note, and something ticked off that is still to come.
@@ -2065,7 +2075,11 @@ class AppSmokeTest {
 
     /** A reminder that was tidied away: its buttons just take the notification away. */
     @Test fun buttonsOfATidiedReminderCloseItsNotification() {
-        val e = Store.save(app, Parsed(Kind.REMINDER, "Lange her", LocalDateTime.now().minusHours(2), null, false), "x")
+        val e = Store.save(app, Parsed(Kind.REMINDER, "Lange her", LocalDateTime.now().minusHours(2), null, false), "x").let { fresh ->
+            // Rang two days ago, and nobody touched it since.
+            val then = System.currentTimeMillis() - 48 * 60 * 60 * 1000L
+            fresh.copy(created = then - 1000, start = then, reminded = then).also { Db(app).replace(it) }
+        }
         Scheduler.notify(app, e)
         assertEquals(1, notifications.allNotifications.size)
         assertEquals(1, Store.clearPast(app))

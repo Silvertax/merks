@@ -133,7 +133,7 @@ object Format {
         val day = compactDay(ctx, e, start, now)
         // "10:00 Uhr" kept together on a narrow card.
         val text = if (p.allDay) day else day + ", " + clock(ctx, e, zoned(start)).replace(' ', '\u00A0')
-        return if (p.repeat != null) text + " · " + repeatText(ctx, p.repeat) else text
+        return if (p.repeat != null) text + " · " + repeatText(ctx, p.repeat, at.toLocalDate()) else text
     }
 
     /** "Gleichzeitig: „Zahnarzt“ um 10:00 Uhr", for the first of [overlaps] (see Plan.overlaps). */
@@ -146,23 +146,43 @@ object Format {
     private fun shortDate(ctx: Context, t: ZonedDateTime): String =
         DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Lang.locale(ctx)).format(t)
 
-    /** "jährlich", "alle 2 Wochen", "wöchentlich bis 3. März 2027". */
-    fun repeatText(ctx: Context, r: Repeat): String {
-        val rhythm = rhythmText(ctx, r)
+    /**
+     * "jährlich", "alle 2 Wochen", "wöchentlich bis 3. März 2027"; with a date of the series, [on], also
+     * "jeden ersten Montag im Monat".
+     */
+    fun repeatText(ctx: Context, r: Repeat, on: LocalDate? = null): String {
+        val rhythm = rhythmText(ctx, r, on)
         val until = r.until ?: return rhythm
         val day = pattern(ctx, if (Lang.isGerman(ctx)) "d. MMMM yyyy" else "MMMM d, yyyy").format(until)
         return Lang.context(ctx).getString(R.string.repeat_until, rhythm, day)
     }
 
-    private fun rhythmText(ctx: Context, r: Repeat): String {
+    /** The same for an entry's series, at the date it shows. */
+    fun repeatText(ctx: Context, r: Repeat, on: Long): String = repeatText(ctx, r, zoned(on).toLocalDate())
+
+    private fun rhythmText(ctx: Context, r: Repeat, on: LocalDate?): String {
         val c = Lang.context(ctx)
         if (r.unit == RepeatUnit.WORKDAY) return c.getString(R.string.repeat_workdays)
+        if ((r.unit == RepeatUnit.NTH_WEEKDAY || r.unit == RepeatUnit.LAST_WEEKDAY) && on != null) {
+            val nth = Repeat.nth(on)
+            val which = c.getString(
+                when {
+                    r.unit == RepeatUnit.LAST_WEEKDAY || nth > 4 -> R.string.nth_last
+                    nth == 1 -> R.string.nth_1
+                    nth == 2 -> R.string.nth_2
+                    nth == 3 -> R.string.nth_3
+                    else -> R.string.nth_4
+                },
+            )
+            return if (r.every == 1) c.getString(R.string.repeat_nth, which, weekday(ctx, on))
+            else c.getString(R.string.repeat_nth_some, which, weekday(ctx, on), r.every)
+        }
         return if (r.every == 1) {
             c.getString(
                 when (r.unit) {
                     RepeatUnit.DAY -> R.string.repeat_daily
                     RepeatUnit.WEEK -> R.string.repeat_weekly
-                    RepeatUnit.MONTH -> R.string.repeat_monthly
+                    RepeatUnit.MONTH, RepeatUnit.NTH_WEEKDAY, RepeatUnit.LAST_WEEKDAY -> R.string.repeat_monthly
                     RepeatUnit.YEAR, RepeatUnit.WORKDAY -> R.string.repeat_yearly
                 },
             )
@@ -171,12 +191,35 @@ object Format {
                 when (r.unit) {
                     RepeatUnit.DAY -> R.string.repeat_every_days
                     RepeatUnit.WEEK -> R.string.repeat_every_weeks
-                    RepeatUnit.MONTH -> R.string.repeat_every_months
+                    RepeatUnit.MONTH, RepeatUnit.NTH_WEEKDAY, RepeatUnit.LAST_WEEKDAY -> R.string.repeat_every_months
                     RepeatUnit.YEAR, RepeatUnit.WORKDAY -> R.string.repeat_every_years
                 },
                 r.every,
             )
         }
+    }
+
+    /** One time to remind, in minutes before the start: "2 Stunden vorher", "am Vorabend um 18 Uhr", "zu Beginn". */
+    fun lead(ctx: Context, minutes: Int): String {
+        val c = Lang.context(ctx)
+        fun some(id: Int, n: Int) = c.resources.getQuantityString(id, n, n)
+        return when {
+            minutes == de.silvertax.merks.parse.Ahead.EVE -> c.getString(R.string.lead_eve)
+            minutes == 0 -> c.getString(R.string.lead_start)
+            minutes % de.silvertax.merks.parse.Ahead.WEEK == 0 -> some(R.plurals.lead_weeks, minutes / de.silvertax.merks.parse.Ahead.WEEK)
+            minutes % de.silvertax.merks.parse.Ahead.DAY == 0 -> some(R.plurals.lead_days, minutes / de.silvertax.merks.parse.Ahead.DAY)
+            minutes % 60 == 0 -> some(R.plurals.lead_hours, minutes / 60)
+            minutes == 90 -> c.getString(R.string.lead_90)
+            else -> some(R.plurals.lead_minutes, minutes)
+        }
+    }
+
+    /** "Erinnert 2 Stunden vorher und am Vorabend um 18 Uhr", "Erinnert nicht"; null for as the settings say. */
+    fun leads(ctx: Context, remind: List<Int>?): String? {
+        val c = Lang.context(ctx)
+        if (remind == null) return null
+        if (remind.isEmpty()) return c.getString(R.string.reminds_not)
+        return c.getString(R.string.reminds, android.text.TextUtils.join(", ", remind.map { lead(ctx, it) }))
     }
 
     /** Date line for the list; [start] is the occurrence to show (the next one for a series). */
@@ -188,7 +231,7 @@ object Format {
             lastDay(e, t) != null -> longDate(ctx, t) + " – " + longDate(ctx, lastDay(e, t)!!)
             else -> longDate(ctx, t)
         }
-        return if (e.repeat != null) "$text · ${repeatText(ctx, e.repeat)}" else text
+        return if (e.repeat != null) "$text · ${repeatText(ctx, e.repeat, start)}" else text
     }
 
     /** One line for the confirmation, e.g. "13.11.26, 10:00 Uhr Zahnarzt bei Neupert". */
@@ -200,7 +243,7 @@ object Format {
             lastDay(e, t) != null -> shortDate(ctx, t) + " – " + shortDate(ctx, lastDay(e, t)!!)
             else -> shortDate(ctx, t)
         }
-        return "$date ${e.title}" + if (e.repeat != null) " (${repeatText(ctx, e.repeat)})" else ""
+        return "$date ${e.title}" + if (e.repeat != null) " (${repeatText(ctx, e.repeat, start)})" else ""
     }
 
     /** "Heute um 14:30 Uhr", "Tomorrow at 2:30 PM", ... for the reminder notification. */
@@ -208,6 +251,7 @@ object Format {
         val c = Lang.context(ctx)
         val t = zoned(start)
         val dayWord = when (ChronoUnit.DAYS.between(zoned(now).toLocalDate(), t.toLocalDate())) {
+            -1L -> c.getString(R.string.due_yesterday)
             0L -> c.getString(R.string.due_today)
             1L -> c.getString(R.string.due_tomorrow)
             else -> longDate(ctx, t)

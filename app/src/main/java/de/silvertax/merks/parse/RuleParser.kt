@@ -15,18 +15,38 @@ data class Parsed(
     val end: LocalDateTime?,
     val allDay: Boolean,
     val repeat: Repeat? = null,
+    /** When it is to remind, where that was said: minutes before, or [Ahead.EVE]; null for as the settings say. */
+    val remind: List<Int>? = null,
 )
 
-enum class RepeatUnit { DAY, WEEK, MONTH, YEAR, WORKDAY }
+/**
+ * [WORKDAY] is Monday to Friday. [NTH_WEEKDAY] is the same weekday of the month as the first date, "every
+ * first Monday"; [LAST_WEEKDAY] the last one, "every last Friday of the month".
+ */
+enum class RepeatUnit { DAY, WEEK, MONTH, YEAR, WORKDAY, NTH_WEEKDAY, LAST_WEEKDAY }
 
 /** What the rules read in a text, and whether a day and a time were said in it rather than filled in. */
 data class Reading(val parsed: Parsed, val daySaid: Boolean, val timeSaid: Boolean)
 
 /**
- * A series: every [every] days, weeks, months or years, starting at the entry's start. [RepeatUnit.WORKDAY]
- * is Monday to Friday. [until] is the last day a date may fall on; without it the series goes on for good.
+ * A series: every [every] days, weeks, months or years, starting at the entry's start (see [RepeatUnit]).
+ * [until] is the last day a date may fall on; without it the series goes on for good.
  */
-data class Repeat(val unit: RepeatUnit, val every: Int, val until: LocalDate? = null)
+data class Repeat(val unit: RepeatUnit, val every: Int, val until: LocalDate? = null) {
+    /** For the units that name a weekday of the month: that day in the month [months] after the one of [first]. */
+    fun dayInMonth(first: LocalDate, months: Long): LocalDate {
+        val month = first.withDayOfMonth(1).plusMonths(months)
+        val nth = nth(first)
+        // A fifth one is not there every month; the last one is.
+        return if (unit == RepeatUnit.LAST_WEEKDAY || nth > 4) month.with(TemporalAdjusters.lastInMonth(first.dayOfWeek))
+        else month.with(TemporalAdjusters.dayOfWeekInMonth(nth, first.dayOfWeek))
+    }
+
+    companion object {
+        /** Which one of its weekday in its month [day] is: 1 for the first Monday, 2 for the second. */
+        fun nth(day: LocalDate): Int = (day.dayOfMonth - 1) / 7 + 1
+    }
+}
 
 /**
  * Offline fallback: recognises common German date and time phrases with fixed rules.
@@ -192,6 +212,9 @@ object RuleParser {
             if (day in 1..31 && month in 1..12) "${m.groupValues[1]}$day.$month." else m.value
         }
     }
+
+    /** Whether [text] asks to be reminded of something. */
+    fun asksToRemind(text: String): Boolean = reminderHint.containsMatchIn(text)
 
     fun parse(text: String, now: LocalDateTime): Parsed = read(text, now).parsed
 

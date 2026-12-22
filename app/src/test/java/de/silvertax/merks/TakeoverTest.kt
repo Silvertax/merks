@@ -167,16 +167,25 @@ class TakeoverTest {
         assertEquals(first, taken.first().parsed.start)
     }
 
-    @Test fun theSecondTuesdayComesAsItsDatesInTheComingYear() {
-        val e = CalEvent(1, 7, "Stammtisch", ms("2026-01-13T19:00"), duration = "P7200S", rule = "FREQ=MONTHLY;BYDAY=2TU")
-        val tuesdays = (0L until 14L).map { m ->
-            today.withDayOfMonth(1).plusMonths(m).with(TemporalAdjusters.dayOfWeekInMonth(2, DayOfWeek.TUESDAY)).atTime(19, 0)
-        }.filter { it.toLocalDate() >= today }
-        val dates = tuesdays.map { CalDate(1, ms(it), ms(it) + 2 * hour) }.filter { it.begin < windowEnd }
-        val taken = plan(listOf(e), dates)
-        // A year ahead, so the series is seen to go on.
-        assertTrue(taken.size in 12..13)
-        assertEquals(LocalDateTime.parse("2027-01-12T19:00"), taken.first().parsed.start)
+    private fun tuesdays(vararg nth: Int) = (0L until 14L).flatMap { m ->
+        nth.map { today.withDayOfMonth(1).plusMonths(m).with(TemporalAdjusters.dayOfWeekInMonth(it, DayOfWeek.TUESDAY)).atTime(19, 0) }
+    }.filter { it.toLocalDate() >= today }.map { CalDate(1, ms(it), ms(it) + 2 * hour) }.filter { it.begin < windowEnd }
+
+    /** "Every second Tuesday of the month" comes over as such, however the calendar writes it. */
+    @Test fun theSecondTuesdayComesAsASeries() {
+        for (rule in listOf("FREQ=MONTHLY;BYDAY=2TU", "FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2")) {
+            val e = CalEvent(1, 7, "Stammtisch", ms("2026-01-13T19:00"), duration = "P7200S", rule = rule)
+            val t = plan(listOf(e), tuesdays(2)).single()
+            assertEquals(Repeat(RepeatUnit.NTH_WEEKDAY, 1), t.parsed.repeat)
+            assertEquals(LocalDateTime.parse("2027-01-12T19:00"), t.parsed.start)
+        }
+    }
+
+    /** Twice a month is more than one series in Merks can do: its dates, a year ahead, so it is seen to go on. */
+    @Test fun twoTuesdaysAMonthComeAsTheirDatesInTheComingYear() {
+        val e = CalEvent(1, 7, "Stammtisch", ms("2026-01-13T19:00"), duration = "P7200S", rule = "FREQ=MONTHLY;BYDAY=2TU,4TU")
+        val taken = plan(listOf(e), tuesdays(2, 4))
+        assertTrue(taken.size in 23..26)
         assertTrue(taken.all { it.parsed.repeat == null })
     }
 

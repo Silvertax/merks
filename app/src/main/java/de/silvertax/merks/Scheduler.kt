@@ -14,16 +14,21 @@ import de.silvertax.merks.parse.Kind
 import java.time.ZoneId
 
 object Scheduler {
-    private const val CHANNEL = "reminders"
-    private const val CONFIRM_CHANNEL = "confirm"
+    internal const val CHANNEL = "reminders"
+    internal const val CONFIRM_CHANNEL = "confirm"
     const val ACTION_DONE = "de.silvertax.merks.DONE"
     const val ACTION_SEEN = "de.silvertax.merks.SEEN"
     const val ACTION_SNOOZE = "de.silvertax.merks.SNOOZE"
 
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-    private fun pending(ctx: Context, id: Long): PendingIntent =
-        PendingIntent.getBroadcast(ctx, id.toInt(), Intent(ctx, AlarmReceiver::class.java).putExtra("id", id), FLAGS)
+    /** The alarm of entry [id], and for when it is ([at]): so the same reminder is never shown twice. */
+    private fun pending(ctx: Context, id: Long, at: Long): PendingIntent = PendingIntent.getBroadcast(
+        ctx, id.toInt(), Intent(ctx, AlarmReceiver::class.java).putExtra("id", id).putExtra(EXTRA_AT, at), FLAGS,
+    )
+
+    /** When the alarm that rang was set for. */
+    const val EXTRA_AT = "at"
 
     /** The alarm of entry [id] if one was ever made, without making one. */
     private fun existing(ctx: Context, id: Long): PendingIntent? = PendingIntent.getBroadcast(
@@ -41,18 +46,19 @@ object Scheduler {
     const val ACTION_LOOK_AHEAD = "de.silvertax.merks.LOOK_AHEAD"
 
     /** Sets the alarm for the entry's next notification, or clears it when nothing is left. */
-    fun schedule(ctx: Context, e: Entry) {
+    @Synchronized
+    fun schedule(ctx: Context, e: Entry, leads: Set<Lead> = Prefs.leads(ctx)) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val now = System.currentTimeMillis()
-        val at = Plan.nextTrigger(e, now, Prefs.leads(ctx), ZoneId.systemDefault())
+        val at = Plan.nextTrigger(e, now, leads, ZoneId.systemDefault())
         if (at == null || at > now + HORIZON) {
             existing(ctx, e.id)?.let { am.cancel(it) }
             if (at != null) lookAhead(ctx)
             return
         }
-        val pi = pending(ctx, e.id)
+        val pi = pending(ctx, e.id, at)
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+            if (exact(ctx)) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             } else {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -93,9 +99,62 @@ object Scheduler {
 
     fun dismissConfirm(ctx: Context, id: Long) = ctx.getSystemService(NotificationManager::class.java).cancel(confirmId(id))
 
+    /** Sets every alarm anew. Each entry is read right before, so one changed meanwhile gets its new alarm. */
     fun rescheduleAll(ctx: Context) {
-        for (e in Db(ctx).all()) schedule(ctx, e)
+        val db = Db(ctx)
+        val leads = Prefs.leads(ctx)
+        for (id in db.all().map { it.id }) {
+            synchronized(this) { db.get(id)?.let { schedule(ctx, it, leads) } }
+        }
     }
+
+    /**
+     * Shows the reminder of entry [id] that was due at [at], unless that one was shown already: the
+     * alarm and the look back after a restart ([catchUp]) may both come for it. Then lines up the next
+     * one: the hour before after the evening before, or the next date of a series.
+     */
+    @Synchronized
+    fun ring(ctx: Context, id: Long, at: Long, now: Long = System.currentTimeMillis()) {
+        val db = Db(ctx)
+        val e = db.get(id) ?: return
+        // A clock set back since then must not keep a reminder from being shown.
+        val shown = e.reminded?.takeIf { it <= now }
+        if (!e.done && (shown == null || shown < at)) {
+            notify(ctx, e, at)
+            db.setReminded(id, now)
+        }
+        db.get(id)?.let { schedule(ctx, it) }
+    }
+
+    /**
+     * Makes up for reminders that came due while the phone was off or the app was stopped: Android
+     * keeps no alarms across that. Only what still matters (see [Plan.missed]). Returns how many.
+     */
+    fun catchUp(ctx: Context, now: Long = System.currentTimeMillis()): Int {
+        val since = Prefs.remindersSince(ctx, now)
+        val zone = ZoneId.systemDefault()
+        val leads = Prefs.leads(ctx)
+        var n = 0
+        for (e in Db(ctx).all()) {
+            val at = Plan.missed(e, now, leads, zone, since) ?: continue
+            ring(ctx, e.id, at, now)
+            n++
+        }
+        return n
+    }
+
+    /** Whether reminders can be seen at all: notifications are allowed, and so is the channel for reminders. */
+    fun canRemind(ctx: Context): Boolean = channelOn(ctx, CHANNEL)
+
+    /** A channel not made yet counts as on: it will be, when first used. */
+    private fun channelOn(ctx: Context, id: String): Boolean {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        return nm.areNotificationsEnabled() && nm.getNotificationChannel(id)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /** Whether alarms ring to the minute; Android 12 lets the user switch that off. */
+    fun exact(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
     private fun action(ctx: Context, e: Entry, action: String, minutes: Int, label: Int): Notification.Action {
         val texts = Lang.context(ctx)
@@ -109,20 +168,34 @@ object Scheduler {
         ).build()
     }
 
+    /** From when on a reminder counts as late, and says what time it was for. */
+    private const val LATE = 5 * 60_000L
+
+    /** A tap on a notification: the list with the details of [e] open, where it can be ticked off or changed. */
+    private fun open(ctx: Context, e: Entry): PendingIntent =
+        PendingIntent.getActivity(ctx, e.id.toInt(), MainActivity.entryIntent(ctx, e.id), FLAGS)
+
     /**
      * The reminder itself, with "Erledigt" and two "later" buttons. An appointment gets "OK" instead: it
      * is not done before it took place, and "OK" a day ahead must not cancel the reminder an hour ahead.
      */
-    fun notify(ctx: Context, e: Entry) {
+    fun notify(ctx: Context, e: Entry, at: Long = System.currentTimeMillis()) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val texts = Lang.context(ctx)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, texts.getString(R.string.channel_name), NotificationManager.IMPORTANCE_HIGH),
         )
         val now = System.currentTimeMillis()
-        val start = Plan.currentStart(e, now, ZoneId.systemDefault()) ?: return
-        val text = if (e.kind == Kind.REMINDER) texts.getString(R.string.notif_reminder) else Format.dueText(ctx, e, start, now)
-        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), FLAGS)
+        val zone = ZoneId.systemDefault()
+        val start = (if (e.kind == Kind.APPOINTMENT) Plan.upcoming(e, minOf(at, now), zone)?.start else null)
+            ?: Plan.currentStart(e, now, zone) ?: return
+        // A reminder made up for later says when it was meant for.
+        val late = e.kind == Kind.REMINDER && now - at > LATE
+        val text = when {
+            late -> texts.getString(R.string.notif_reminder_late, Format.dueText(ctx, e, at, now))
+            e.kind == Kind.REMINDER -> texts.getString(R.string.notif_reminder)
+            else -> Format.dueText(ctx, e, start, now)
+        }
         // The note is what matters now, e.g. what to bring: shown right away, the time below it when opened.
         val note = e.note?.takeIf { it.isNotBlank() }
         val n = Notification.Builder(ctx, CHANNEL)
@@ -132,7 +205,7 @@ object Scheduler {
             .setContentText(note ?: text)
             .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(note, text).joinToString("\n")))
             .setCategory(Notification.CATEGORY_REMINDER)
-            .setContentIntent(open)
+            .setContentIntent(open(ctx, e))
             .setAutoCancel(true)
             .addAction(
                 if (e.kind == Kind.APPOINTMENT) action(ctx, e, ACTION_SEEN, 0, R.string.action_seen)
@@ -146,16 +219,15 @@ object Scheduler {
 
     private fun confirmId(id: Long): Int = (id + 1_000_000).toInt()
 
-    fun canConfirmByNotification(ctx: Context): Boolean =
-        ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    fun canConfirmByNotification(ctx: Context): Boolean = channelOn(ctx, CONFIRM_CHANNEL)
 
-    /** What a confirmation is about: a new entry, a new date for one, or a note added to one. */
-    enum class Confirm { NEW, CHANGED, NOTED }
+    /** What a confirmation is about: a new entry, a new date for one, a note added to one, one deleted, or one date of a series left out. */
+    enum class Confirm { NEW, CHANGED, NOTED, REMOVED, LEFT_OUT }
 
     /**
      * Tells the user what was just saved, with a way to take it back, one to change the date by voice and
      * one to add a note by voice. For a change or a note, "Undo" puts the old version back instead of
-     * deleting; [added] is the note that was just added.
+     * deleting; [added] is the note that was just added, or the date left out.
      */
     fun confirm(ctx: Context, e: Entry, how: Confirm = Confirm.NEW, added: String? = null) {
         val changed = how != Confirm.NEW
@@ -165,7 +237,6 @@ object Scheduler {
             NotificationChannel(CONFIRM_CHANNEL, texts.getString(R.string.channel_confirm), NotificationManager.IMPORTANCE_HIGH)
                 .apply { setSound(null, null) },
         )
-        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), FLAGS)
         val undo = PendingIntent.getBroadcast(
             ctx, confirmId(e.id), Intent(ctx, UndoReceiver::class.java).putExtra("id", e.id).putExtra("changed", changed), FLAGS,
         )
@@ -181,13 +252,19 @@ object Scheduler {
             FLAGS,
         )
         // With another appointment at the same time, said right away: on one line while small, below when opened.
-        val lines = if (how == Confirm.NOTED) listOf(e.title + ": " + Store.tidyNote(added.orEmpty())) else
-            listOfNotNull(Format.oneLine(ctx, e), Store.overlapWarning(ctx, e))
+        val lines = when (how) {
+            Confirm.NOTED -> listOf(e.title + ": " + Store.tidyNote(added.orEmpty()))
+            Confirm.LEFT_OUT -> listOf(e.title + ": " + added.orEmpty())
+            Confirm.REMOVED -> listOf(Format.oneLine(ctx, e))
+            else -> listOfNotNull(Format.oneLine(ctx, e), e.remind?.let { Format.leads(ctx, it) }, Store.warning(ctx, e))
+        }
         val text = lines.joinToString(" · ")
         val title = when (how) {
             Confirm.NEW -> Format.savedLabel(ctx, e)
             Confirm.CHANGED -> R.string.changed_label
             Confirm.NOTED -> R.string.note_added
+            Confirm.REMOVED -> R.string.removed_label
+            Confirm.LEFT_OUT -> R.string.left_out_label
         }
         fun button(label: Int, intent: PendingIntent) =
             Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_mic), texts.getString(label), intent).build()
@@ -197,12 +274,15 @@ object Scheduler {
             .setContentTitle(texts.getString(title))
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
-            .setContentIntent(open)
+            .setContentIntent(if (how == Confirm.REMOVED) PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), FLAGS) else open(ctx, e))
             .setAutoCancel(true)
             .addAction(button(R.string.undo, undo))
-            .addAction(button(R.string.change, change))
-            // A note goes with an appointment or a reminder, e.g. what to bring.
-            .apply { if (e.kind != Kind.NOTE) addAction(button(R.string.note_add_short, addNote)) }
+            .apply {
+                if (how == Confirm.REMOVED) return@apply
+                addAction(button(R.string.change, change))
+                // A note goes with an appointment or a reminder, e.g. what to bring.
+                if (e.kind != Kind.NOTE) addAction(button(R.string.note_add_short, addNote))
+            }
             .build()
         nm.notify(confirmId(e.id), n)
     }
@@ -210,10 +290,11 @@ object Scheduler {
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        val e = Db(ctx).get(intent.getLongExtra("id", -1)) ?: return
-        if (!e.done) Scheduler.notify(ctx, e)
-        // Line up the next one: e.g. the hour before after the evening before, or the next date of a series.
-        Scheduler.schedule(ctx, e)
+        val id = intent.getLongExtra("id", -1)
+        val now = System.currentTimeMillis()
+        // Moved in the phone's calendar meanwhile: then it reminds at the new time instead.
+        if (CalendarSync.beforeRinging(ctx, id)) return
+        Scheduler.ring(ctx, id, intent.getLongExtra(Scheduler.EXTRA_AT, now).coerceAtMost(now), now)
         Glance.refresh(ctx)
     }
 }
@@ -256,6 +337,11 @@ class UndoReceiver : BroadcastReceiver() {
                 Store.restore(ctx, e, before)
                 Scheduler.dismissConfirm(ctx, id)
             }
+            // Deleted by voice: back as it was.
+            before != null -> {
+                Store.bringBack(ctx, before)
+                Scheduler.dismissConfirm(ctx, id)
+            }
             e != null -> Store.remove(ctx, e)
             else -> Scheduler.cancel(ctx, id)
         }
@@ -263,19 +349,30 @@ class UndoReceiver : BroadcastReceiver() {
 }
 
 /**
- * Alarms are lost on reboot and on app updates, so they are set again here; and once a day, for what was
- * too far ahead to get an alarm before (see [Scheduler.HORIZON]).
+ * Alarms are lost on reboot and on app updates, so they are set again here, and what came due meanwhile
+ * is made up for; and once a day, for what was too far ahead to get an alarm before (see [Scheduler.HORIZON]).
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == Scheduler.ACTION_LOOK_AHEAD) {
-            Scheduler.rescheduleAll(ctx)
-            return
-        }
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (intent.action !in ACTIONS) return
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updater.cleanUp(ctx)
+        Scheduler.catchUp(ctx)
         Scheduler.rescheduleAll(ctx)
-        // After an update every widget is drawn anew, so it takes on a new look right away.
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) ButtonWidget.updateAll(ctx) else Glance.refresh(ctx)
+        when (intent.action) {
+            // After an update every widget is drawn anew, so it takes on a new look right away.
+            Intent.ACTION_MY_PACKAGE_REPLACED -> ButtonWidget.updateAll(ctx)
+            Intent.ACTION_BOOT_COMPLETED -> Glance.refresh(ctx)
+        }
+        CalendarWatch.start(ctx)
+    }
+
+    private companion object {
+        val ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Scheduler.ACTION_LOOK_AHEAD,
+            // Android 12: "Alarms & reminders" was allowed (again) in the phone's settings; then to the minute.
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+        )
     }
 }

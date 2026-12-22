@@ -25,8 +25,10 @@ data class CalEvent(
     val rule: String? = null,
     /** The end of the last date of a series, when it has one. */
     val lastDate: Long? = null,
-    /** A single date of the series with this id that was moved or changed. */
+    /** A single date of the series with this id that was moved, changed or left out, */
     val changes: Long? = null,
+    /** and when that date would have been. */
+    val changesAt: Long? = null,
     val cancelled: Boolean = false,
     val place: String = "",
     val details: String = "",
@@ -35,15 +37,18 @@ data class CalEvent(
 /** One date of an event, as the calendar works it out (CalendarContract.Instances). */
 data class CalDate(val event: Long, val begin: Long, val end: Long)
 
-/** What becomes one entry: from which calendar, under which origin ("cal:…"), and with which note. */
-data class Taken(val calendar: Long, val source: String, val parsed: Parsed, val note: String?)
+/**
+ * What becomes one entry: from which calendar, under which origin ("cal:…"), with which note, and for a
+ * series the dates the calendar leaves out (as day counts).
+ */
+data class Taken(val calendar: Long, val source: String, val parsed: Parsed, val note: String?, val without: List<Long> = emptyList())
 
 /**
  * Takes the coming appointments of the phone's calendars over into Merks: single ones as they are, a
  * series as a series when Merks can repeat it that way. Which way that is, is read from the rule and
  * checked against the dates the calendar itself works out, so a series never shows on other days in
  * Merks than in the calendar. A weekly series on several days becomes one series per day; one that
- * Merks cannot repeat (the second Tuesday of the month) comes over as its dates in the coming year.
+ * Merks cannot repeat (the 1st and the 15th of each month) comes over as its dates in the coming year.
  * Pure Kotlin, for tests on the JVM.
  */
 object Takeover {
@@ -106,21 +111,34 @@ object Takeover {
         return Parsed(Kind.APPOINTMENT, title, local(begin, zone), local(end, zone).takeIf { end > begin }, false, repeat)
     }
 
-    private fun utcDay(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+    fun utcDay(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
 
     private fun local(ms: Long, zone: ZoneId): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
 
     private fun endOf(e: CalEvent): Long = e.end ?: e.duration?.let { duration(it) }?.let { e.start + it } ?: e.start
+
+    /** How long [e] takes, in milliseconds; 0 when the calendar does not say. */
+    fun lengthOf(e: CalEvent): Long = (endOf(e) - e.start).coerceAtLeast(0L)
+
+    /** How the series [e] repeats, when Merks can repeat it the same way as one series; else null. */
+    fun repeatOf(e: CalEvent, zone: ZoneId): Repeat? {
+        val r = fields(e.rule ?: return null)
+        val part = parts(r, dayOf(e.start, e.allDay, zone))?.singleOrNull() ?: return null
+        val finite = r.containsKey("UNTIL") || r.containsKey("COUNT")
+        return part.repeat.copy(until = if (finite) lastDay(e, r, zone) ?: return null else null)
+    }
+
+    private fun fields(rule: String): Map<String, String> = rule.split(';').mapNotNull { part ->
+        val i = part.indexOf('=')
+        if (i <= 0) null else part.substring(0, i).trim().uppercase() to part.substring(i + 1).trim().uppercase()
+    }.toMap()
 
     /** A part of a series as Merks repeats it; [day] when a weekly series on several days is split. */
     private class Part(val repeat: Repeat, val day: DayOfWeek? = null)
 
     private fun series(e: CalEvent, rule: String, own: List<CalDate>, now: Long, zone: ZoneId, untitled: String): List<Taken> {
         if (own.isEmpty()) return emptyList()
-        val r = rule.split(';').mapNotNull { part ->
-            val i = part.indexOf('=')
-            if (i <= 0) null else part.substring(0, i).trim().uppercase() to part.substring(i + 1).trim().uppercase()
-        }.toMap()
+        val r = fields(rule)
         val parts = parts(r, dayOf(own.first().begin, e.allDay, zone))
         val until = if (r.containsKey("UNTIL") || r.containsKey("COUNT")) lastDay(e, r, zone) else null
         val finite = r.containsKey("UNTIL") || r.containsKey("COUNT")
@@ -149,8 +167,8 @@ object Takeover {
 
     /**
      * [part] of the series as one series in Merks, from the first of its dates [mine] on, or null when
-     * Merks would show other dates than the calendar ([own]: the dates of all parts). A few dates the calendar leaves out (one taken out, or
-     * moved: the moved one comes over by itself) are let pass, as the series goes on as before.
+     * Merks would show other dates than the calendar ([own]: the dates of all parts). A few dates the
+     * calendar leaves out (one taken out, or moved: the moved one comes over by itself) are left out here too.
      */
     private fun asSeries(e: CalEvent, part: Part, mine: List<CalDate>, own: List<CalDate>, until: LocalDate?, zone: ZoneId, untitled: String): Taken? {
         val first = mine.first()
@@ -168,9 +186,11 @@ object Takeover {
             .map { key(it, e.allDay, zone, local = true) }.toList()
         val seen = mine.map { key(it.begin, e.allDay, zone, local = false) }
         if (!made.toSet().containsAll(seen)) return null
-        if (made.size - seen.size > maxOf(2, made.size / 10)) return null
+        val out = made.toSet() - seen.toSet()
+        if (out.size > maxOf(2, made.size / 10)) return null
+        val without = out.map { (if (it is LocalDate) it else Instant.ofEpochMilli(it as Long).atZone(zone).toLocalDate()).toEpochDay() }.sorted()
         val tag = part.day?.let { "#" + it.name.take(2) }.orEmpty()
-        return Taken(e.calendar, "cal:${e.id}$tag", p, noteOf(e))
+        return Taken(e.calendar, "cal:${e.id}$tag", p, noteOf(e), without)
     }
 
     /** What makes two dates the same: the day for a whole day (local in Merks, UTC in the calendar), else the moment. */
@@ -185,15 +205,27 @@ object Takeover {
 
     /** The ways Merks can repeat what [r] says, or null when it cannot. [first] is the first date to come. */
     private fun parts(r: Map<String, String>, first: LocalDate): List<Part>? {
-        val known = setOf("FREQ", "INTERVAL", "UNTIL", "COUNT", "WKST", "BYDAY", "BYMONTH", "BYMONTHDAY")
+        val known = setOf("FREQ", "INTERVAL", "UNTIL", "COUNT", "WKST", "BYDAY", "BYMONTH", "BYMONTHDAY", "BYSETPOS")
         if (r.keys.any { it !in known }) return null
         val every = r["INTERVAL"]?.let { it.toIntOrNull()?.takeIf { n -> n in 1..1000 } ?: return null } ?: 1
         val byDay = r["BYDAY"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
-        // "2TU", "-1FR": the second Tuesday, the last Friday of a month.
-        if (byDay != null && byDay.any { it.length != 2 }) return null
-        val days = byDay?.map { weekday(it) ?: return null }?.toSet()
         val byMonth = r["BYMONTH"]
         val byMonthDay = r["BYMONTHDAY"]
+        // "2TU", "-1FR": the second Tuesday, the last Friday of a month; or as "TU" with BYSETPOS=2.
+        if (byDay != null && (byDay.any { it.length != 2 } || r.containsKey("BYSETPOS"))) {
+            if (r["FREQ"] != "MONTHLY" || byDay.size != 1 || byMonth != null || byMonthDay != null) return null
+            val m = Regex("([+-]?\\d)?([A-Z]{2})").matchEntire(byDay.single()) ?: return null
+            val n = (m.groupValues[1].ifEmpty { r["BYSETPOS"] })?.toIntOrNull() ?: return null
+            if (weekday(m.groupValues[2]) != first.dayOfWeek) return null
+            val last = first.plusDays(7).monthValue != first.monthValue
+            return when {
+                n == -1 && last -> listOf(Part(Repeat(RepeatUnit.LAST_WEEKDAY, every)))
+                n in 1..4 && n == Repeat.nth(first) -> listOf(Part(Repeat(RepeatUnit.NTH_WEEKDAY, every)))
+                else -> null
+            }
+        }
+        if (r.containsKey("BYSETPOS")) return null
+        val days = byDay?.map { weekday(it) ?: return null }?.toSet()
         return when (r["FREQ"]) {
             "DAILY" -> when {
                 byMonth != null || byMonthDay != null -> null
@@ -209,12 +241,15 @@ object Takeover {
             }
             "MONTHLY" -> when {
                 days != null || byMonth != null -> null
+                // "The last day of the month" is what Merks makes of a series on the 31st.
+                byMonthDay == "-1" && first.dayOfMonth == 31 -> listOf(Part(Repeat(RepeatUnit.MONTH, every)))
                 byMonthDay != null && byMonthDay.toIntOrNull() != first.dayOfMonth -> null
                 else -> listOf(Part(Repeat(RepeatUnit.MONTH, every)))
             }
             "YEARLY" -> when {
                 days != null -> null
                 byMonth != null && byMonth.toIntOrNull() != first.monthValue -> null
+                byMonthDay == "-1" && first.monthValue == 2 && first.dayOfMonth == 29 -> listOf(Part(Repeat(RepeatUnit.YEAR, every)))
                 byMonthDay != null && byMonthDay.toIntOrNull() != first.dayOfMonth -> null
                 else -> listOf(Part(Repeat(RepeatUnit.YEAR, every)))
             }

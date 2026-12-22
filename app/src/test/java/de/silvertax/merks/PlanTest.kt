@@ -1,5 +1,6 @@
 package de.silvertax.merks
 
+import de.silvertax.merks.parse.Ahead
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
@@ -180,7 +181,12 @@ class PlanTest {
         fun part(start: String?, done: Boolean = false, firstDay: java.time.DayOfWeek = java.time.DayOfWeek.MONDAY) =
             Plan.section(item(1, Kind.APPOINTMENT, start, done = done), start?.let { at(it) }, now, zone, firstDay)
         assertEquals(Plan.Section.TODAY, part("2026-11-19T20:00"))
-        assertEquals(Plan.Section.TODAY, part("2026-11-17T00:00")) // began before today, still going on
+        // Began before today, still going on.
+        val holiday = item(1, Kind.APPOINTMENT, "2026-11-17T00:00").copy(allDay = true, end = at("2026-11-21T00:00"))
+        assertEquals(Plan.Section.TODAY, Plan.section(holiday, holiday.start, now, zone, java.time.DayOfWeek.MONDAY))
+        // Rang and not ticked off; an appointment entered when it was over already.
+        assertEquals(Plan.Section.OPEN, Plan.section(item(1, Kind.REMINDER, "2026-11-19T17:00"), at("2026-11-19T17:00"), now, zone, java.time.DayOfWeek.MONDAY))
+        assertEquals(Plan.Section.OVER, part("2026-11-19T10:00"))
         assertEquals(Plan.Section.TOMORROW, part("2026-11-20T13:30"))
         assertEquals(Plan.Section.THIS_WEEK, part("2026-11-22T10:00"))
         assertEquals(Plan.Section.NEXT_WEEK, part("2026-11-23T08:00"))
@@ -216,10 +222,16 @@ class PlanTest {
         // An appointment without end takes an hour; with an end it lasts until then.
         assertTrue(past(entry(Kind.APPOINTMENT, "2026-11-14T13:00", "2026-11-14T08:00")))
         assertFalse(past(entry(Kind.APPOINTMENT, "2026-11-14T14:30", "2026-11-14T08:00")))
-        // A reminder stays an hour after it rang, or after its new time when it was put off.
-        assertFalse(past(entry(Kind.REMINDER, "2026-11-14T14:30", "2026-11-14T08:00")))
-        assertTrue(past(entry(Kind.REMINDER, "2026-11-14T13:30", "2026-11-14T08:00")))
-        assertFalse(past(entry(Kind.REMINDER, "2026-11-14T12:00", "2026-11-14T08:00").copy(snooze = at("2026-11-14T14:15"))))
+        // A reminder stays until it is ticked off, at most to the end of its day or for 12 hours; ticked off,
+        // for an hour. Put off or made up for, it counts from when it rang.
+        assertFalse(past(entry(Kind.REMINDER, "2026-11-14T08:30", "2026-11-14T08:00")))
+        assertTrue(past(entry(Kind.REMINDER, "2026-11-14T13:30", "2026-11-14T08:00").copy(done = true)))
+        assertFalse(past(entry(Kind.REMINDER, "2026-11-14T14:30", "2026-11-14T08:00").copy(done = true)))
+        assertTrue(past(entry(Kind.REMINDER, "2026-11-13T13:30", "2026-11-13T08:00")))
+        assertFalse(Plan.isPast(entry(Kind.REMINDER, "2026-11-13T23:00", "2026-11-13T08:00"), at("2026-11-14T10:00"), zone))
+        assertTrue(past(entry(Kind.REMINDER, "2026-11-13T23:00", "2026-11-13T08:00")))
+        assertFalse(past(entry(Kind.REMINDER, "2026-11-12T12:00", "2026-11-12T08:00").copy(snooze = at("2026-11-14T15:15"))))
+        assertFalse(past(entry(Kind.REMINDER, "2026-11-12T12:00", "2026-11-12T08:00").copy(reminded = at("2026-11-14T09:00"))))
         // All day lasts until midnight; done changes nothing about the time.
         assertFalse(past(entry(Kind.APPOINTMENT, "2026-11-14T00:00", "2026-11-14T08:00").copy(allDay = true)))
         assertTrue(past(entry(Kind.APPOINTMENT, "2026-11-13T00:00", "2026-11-13T08:00").copy(allDay = true, done = true)))
@@ -405,5 +417,85 @@ class PlanTest {
         // Everything else with a date is always there; a note never.
         assertTrue(Plan.inAgenda(yearly("Steuererklärung abgeben", "2026-07-31T00:00"), at("2026-01-05T08:00"), zone))
         assertFalse(Plan.inAgenda(Entry(9, Kind.NOTE, "Brot kaufen", "x", null, null, false, null, at("2026-11-01T08:00")), at("2026-11-02T08:00"), zone))
+    }
+
+    // ---------- Times of its own, missed reminders, dates left out ----------
+
+    /** "Two hours before" said for one appointment counts instead of the settings; "no reminder" is none. */
+    @Test fun anEntryCanHaveReminderTimesOfItsOwn() {
+        val e = entry(Kind.APPOINTMENT, "2026-11-17T14:30", "2026-11-11T20:00")
+        assertEquals(at("2026-11-17T12:30"), next(e.copy(remind = listOf(120)), "2026-11-12T08:00"))
+        assertEquals(at("2026-11-16T18:00"), next(e.copy(remind = listOf(Ahead.EVE, 60)), "2026-11-12T08:00"))
+        assertEquals(at("2026-11-17T13:30"), next(e.copy(remind = listOf(Ahead.EVE, 60)), "2026-11-16T18:00"))
+        assertNull(next(e.copy(remind = emptyList()), "2026-11-12T08:00"))
+        // Two days before, by the clock on the wall; a whole day in the morning.
+        assertEquals(at("2026-11-15T14:30"), next(e.copy(remind = listOf(2 * Ahead.DAY)), "2026-11-12T08:00"))
+        assertEquals(at("2026-11-15T08:00"), next(entry(Kind.APPOINTMENT, "2026-11-17T00:00", "2026-11-11T20:00").copy(allDay = true, remind = listOf(2 * Ahead.DAY)), "2026-11-12T08:00"))
+    }
+
+    /** An appointment in ten minutes: a quarter of an hour ahead is over, so it reminds when it starts. */
+    @Test fun enteredMinutesAheadItStillReminds() {
+        val e = entry(Kind.APPOINTMENT, "2026-11-11T20:10", "2026-11-11T20:00")
+        assertEquals(at("2026-11-11T20:10"), next(e, "2026-11-11T20:00"))
+    }
+
+    /** What comes every day does not ring the evening before each time. */
+    @Test fun aDailyAppointmentRemindsOnItsDay() {
+        val e = entry(Kind.APPOINTMENT, "2026-11-12T10:00", "2026-11-11T12:00", repeat = Repeat(RepeatUnit.DAY, 1))
+        assertEquals(at("2026-11-12T09:00"), next(e, "2026-11-11T12:00"))
+        assertEquals(at("2026-11-13T09:00"), next(e, "2026-11-12T09:00"))
+        // With only the evening before chosen: shortly ahead, rather than never.
+        assertEquals(at("2026-11-12T09:45"), next(e, "2026-11-11T12:00", setOf(Lead.EVE)))
+        // Asked for in so many words, it does.
+        assertEquals(at("2026-11-11T18:00"), next(e.copy(remind = listOf(Ahead.EVE)), "2026-11-11T12:00"))
+    }
+
+    /** The phone was off when it should have rung. */
+    @Test fun missedRemindersAreFound() {
+        val since = at("2026-11-01T00:00")
+        fun missed(e: Entry, now: String, from: Long = since) = Plan.missed(e, at(now), Lead.DEFAULT, zone, from)
+        val call = entry(Kind.REMINDER, "2026-11-13T09:00", "2026-11-11T20:00")
+        assertNull(missed(call, "2026-11-13T08:59"))
+        assertEquals(at("2026-11-13T09:00"), missed(call, "2026-11-14T10:00"))
+        // Shown already, ticked off, or from before this was looked after.
+        assertNull(missed(call.copy(reminded = at("2026-11-13T09:00")), "2026-11-14T10:00"))
+        assertNull(missed(call.copy(done = true), "2026-11-14T10:00"))
+        assertNull(missed(call, "2026-11-14T10:00", from = at("2026-11-13T12:00")))
+        assertNull(missed(call, "2026-11-25T10:00"))
+        // An appointment: the last reminder, as long as it is not over.
+        val visit = entry(Kind.APPOINTMENT, "2026-11-13T15:00", "2026-11-11T20:00")
+        assertEquals(at("2026-11-12T18:00"), missed(visit, "2026-11-13T10:00"))
+        assertEquals(at("2026-11-13T14:00"), missed(visit, "2026-11-13T14:30"))
+        assertNull(missed(visit.copy(reminded = at("2026-11-13T14:01")), "2026-11-13T14:30"))
+        assertNull(missed(visit, "2026-11-13T16:30"))
+        // Of a series the last one, unless that is long ago.
+        val pills = entry(Kind.REMINDER, "2026-11-12T08:00", "2026-11-11T20:00", repeat = Repeat(RepeatUnit.DAY, 1))
+        assertEquals(at("2026-11-15T08:00"), missed(pills, "2026-11-15T10:00"))
+        assertNull(missed(pills, "2026-11-15T22:00"))
+        // Put off, and the phone was off at the new time.
+        val later = call.copy(reminded = at("2026-11-13T09:00"), snooze = at("2026-11-13T10:00"))
+        assertEquals(at("2026-11-13T10:00"), missed(later, "2026-11-13T11:00"))
+        // The clock was ahead by a day once: that must not swallow what comes due now.
+        assertEquals(at("2026-11-13T09:00"), missed(call.copy(reminded = at("2026-11-20T09:00")), "2026-11-13T09:30"))
+    }
+
+    /** "Every first Monday", "every last Friday of the month". */
+    @Test fun aWeekdayOfTheMonth() {
+        fun days(e: Entry) = Plan.starts(e, zone).take(4).map { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }.toList()
+        val first = entry(Kind.APPOINTMENT, "2027-01-04T19:00", "2026-12-22T14:00", repeat = Repeat(RepeatUnit.NTH_WEEKDAY, 1))
+        assertEquals(listOf("2027-01-04", "2027-02-01", "2027-03-01", "2027-04-05"), days(first))
+        val last = entry(Kind.APPOINTMENT, "2027-01-29T18:00", "2026-12-22T14:00", repeat = Repeat(RepeatUnit.LAST_WEEKDAY, 1))
+        assertEquals(listOf("2027-01-29", "2027-02-26", "2027-03-26", "2027-04-30"), days(last))
+        // A fifth Friday is not there every month: then the last one.
+        val fifth = last.copy(repeat = Repeat(RepeatUnit.NTH_WEEKDAY, 2))
+        assertEquals(listOf("2027-01-29", "2027-03-26", "2027-05-28", "2027-07-30"), days(fifth))
+    }
+
+    /** One date of a series is left out; the others stay. */
+    @Test fun aDateLeftOutIsPassedOver() {
+        val choir = entry(Kind.APPOINTMENT, "2026-11-12T18:00", "2026-11-11T20:00", repeat = Repeat(RepeatUnit.WEEK, 1))
+        val out = choir.copy(without = listOf(java.time.LocalDate.parse("2026-11-19").toEpochDay()))
+        assertEquals(at("2026-11-26T17:00"), next(out, "2026-11-12T19:00", setOf(Lead.HOUR)))
+        assertEquals(at("2026-11-26T18:00"), Plan.upcoming(out, at("2026-11-13T00:00"), zone)?.start)
     }
 }

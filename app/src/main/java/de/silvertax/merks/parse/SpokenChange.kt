@@ -13,8 +13,14 @@ import java.time.temporal.ChronoUnit
  * these are the new name. Read with the built-in rules; pure Kotlin, for tests on the JVM.
  */
 object SpokenChange {
-    /** The entry after the change, and what happens to its note. */
-    data class Result(val entry: Parsed, val addNote: String? = null, val clearNote: Boolean = false)
+    /**
+     * The entry after the change, and what happens to its note. [remove]: it is to be deleted; with
+     * [oneDate], of a series only the next date ("fällt diese Woche aus").
+     */
+    data class Result(
+        val entry: Parsed, val addNote: String? = null, val clearNote: Boolean = false,
+        val remove: Boolean = false, val oneDate: Boolean = false,
+    )
 
     private class Words(
         val lead: Regex,

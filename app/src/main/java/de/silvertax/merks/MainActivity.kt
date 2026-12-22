@@ -413,6 +413,8 @@ class MainActivity : MerksActivity() {
 
     private fun sectionName(s: Plan.Section): String = getString(
         when (s) {
+            Plan.Section.OPEN -> R.string.section_open
+            Plan.Section.OVER -> R.string.section_over
             Plan.Section.TODAY -> R.string.section_today
             Plan.Section.TOMORROW -> R.string.section_tomorrow
             Plan.Section.THIS_WEEK -> R.string.section_this_week
@@ -657,7 +659,7 @@ class MainActivity : MerksActivity() {
                     capital(if (birthday) Format.countdown(this@MainActivity, e, start!!, System.currentTimeMillis()) else Format.cardLine(this@MainActivity, e, start)),
                 )
                 if (e.repeat != null && !e.done && !birthday) {
-                    val repeat = Format.repeatText(this@MainActivity, e.repeat)
+                    val repeat = Format.repeatText(this@MainActivity, e.repeat, start ?: e.start ?: 0L)
                     if (line.isNotEmpty()) line.append(" · ")
                     line.append(withSymbol(this, R.drawable.ic_repeat, if (line.isEmpty()) capital(repeat) else repeat))
                 }
@@ -761,6 +763,17 @@ class MainActivity : MerksActivity() {
         fun tabIntent(ctx: Context, t: Tab): Intent = Intent(ctx, MainActivity::class.java)
             .putExtra(EXTRA_TAB, t.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /**
+         * The list with the details of entry [id] open, e.g. from its reminder. With an action of its own,
+         * so it is never mixed up with the plain way to the list.
+         */
+        fun entryIntent(ctx: Context, id: Long): Intent = Intent(ctx, MainActivity::class.java)
+            .setAction(ACTION_ENTRY)
+            .putExtra(EXTRA_ENTRY, id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        private const val ACTION_ENTRY = "de.silvertax.merks.action.ENTRY"
 
         /** The notes, as the notes widget opens them. */
         fun notesIntent(ctx: Context): Intent = tabIntent(ctx, Tab.NOTES)

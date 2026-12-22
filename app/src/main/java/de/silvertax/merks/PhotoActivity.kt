@@ -523,7 +523,7 @@ class PhotoActivity : MerksActivity() {
         pick.setOnCheckedChangeListener { _, on -> model.dates[i] = model.dates[i].copy(chosen = on) }
         v.findViewById<TextView>(R.id.date_day).text = Format.dayText(this, d.day)
         // From a plan or a calendar file a date can bring its own title and room, and be a series.
-        v.findViewById<TextView>(R.id.date_time).text = listOfNotNull(Format.photoTime(this, d), d.repeat?.let { Format.repeatText(this, it) }).joinToString(" · ")
+        v.findViewById<TextView>(R.id.date_time).text = listOfNotNull(Format.photoTime(this, d), d.repeat?.let { Format.repeatText(this, it, d.day) }).joinToString(" · ")
         v.findViewById<TextView>(R.id.date_title).apply {
             text = d.title.orEmpty()
             visibility = if (d.title == null) View.GONE else View.VISIBLE

@@ -56,7 +56,7 @@ object Glance {
             return
         }
         val at = Plan.nextChange(entries, now, zone)
-        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+        if (Scheduler.exact(ctx)) {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pi)
         } else {
             am.setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
@@ -106,7 +106,14 @@ object Glance {
 class GlanceReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         // The planned wake-up comes without an action; everything else must be one of these.
-        if (intent.action == null || intent.action in SYSTEM) Glance.refresh(ctx)
+        if (intent.action != null && intent.action !in SYSTEM) return
+        // Another time or time zone: whole days stay the days they were, and the alarms follow the new clock.
+        if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) Store.followZone(ctx)
+        if (intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED) {
+            Scheduler.catchUp(ctx)
+            Scheduler.rescheduleAll(ctx)
+        }
+        Glance.refresh(ctx)
     }
 
     private companion object {

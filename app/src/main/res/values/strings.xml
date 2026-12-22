@@ -22,8 +22,15 @@
     <string name="done">Done</string>
     <string name="undo">Undo</string>
     <string name="undone_change">Old time restored</string>
+    <string name="undone_delete">It is back</string>
     <string name="change">Change</string>
     <string name="changed_label">Changed</string>
+    <plurals name="saved_several">
+        <item quantity="one">%1$d entry saved</item>
+        <item quantity="other">%1$d entries saved</item>
+    </plurals>
+    <string name="removed_label">Deleted</string>
+    <string name="left_out_label">Cancelled this once</string>
     <string name="edit_voice">Change by voice</string>
     <string name="edit_hint">What changes for “%1$s”? E.g. “Friday at 10”, “Call it window cleaning” or “Note: bring a bucket”</string>
     <string name="err_no_change">I couldn\'t make a change out of that.</string>
@@ -55,6 +62,9 @@
     <string name="hint_silence">No sound came from the microphone. Is it blocked, or is another app using it?</string>
     <string name="err_network">Speech recognition needs internet right now.</string>
     <string name="err_mic">I can\'t listen without permission to use the microphone.</string>
+    <string name="err_mic_settings">Allow the microphone for Merks in the phone’s settings, under “Permissions”.</string>
+    <string name="open_phone_settings">Open settings</string>
+    <string name="allow">Allow</string>
     <string name="err_no_recognizer">No speech recognition is set up on this phone.</string>
     <string name="err_generic">Speech recognition didn\'t work (error %1$d).</string>
     <string name="err_not_ready">Speech recognition wasn\'t ready. Please try again.</string>
@@ -95,6 +105,7 @@
 
     <string name="channel_name">Reminders</string>
     <string name="notif_reminder">You wanted to be reminded of this.</string>
+    <string name="notif_reminder_late">Missed: %1$s</string>
 
     <string name="channel_confirm">Confirmations</string>
     <string name="update_text">Version %1$s is available.</string>
@@ -193,6 +204,7 @@
 
     <string name="due_today">Today</string>
     <string name="due_tomorrow">Tomorrow</string>
+    <string name="due_yesterday">Yesterday</string>
     <string name="until_day">until %1$s</string>
     <string name="due_at">%1$s at %2$s</string>
 
@@ -205,6 +217,13 @@
     <string name="repeat_every_months">every %1$d months</string>
     <string name="repeat_every_years">every %1$d years</string>
     <string name="repeat_workdays">weekdays (Mon–Fri)</string>
+    <string name="repeat_nth">every %1$s %2$s of the month</string>
+    <string name="repeat_nth_some">every %3$d months on the %1$s %2$s</string>
+    <string name="nth_1">first</string>
+    <string name="nth_2">second</string>
+    <string name="nth_3">third</string>
+    <string name="nth_4">fourth</string>
+    <string name="nth_last">last</string>
     <string name="repeat_until">%1$s until %2$s</string>
 
     <string name="ai_err_bad_name">Invalid model name.</string>
@@ -296,7 +315,26 @@
     <string name="lead_min_30">30 minutes before</string>
     <string name="lead_min_15">15 minutes before</string>
     <string name="lead_start">when it starts</string>
+    <string name="lead_90">1½ hours before</string>
+    <plurals name="lead_minutes">
+        <item quantity="one">%1$d minute before</item>
+        <item quantity="other">%1$d minutes before</item>
+    </plurals>
+    <plurals name="lead_hours">
+        <item quantity="one">%1$d hour before</item>
+        <item quantity="other">%1$d hours before</item>
+    </plurals>
+    <plurals name="lead_days">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <plurals name="lead_weeks">
+        <item quantity="one">%1$d week before</item>
+        <item quantity="other">%1$d weeks before</item>
+    </plurals>
     <string name="leads_none">No reminder</string>
+    <string name="reminds">Reminds you %1$s</string>
+    <string name="reminds_not">Does not remind you</string>
     <string name="own_calendar_leave_title">Take them out of the calendar?</string>
     <string name="own_calendar_leave_yes">Take them out</string>
     <string name="own_calendar_leave_no">Leave them there</string>
@@ -370,6 +408,8 @@
     <string name="photo_no_picker">No app found for choosing files.</string>
     <string name="read_from_file">Taken from a file or message: “%1$s”</string>
     <string name="section_today">Today</string>
+    <string name="section_open">Still open</string>
+    <string name="section_over">Already over</string>
     <string name="section_tomorrow">Tomorrow</string>
     <string name="section_this_week">This week</string>
     <string name="section_next_week">Next week</string>
@@ -420,6 +460,8 @@
     <string name="countdown_minutes">in %1$d min</string>
     <string name="countdown_hours">in %1$d hr</string>
     <string name="overlap">At the same time: “%1$s” at %2$s</string>
+    <string name="warn_past">This time is already over.</string>
+    <string name="warn_no_time">Without a day and time, Merks cannot remind you.</string>
     <plurals name="countdown_days">
         <item quantity="one">in %1$d day</item>
         <item quantity="other">in %1$d days</item>
@@ -428,6 +470,8 @@
     <string name="understood">Understood: %1$s</string>
     <string name="understood_note">Note: %1$s</string>
     <string name="understood_no_note">Remove the note</string>
+    <string name="understood_delete">delete it</string>
+    <string name="understood_left_out">next date is left out</string>
     <string name="write_as_text">Keep as text</string>
     <string name="write_read_again">Read the day and time from the text</string>
     <string name="tile_speak_long">Merks: Speak</string>
