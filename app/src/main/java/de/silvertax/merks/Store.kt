@@ -617,6 +617,12 @@ object Store {
         return over.size
     }
 
+    /** Whether the series [e] has a date on [day]. */
+    private fun hasDate(e: Entry, day: LocalDate): Boolean {
+        val zone = ZoneId.systemDefault()
+        return Plan.starts(e, zone).map { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.takeWhile { !it.isAfter(day) }.any { it == day }
+    }
+
     /** [e] as it is at its current date: a series at its next one, or the last one when it is over. */
     fun current(e: Entry, now: Long = System.currentTimeMillis()): Parsed {
         val zone = ZoneId.systemDefault()
@@ -657,8 +663,8 @@ object Store {
         val p = r.entry
         if (r.remove) {
             Prefs.rememberBefore(ctx, old)
-            // "Fällt aus": of a series only its next date, the rest goes on.
-            val next = cur.start?.toLocalDate().takeIf { r.oneDate && old.repeat != null }
+            // "Fällt aus": of a series only one date, the next or the one named; the rest goes on.
+            val next = (r.day?.takeIf { hasDate(old, it) } ?: cur.start?.toLocalDate()).takeIf { r.oneDate && old.repeat != null }
             if (next != null) return Changed(leaveOut(ctx, old, next), noteOnly = false, added = null, leftOut = next)
             remove(ctx, old)
             return Changed(old, noteOnly = false, added = null, removed = true)

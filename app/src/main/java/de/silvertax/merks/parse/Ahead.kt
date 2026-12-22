@@ -41,7 +41,7 @@ object Ahead {
 
     // One amount: "zwei Stunden", "eine halbe Stunde", "anderthalb Stunden", "2h".
     private val DE_AMOUNT = "(?:(?:eine\\s+)?(?:halbe\\s+stunde|viertelstunde|dreiviertelstunde)|(?:anderthalb|eineinhalb)\\s+stunden|" +
-        "$DE_COUNT\\s*(?:minuten?|min\\.?|stunden?|std\\.?|h|tagen?|tage|wochen?))"
+        "$DE_COUNT\\s*(?:minuten?|min\\.?|stunden?|std\\.?|h|tag(?:en?)?|wochen?))"
     private val EN_AMOUNT = "(?:(?:a\\s+)?half\\s+(?:an\\s+)?hour|(?:a\\s+)?quarter\\s+of\\s+an\\s+hour|an\\s+hour\\s+and\\s+a\\s+half|" +
         "$EN_COUNT\\s*(?:minutes?|mins?\\.?|hours?|hrs?\\.?|h|days?|weeks?))"
 

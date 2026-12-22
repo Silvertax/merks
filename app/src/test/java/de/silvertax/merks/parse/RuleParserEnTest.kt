@@ -2,6 +2,7 @@ package de.silvertax.merks.parse
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 class RuleParserEnTest {
@@ -53,9 +54,9 @@ class RuleParserEnTest {
 
     @Test fun clockTime() = check("Monday at 9:15 car repair shop", Kind.APPOINTMENT, "2026-11-16T09:15", "Car repair shop")
 
-    @Test fun pmToday() = check("At 10 pm take pills", Kind.APPOINTMENT, "2026-11-11T22:00", "Take pills")
+    @Test fun pmToday() = check("At 10 pm take pills", Kind.REMINDER, "2026-11-11T22:00", "Take pills")
 
-    @Test fun spokenHourRollsToTomorrow() = check("At 3 call Klaus", Kind.APPOINTMENT, "2026-11-12T15:00", "Call Klaus")
+    @Test fun spokenHourRollsToTomorrow() = check("At 3 call Klaus", Kind.REMINDER, "2026-11-12T15:00", "Call Klaus")
 
     @Test fun quarterTo() = check(
         "Thursday quarter to eight in the evening choir", Kind.APPOINTMENT, "2026-11-12T19:45", "Choir",
@@ -77,7 +78,7 @@ class RuleParserEnTest {
     )
 
     @Test fun everyDayAt8am() = check(
-        "Every day at 8 am take pills", Kind.APPOINTMENT, "2026-11-12T08:00", "Take pills",
+        "Every day at 8 am take pills", Kind.REMINDER, "2026-11-12T08:00", "Take pills",
         repeat = Repeat(RepeatUnit.DAY, 1),
     )
 
@@ -156,9 +157,9 @@ class RuleParserEnTest {
 
     // Hours without am/pm
 
-    @Test fun todayAtNineInTheEvening() = check("Today at 9 take pills", Kind.APPOINTMENT, "2026-11-11T21:00", "Take pills")
+    @Test fun todayAtNineInTheEvening() = check("Today at 9 take pills", Kind.REMINDER, "2026-11-11T21:00", "Take pills")
 
-    @Test fun bareHourTakesTheComingEvening() = check("At 9 call Peter", Kind.APPOINTMENT, "2026-11-11T21:00", "Call Peter")
+    @Test fun bareHourTakesTheComingEvening() = check("At 9 call Peter", Kind.REMINDER, "2026-11-11T21:00", "Call Peter")
 
     @Test fun bareTenStaysTomorrowMorning() = check("At 10 dentist", Kind.APPOINTMENT, "2026-11-12T10:00", "Dentist")
 
@@ -168,10 +169,10 @@ class RuleParserEnTest {
 
     @Test fun clockTimeIsAfternoon() = check("Pick up the kids at 3:15", Kind.APPOINTMENT, "2026-11-12T15:15", "Pick up the kids")
 
-    @Test fun midnight() = check("At midnight take the medicine", Kind.APPOINTMENT, "2026-11-11T23:59", "Take the medicine")
+    @Test fun midnight() = check("At midnight take the medicine", Kind.REMINDER, "2026-11-11T23:59", "Take the medicine")
 
     @Test fun thisAfternoon() = check(
-        "This afternoon call the plumber", Kind.APPOINTMENT, "2026-11-11T15:00", "Call the plumber", at = wednesdayMorning,
+        "This afternoon call the plumber", Kind.REMINDER, "2026-11-11T15:00", "Call the plumber", at = wednesdayMorning,
     )
 
     // Soon: reminders
@@ -195,12 +196,12 @@ class RuleParserEnTest {
     )
 
     @Test fun everyWeekday() = check(
-        "Every weekday at 7 am walk the dog", Kind.APPOINTMENT, "2026-11-12T07:00", "Walk the dog",
+        "Every weekday at 7 am walk the dog", Kind.REMINDER, "2026-11-12T07:00", "Walk the dog",
         repeat = Repeat(RepeatUnit.WORKDAY, 1),
     )
 
     @Test fun weekdaySeriesStartsOnMonday() = check(
-        "On weekdays at 7 am walk the dog", Kind.APPOINTMENT, "2026-11-16T07:00", "Walk the dog",
+        "On weekdays at 7 am walk the dog", Kind.REMINDER, "2026-11-16T07:00", "Walk the dog",
         repeat = Repeat(RepeatUnit.WORKDAY, 1), at = saturdayMorning,
     )
 
@@ -289,5 +290,80 @@ class RuleParserEnTest {
     @Test fun birthdayTitlesWithoutLeftovers() {
         check("It's Tom's birthday on May 5", Kind.APPOINTMENT, "2027-05-05T00:00", "Tom's birthday", allDay = true, repeat = yearly)
         check("Ronny's birthday is on the 14th of February", Kind.APPOINTMENT, "2027-02-14T00:00", "Ronny's birthday", allDay = true, repeat = yearly)
+    }
+
+    // ---------- 0.27: more ways to say a day and a time ----------
+
+    private val tuesdayAfternoon = LocalDateTime.of(2026, 12, 22, 14, 5)
+    private fun says(text: String, start: String?, title: String, kind: Kind = Kind.APPOINTMENT, allDay: Boolean = false, end: String? = null, repeat: Repeat? = null) =
+        check(text, kind, start, title, allDay = allDay, end = end, repeat = repeat, at = tuesdayAfternoon)
+
+    @Test fun hoursAsPeopleSayThem() {
+        says("Tomorrow at half eight breakfast", "2026-12-23T08:30", "Breakfast")
+        says("Tomorrow at ten past eight bus", "2026-12-23T08:10", "Bus")
+        says("Tomorrow at five to nine school", "2026-12-23T08:55", "School")
+        says("Friday shortly after ten coffee with Gina", "2026-12-25T10:00", "Coffee with Gina")
+        says("Tomorrow at eight thirty school", "2026-12-23T08:30", "School")
+        says("From 10 pm to 1 am night shift", "2026-12-22T22:00", "Night shift", end = "2026-12-23T01:00")
+        // What it is about says which half of the day; a number of pages is no time.
+        says("Breakfast at 7", "2026-12-23T07:00", "Breakfast")
+        says("Friday at 8 movies", "2026-12-25T20:00", "Movies")
+        says("Read chapter 10 to 12", null, "Read chapter 10 to 12", Kind.NOTE)
+    }
+
+    @Test fun daysFurtherAhead() {
+        says("Monday in a week at 10 doctor", "2027-01-04T10:00", "Doctor")
+        says("In three weeks on Wednesday at 8 blood work", "2027-01-13T08:00", "Blood work")
+        says("The week after next Tuesday urologist 8:15 am", "2027-01-05T08:15", "Urologist")
+        says("In half a year dentist checkup", "2027-06-22T00:00", "Dentist checkup", allDay = true)
+        says("End of January do taxes", "2027-01-31T00:00", "Do taxes", allDay = true)
+        says("End of next week return the package", "2027-01-01T00:00", "Return the package", allDay = true)
+        says("February 29 celebrate leap day", "2028-02-29T00:00", "Celebrate leap day", allDay = true)
+    }
+
+    @Test fun daysByTheirName() {
+        says("Christmas Eve at 5 pm church", "2026-12-24T17:00", "Christmas Eve church")
+        says("Easter Monday egg hunt", "2027-03-29T00:00", "Easter Monday egg hunt", allDay = true)
+        says("Good Friday closed", "2027-03-26T00:00", "Good Friday closed", allDay = true)
+        says("New Year's Eve party at 8 pm", "2026-12-31T20:00", "New Year's Eve party")
+        says("Gift for Christmas for mom", null, "Gift for Christmas for mom", Kind.NOTE)
+    }
+
+    @Test fun lengthsAndSeveralDays() {
+        says("Tomorrow at 10 massage for two hours", "2026-12-23T10:00", "Massage", end = "2026-12-23T12:00")
+        says("Tomorrow 10 to 12 plumber", "2026-12-23T10:00", "Plumber", end = "2026-12-23T12:00")
+        says("Starting January 3 for two weeks vacation", "2027-01-03T00:00", "Vacation", allDay = true, end = "2027-01-16T00:00")
+        says("Monday to Friday at 8 am training", "2026-12-28T08:00", "Training", repeat = Repeat(RepeatUnit.DAY, 1, LocalDate.parse("2027-01-01")))
+    }
+
+    @Test fun moreRhythms() {
+        says("Every first Monday of the month meetup 7 pm", "2027-01-04T19:00", "Meetup", repeat = Repeat(RepeatUnit.NTH_WEEKDAY, 1))
+        says("Every last Friday of the month beers at 6 pm", "2026-12-25T18:00", "Beers", repeat = Repeat(RepeatUnit.LAST_WEEKDAY, 1))
+        says("Once a year car inspection on June 5", "2027-06-05T00:00", "Car inspection", allDay = true, repeat = Repeat(RepeatUnit.YEAR, 1))
+        val march = Repeat(RepeatUnit.WEEK, 1, LocalDate.parse("2027-03-31"))
+        says("Every Wednesday 4 pm swimming until the end of March", "2026-12-23T16:00", "Swimming", repeat = march)
+        says("Every Wednesday 4 pm swimming until March 31", "2026-12-23T16:00", "Swimming", repeat = march)
+    }
+
+    @Test fun whenToRemindOfAnAppointment() {
+        fun reminds(text: String, title: String, vararg times: Int) {
+            val p = RuleParserEn.parse(text, tuesdayAfternoon)
+            assertEquals(text, Kind.APPOINTMENT, p.kind)
+            assertEquals(text, title, p.title)
+            assertEquals(text, times.toList(), p.remind)
+        }
+        reminds("Tomorrow at 10 dentist, remind me two hours before", "Dentist", 120)
+        reminds("Dentist tomorrow 10 am with a reminder 30 minutes before", "Dentist", 30)
+        reminds("Dentist tomorrow at 10 remind me the evening before", "Dentist", Ahead.EVE)
+        reminds("Friday 2 pm flight, remind me a day and three hours before", "Flight", Ahead.DAY, 180)
+        reminds("Tomorrow at 10 dentist without reminder", "Dentist")
+    }
+
+    @Test fun thingsToDoRingOnTime() {
+        says("Wake me up tomorrow at 6", "2026-12-23T06:00", "Get up", Kind.REMINDER)
+        says("Set an alarm for 7 am", "2026-12-23T07:00", "Get up", Kind.REMINDER)
+        says("Take pills at 8", "2026-12-22T20:00", "Take pills", Kind.REMINDER)
+        says("Injection at Dr. Miller tomorrow at 8", "2026-12-23T08:00", "Injection at Dr. Miller")
+        says("Remind me in 20 minutes about the laundry", "2026-12-22T14:25", "Laundry", Kind.REMINDER)
     }
 }

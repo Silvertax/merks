@@ -1,6 +1,7 @@
 package de.silvertax.merks.parse
 
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -8,18 +9,20 @@ import java.time.temporal.ChronoUnit
 /**
  * A change to an entry, said in one go: another day or time ("auf Montag um 10", "eine Stunde
  * später"), another name ("heißt Fenster putzen"), something for its note ("Notiz: Eimer mitnehmen"),
- * how often it comes back ("jedes Jahr", "nur einmal"), or another kind ("als Erinnerung"). What is not
- * said stays as it was: "um 10" keeps the day, "auf Montag" keeps the time. Words that say none of
- * these are the new name. Read with the built-in rules; pure Kotlin, for tests on the JVM.
+ * how often it comes back ("jedes Jahr", "nur einmal"), another kind ("als Erinnerung"), when it ends
+ * ("bis 12 Uhr", "dauert zwei Stunden") or reminds ("erinnere mich zwei Stunden vorher"), or that it is off
+ * ("löschen", "fällt diese Woche aus"). What is not said stays as it was: "um 10" keeps the day, "auf
+ * Montag" keeps the time. Words that say none of these are the new name. Read with the built-in rules;
+ * pure Kotlin, for tests on the JVM.
  */
 object SpokenChange {
     /**
      * The entry after the change, and what happens to its note. [remove]: it is to be deleted; with
-     * [oneDate], of a series only the next date ("fällt diese Woche aus").
+     * [oneDate], of a series only one date ("fällt diese Woche aus"): the next one, or the one on [day].
      */
     data class Result(
         val entry: Parsed, val addNote: String? = null, val clearNote: Boolean = false,
-        val remove: Boolean = false, val oneDate: Boolean = false,
+        val remove: Boolean = false, val oneDate: Boolean = false, val day: LocalDate? = null,
     )
 
     private class Words(
@@ -40,6 +43,12 @@ object SpokenChange {
         val later: Regex,
         val numbers: Map<String, Long>,
         val fallbacks: Set<String>,
+        /** The whole entry goes; or, of a series, one date falls away. */
+        val delete: Regex,
+        val off: Regex,
+        /** "Bis 12 Uhr", "geht bis Freitag": when it ends, not when it is. */
+        val until: Regex,
+        val lasts: Regex,
     )
 
     private fun r(p: String) = Regex(p, RegexOption.IGNORE_CASE)
@@ -94,6 +103,15 @@ object SpokenChange {
             "fünfzehn" to 15, "zwanzig" to 20, "dreißig" to 30, "vierzig" to 40, "fünfundvierzig" to 45,
         ),
         fallbacks = setOf("Termin", "Erinnerung"),
+        delete = r(
+            "^(?:(?:den|die|das)\\s+)?(?:(?:ganzen?\\s+)?(?:termin|erinnerung|notiz|eintrag|serie|alle|alles|es|das)\\s+)?(?:bitte\\s+)?(?:(?:kann|soll)\\s+)?(?:wieder\\s+|ganz\\s+|komplett\\s+)?" +
+                "(?:löschen|entfernen|streichen|weg|weg\\s+damit|raus)$|" +
+                "^(?:lösch|entfern|streich)e?(?:\\s+(?:bitte|es|das|ihn|sie|(?:den|die|das|diesen|diese|dieses)\\s+(?:ganzen?\\s+)?(?:termin|erinnerung|notiz|eintrag|serie)|alles|alle))*$|" +
+                "^(?:(?:das|es)\\s+)?(?:hat\\s+sich\\s+erledigt|brauche?\\s+ich\\s+nicht\\s+mehr)$",
+        ),
+        off = r("\\b(?:fällt|fallen|ist|wurde|wird|sind)\\b.*\\b(?:aus|abgesagt|ausgefallen|weg)$|^(?:.*\\s)?(?:absagen|abgesagt|ausfallen|überspringen|auslassen)$|^(?:diese|nächste|kommende)\\s+woche\\s+nicht$"),
+        until = r("^(?:(?:(?:es|das|er|der\\s+termin)\\s+)?(?:geht|dauert|ist)\\s+)?(?:nur\\s+)?bis\\s+(.+)$"),
+        lasts = r("^(?:(?:es|das|er|der\\s+termin)\\s+)?(?:dauert|geht|für)\\s+(.+)$"),
     )
 
     private val EN = Words(
@@ -131,6 +149,13 @@ object SpokenChange {
             "thirty" to 30, "forty" to 40, "forty-five" to 45, "forty five" to 45,
         ),
         fallbacks = setOf("Appointment", "Reminder"),
+        delete = r(
+            "^(?:delete|remove|erase)(?:\\s+(?:it|this|that|all|(?:the|this)\\s+(?:whole\\s+)?(?:appointment|reminder|note|entry|series)|please))*$|" +
+                "^cancel\\s+(?:it|this|(?:the|this)\\s+(?:whole\\s+)?(?:appointment|reminder|series))$|^(?:i\\s+)?(?:don['’]?t|do\\s+not)\\s+need\\s+(?:it|this|that)(?:\\s+any\\s?more)?$",
+        ),
+        off = r("^(?:.*\\s)?(?:is\\s+|was\\s+)?(?:cancell?ed|called\\s+off)(?:\\s+(?:this|next)\\s+week)?$|^skip\\b.*$|^not\\s+(?:this|next)\\s+week$"),
+        until = r("^(?:(?:it|this)\\s+)?(?:(?:goes|lasts|runs|is)\\s+)?(?:only\\s+)?(?:until|till|til)\\s+(.+)$"),
+        lasts = r("^(?:(?:it|this)\\s+)?(?:lasts|takes|for)\\s+(.+)$"),
     )
 
     /** A first capital and no stray punctuation, as a title or a note. */
@@ -147,6 +172,20 @@ object SpokenChange {
         // "Ach, egal": nothing is to change.
         if (said.isEmpty() || w.never.matches(said)) return null
         if (w.clearNote.containsMatchIn(said)) return if (current.kind == Kind.NOTE) null else Result(current, clearNote = true)
+        if (w.delete.matches(said)) return Result(current, remove = true)
+        if (w.off.containsMatchIn(said)) {
+            // "Fällt am 11. Januar aus": that date; "diese Woche" or nothing: the next one.
+            val day = (if (english) RuleParserEn.read(said, now, monthFirst) else RuleParser.read(said, now)).takeIf { it.daySaid }?.parsed?.start?.toLocalDate()
+            return Result(current, remove = true, oneDate = true, day = day)
+        }
+        // "Erinnere mich zwei Stunden vorher": when to remind, and maybe another time as well ("um 10, erinnere mich …").
+        if (current.start != null && current.kind != Kind.NOTE) Ahead.take(said, english)?.let { ahead ->
+            val more = if (ahead.rest.any { it.isLetterOrDigit() }) read(ahead.rest, current, now, english, monthFirst) else null
+            // What is left over of the words for it is no new name.
+            val base = more?.entry?.takeIf { it.title == current.title && it.kind == current.kind && !more.remove } ?: current
+            return base.copy(remind = ahead.times).takeIf { it != current }?.let { Result(it) }
+        }
+        ending(said, w, current, now, english, monthFirst)?.let { return it }
 
         var rest = said
         fun cut(r: Regex): MatchResult? {
@@ -304,8 +343,37 @@ object SpokenChange {
                 end = null
             }
         }
-        val after = Parsed(kind, title, start, end, whole, repeat.takeIf { start != null })
+        val after = Parsed(kind, title, start, end, whole, repeat.takeIf { start != null }, current.remind.takeIf { start != null })
         return if (after == current) null else Result(after)
+    }
+
+    /** "Bis 12 Uhr", "bis Freitag", "dauert zwei Stunden": when it ends; null when [said] is nothing of the kind. */
+    private fun ending(said: String, w: Words, current: Parsed, now: LocalDateTime, english: Boolean, monthFirst: Boolean): Result? {
+        val start = current.start ?: return null
+        if (current.kind != Kind.APPOINTMENT) return null
+        w.until.matchEntire(said)?.let { m ->
+            // Read from the start on: "bis 12" is the next 12 o'clock after it.
+            val words = m.groupValues[1]
+            val at = (if (english) "at " else "um ") + words
+            val r = if (english) RuleParserEn.read(words, start, monthFirst) else RuleParser.read(words, start)
+            if (r.daySaid && !r.clockSaid && !r.titleSaid && current.allDay) {
+                val last = r.parsed.start!!.toLocalDate()
+                return if (last.isAfter(start.toLocalDate())) Result(current.copy(end = last.atStartOfDay())) else null
+            }
+            val t = if (r.clockSaid) r else if (english) RuleParserEn.read(at, start, monthFirst) else RuleParser.read(at, start)
+            if (current.allDay || !t.clockSaid || t.daySaid || t.titleSaid) return null
+            var end = start.toLocalDate().atTime(t.parsed.start!!.toLocalTime())
+            // "Von 14 bis 4": in the afternoon too.
+            if (!end.isAfter(start) && end.hour in 1..11 && end.plusHours(12).isAfter(start)) end = end.plusHours(12)
+            if (!end.isAfter(start)) end = end.plusDays(1)
+            return Result(current.copy(end = end))
+        }
+        w.lasts.matchEntire(said)?.let { m ->
+            if (current.allDay) return null
+            val minutes = (if (english) RuleParserEn.lengthOf(m.groupValues[1]) else RuleParser.lengthOf(m.groupValues[1])) ?: return null
+            return Result(current.copy(end = start.plusMinutes(minutes.toLong())))
+        }
+        return null
     }
 
     private class Shift(val amount: Long, val unit: ChronoUnit, val later: Boolean) {

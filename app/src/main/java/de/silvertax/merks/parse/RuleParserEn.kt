@@ -27,7 +27,7 @@ object RuleParserEn {
     private val numWords = mapOf(
         "a" to 1, "an" to 1, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6,
         "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12,
-        "fifteen" to 15, "twenty" to 20, "thirty" to 30, "forty" to 40, "forty-five" to 45,
+        "fourteen" to 14, "fifteen" to 15, "twenty" to 20, "thirty" to 30, "forty" to 40, "forty-five" to 45, "sixty" to 60, "ninety" to 90,
     )
     private val everyWords = mapOf(
         "other" to 2, "second" to 2, "2nd" to 2, "third" to 3, "3rd" to 3, "fourth" to 4, "4th" to 4,
@@ -42,10 +42,10 @@ object RuleParserEn {
 
     private const val L = "(?<![\\p{L}\\d'])"
     private const val R = "(?![\\p{L}\\d])"
-    private const val PRE = "(?:(?:on|at|around|by|for|from|about|this)\\s+)*"
+    private const val PRE = "(?:(?:on|at|around|by|for|from|about|this|no\\s+later\\s+than|starting|beginning)\\s+)*"
     private const val HOUR = "(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
     private const val NUM =
-        "\\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|forty-five"
+        "\\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fourteen|fifteen|twenty|thirty|forty-five|forty"
     private const val COUNT = "($NUM)"
     private const val EVERY_N = "(other|second|2nd|third|3rd|fourth|4th|$NUM)"
     private const val AMPM = "(a\\.?\\s?m\\.?|p\\.?\\s?m\\.?)"
@@ -82,8 +82,35 @@ object RuleParserEn {
     private val tClock = re("$L$PRE(\\d{1,2})[:.](\\d{2})(?:\\s*$AMPM)?$R")
     private val tAmPm = re("$L$PRE$HOUR\\s*$AMPM(?![\\p{L}])")
     private val tOclock = re("$L$PRE${HOUR}\\s*o'?\\s?clock$R")
-    private val tHalfPast = re("$L${PRE}half\\s+past\\s+$HOUR$R")
-    private val tQuarter = re("$L$PRE(?:a\\s+)?quarter\\s+(past|after|to|before)\\s+$HOUR$R")
+    private val tHalfPast = re("$L${PRE}half\\s+(?:past\\s+)?$HOUR(?:\\s*$AMPM)?$R(?!\\s+(?:hours?|minutes?))")
+    private val tQuarter = re("$L$PRE(?:a\\s+)?quarter\\s+(past|after|to|before|of)\\s+$HOUR(?:\\s*$AMPM)?$R")
+
+    // "ten past eight", "five minutes to nine", "shortly after ten", "just before eight"
+    private val tNear = re("$L$PRE(?:(shortly|just)|(\\d{1,2}|five|ten|twenty(?:[- ]five)?)(\\s+minutes?)?)\\s+(past|after|to|before|till)\\s+$HOUR(?:\\s*$AMPM)?$R")
+
+    // "at eight thirty", "at two fifteen pm"
+    private val minuteWords = mapOf(
+        "oh five" to 5, "ten" to 10, "fifteen" to 15, "twenty" to 20, "twenty five" to 25, "thirty" to 30,
+        "thirty five" to 35, "forty" to 40, "forty five" to 45, "fifty" to 50, "fifty five" to 55,
+    )
+    private val tWords = re(
+        "$L(?:(?:at|around|from|by)\\s+)+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s+" +
+            "(oh\\s+five|twenty[- ]five|thirty[- ]five|forty[- ]five|fifty[- ]five|ten|fifteen|twenty|thirty|forty|fifty)(?:\\s*$AMPM)?$R(?!\\s+(?:people|dollars|minutes?|hours?))",
+    )
+
+    // "Monday 10 to 12 plumber": without "from" or am/pm it is a time only right after the day, and not of something counted.
+    private val dayEnds = re("(?:^|$L(?:today|tomorrow|morning|afternoon|evening|weekend|week|(?:$DAYS)s?|$MONTHS|\\d{4}|time)|\\d(?:st|nd|rd|th)?)[\\s,:]*$")
+    private val counted = re("^\\s*(?:people|persons|guests|kids|children|pieces?|dollars|euros?|pounds|bucks|percent|%|degrees|kilos?|kg|lbs|minutes?|mins?|hours?|days|weeks|months|years|pages|miles|km|times|x)$R")
+
+    // "for two hours", "lasts 90 minutes", "two hours long"; alone only right after the time.
+    private val length = re(
+        "$L((?:for|lasts?|lasting|takes?|taking)\\s+)?(?:(?:about|around|roughly)\\s+)?(?:(?:an?\\s+)?(half)\\s+(?:an\\s+)?hour|(an\\s+hour\\s+and\\s+a\\s+half|one\\s+and\\s+a\\s+half\\s+hours)|" +
+            "(\\d{1,3}|\\d[.,]5|an?|one|two|three|four|five|six|seven|eight|ten|fifteen|twenty|thirty|forty-five|forty|sixty|ninety)[\\s-]*(hours?|hrs?|minutes?|mins?))(\\s+long)?$R" +
+            "(?!\\s+(?:before(?:hand)?|earlier|sooner|later|after|ahead|prior|in\\s+advance|from))",
+    )
+    private val afterTime = re("(?:$AMPM|\\d:\\d{2}|o'?\\s?clock|$L(?:at|around|past|to)\\s+$HOUR|noon)[\\s,]*$")
+    private val daysLong = re("$L(?:for\\s+$COUNT\\s+(days?|weeks?|months?)|$COUNT\\s+(days?|weeks?|months?)\\s+long)$R")
+    private val wholeDay = re("$L(?:all[- ]day|the\\s+whole\\s+day)$R")
     private val tNoon = re("$L$PRE(noon|midday|lunchtime)$R")
     private val tMidnight = re("$L$PRE(?:12\\s+)?midnight$R")
     private val tAt = re("${L}(?:at|around)\\s+$HOUR$R")
@@ -91,9 +118,32 @@ object RuleParserEn {
     // Dates
     private val dHalfHour = re("${L}in\\s+(?:a\\s+)?half\\s+(?:an\\s+)?hour$R")
     private val dQuarterHour = re("${L}in\\s+a\\s+quarter\\s+of\\s+an\\s+hour$R")
-    private val dRelative = re("${L}in\\s+$COUNT\\s+(minutes?|mins?|hours?|days?|weeks?|months?)$R")
+    private val dThreeQuarters = re("${L}in\\s+(?:three\\s+quarters|3/4)\\s+of\\s+an\\s+hour$R")
+    private val dHourAndAHalf = re("${L}in\\s+(?:an\\s+hour\\s+and\\s+a\\s+half|one\\s+and\\s+a\\s+half\\s+hours)$R")
+    private val dHalfYear = re("${L}in\\s+(?:half\\s+a\\s+year|six\\s+months'?\\s+time)$R")
+    private val dRelative = re("${L}in\\s+$COUNT\\s+(minutes?|mins?|hours?|days?|weeks?|months?|years?)(?:'?\\s+time)?$R")
     private val dWeekFrom =
         re("$L(?:in\\s+)?(a|one|two|three|four|\\d)\\s+weeks?\\s+from\\s+(today|tomorrow|now|(?:next\\s+|this\\s+)?($DAYS))$R")
+
+    // "Monday in a week", "Monday week"
+    private val dDayInWeeks = re("$L$PRE($DAYS)\\s+(?:in\\s+(a|one|two|three|\\d)\\s+weeks?|week)$R")
+    private val dWeekAfterNext = re("$L$PRE(?:the\\s+)?week\\s+after\\s+next(?:\\s*,?\\s+(?:on\\s+)?($DAYS))?$R|$L$PRE($DAYS)\\s+(?:in\\s+)?(?:the\\s+)?week\\s+after\\s+next$R")
+    private val dThisWeek = re("$L(?:in\\s+)?this\\s+week(?=\\s+(?:on\\s+)?(?:$DAYS)$R)|(?<=$DAYS)\\s+(?:of\\s+)?this\\s+week$R")
+    private val dNextYear = re("$L(?:of\\s+)?next\\s+year$R")
+
+    // "End of January", "early next week", "mid-March": a day that stands for it.
+    private val dPart = re(
+        "$L$PRE(?:(?:at|in|towards)\\s+)?(?:the\\s+)?(beginning|start|early|middle|mid|end|late)[\\s-]*(?:of\\s+|in\\s+)?(?:($MONTHS)\\.?(?:\\s+(\\d{4}))?|(?:the|this)\\s+(month)|next\\s+(month)|" +
+            "(?:the|this)\\s+(week)|next\\s+(week)|(?:the|this)\\s+(year))$R",
+    )
+
+    // "the last Friday in January"
+    private val dNthInMonth = re("$L$PRE(?:the\\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+($DAYS)\\s+(?:in|of)\\s+($MONTHS)$R")
+
+    // "Friday 6 pm to Sunday 2 pm"
+    private val dDaysAndTimes = re(
+        "$L(?:from\\s+)?($DAYS)\\s+(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*$AMPM\\s*(?:-|–|to|till|until)\\s*($DAYS)\\s+(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*$AMPM$R",
+    )
     private val dDayMonth = re("$L$PRE(?:the\\s+)?$ORD\\s+(?:of\\s+)?($MONTHS)\\.?(?:,?\\s+(\\d{4}))?$R")
     private val dMonthDay = re("$L$PRE($MONTHS)\\.?\\s+(?:the\\s+)?$ORD(?:,?\\s+(\\d{4}))?$R")
     private val dSlash = re("$L$PRE(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?$R")
@@ -121,9 +171,11 @@ object RuleParserEn {
             "session|visit|street|avenue|day|week|month|year|century|edition)$R)",
     )
     private val dNthWeekday = re(
-        "$L$PRE(?:the\\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+($DAYS)\\s+(?:of|in)\\s+" +
-            "(?:(the|every|each|this|next)\\s+)?month$R",
+        "$L$PRE(?:(every|each)\\s+)?(?:the\\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+($DAYS)\\s+(?:of|in)\\s+" +
+            "(?:(the|every|each|this|next|a)\\s+)?month$R",
     )
+    private val rNthAlone = re("$L$PRE(?:every|each)\\s+(first|1st|last)\\s+($DAYS)$R")
+    private val rNthMonthly = re("$L(?:every\\s+month|monthly|once\\s+a\\s+month)\\s+on\\s+the\\s+(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+($DAYS)$R")
     private val thisPartOfDay = re("${L}this\\s+(?:morning|afternoon|evening)$R")
 
     // Repeats
@@ -135,27 +187,51 @@ object RuleParserEn {
             "(?:on\\s+)?(?:week\\s?days|work\\s?days|working\\s+days|business\\s+days)|" +
             "(?:(?:every|each)\\s+(?:from\\s+)?monday|(?:on\\s+)?mondays)\\s+(?:to|through|thru|till|until|-|–)\\s+fridays?)$R",
     )
-    private val rWeekly = re("$L(?:every\\s+week|each\\s+week|weekly)$R")
-    private val rMonthly = re("$L(?:(?:of\\s+)?(?:every|each)\\s+month|monthly)$R")
-    private val rYearly = re("$L(?:every\\s+year|each\\s+year|yearly|annually)$R")
+    /** "Every Monday", "Mondays": a series, found with its weekday further below. */
+    private val everyWeekday = re("$L(?:(?:every|each)\\s+(?:$DAYS)|(?:$DAYS)s)$R")
+    private val rWeekly = re("$L(?:(?:once|1x)\\s+(?:a|per|every)\\s+week|every\\s+week|each\\s+week|weekly)$R")
+    private val rMonthly = re("$L(?:(?:once|1x)\\s+(?:a|per|every)\\s+month|(?:of\\s+)?(?:every|each)\\s+month|monthly)$R")
+    private val rYearly = re("$L(?:(?:once|1x)\\s+(?:a|per|every)\\s+year|every\\s+year|each\\s+year|yearly|annually)$R")
 
-    private val todWord = re("$L(?:in\\s+the\\s+|this\\s+|at\\s+)?(early|morning|afternoon|evening|night)$R")
+    // The end of a series: "until the end of March", "until March 31", "till Christmas".
+    private val rUntil = re(
+        "$L(?:until|till|til|through|thru)\\s+(?:and\\s+including\\s+)?((?:(?:the\\s+)?(?:beginning|start|middle|end)\\s+of\\s+|mid[- ])?(?:$MONTHS)(?:\\.?\\s+(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)?)?(?:,?\\s+\\d{4})?|" +
+            "(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:$MONTHS)(?:\\s+\\d{4})?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|(?:the\\s+)?end\\s+of\\s+(?:the|this)\\s+(?:year|month)|" +
+            "christmas(?:\\s+eve)?|new\\s+year[’']?s(?:\\s+(?:eve|day))?|easter|thanksgiving)$R",
+    )
+
+    private val todWord = re("$L(?:in\\s+the\\s+|this\\s+|at\\s+)?(early|morning|afternoon|evening|night)$R(?!\\s+(?:shift|school|class|course|market|run|walk|train|bus|news|show|flight)$R)")
     private val morningHint = re("$L(?:early|morning|a\\.?\\s?m\\.?)$R")
     private val eveningHint = re("$L(?:afternoon|evening|tonight|night|p\\.?\\s?m\\.?)$R")
 
-    private val reminderHint = re("${L}remind(?:er)?$R|${L}don'?t\\s+forget$R|${L}do\\s+not\\s+forget$R|${L}remember\\s+to$R")
+    private val nightHint = re("${L}(?:tonight|night)$R")
+
+    private val reminderHint = re(
+        "${L}remind(?:er)?$R|${L}don['’]?t\\s+forget$R|${L}do\\s+not\\s+forget$R|${L}remember\\s+to$R|${L}wake\\s+me(?:\\s+up)?$R|${L}set\\s+(?:me\\s+)?(?:an|the|my)\\s+alarm$R",
+    )
+
+    /** "Remind me about …": what follows is a thing, without its article. */
+    private val remindOf = re("${L}(?:remind\\s+me|(?:a\\s+)?reminder)\\s+(?:about|of)$R")
+    private val article = re("^(?:the|an?|some)$R\\s+")
+    private val wakeHint = re("${L}wake\\s+me(?:\\s+up)?$R|${L}set\\s+(?:me\\s+)?(?:an|the|my)\\s+alarm$R")
     private val reminderPhrases = listOf(
+        re("$L(?:please\\s+)?(?:can|could|would)\\s+you\\s+(?:please\\s+)?remind\\s+me(?:\\s+(?:to|about|of|that))?$R"),
         re("$L(?:please\\s+)?remind\\s+me(?:\\s+(?:to|about|of|that))?$R"),
         re("$L(?:please\\s+)?(?:don'?t|do\\s+not)\\s+forget(?:\\s+(?:to|about))?$R"),
         re("${L}remember\\s+to$R"),
-        re("${L}reminder(?:\\s+(?:to|about|for))?$R"),
+        re("$L(?:a\\s+)?reminder(?:\\s+(?:to|about|for))?$R"),
+        re("$L(?:please\\s+)?wake\\s+me(?:\\s+up)?$R"),
+        re("${L}set\\s+(?:me\\s+)?(?:an|the|my)\\s+alarm(?:\\s+(?:for|at|to))?$R"),
     )
+
+    /** Said in front of a note: "Note to self: …", "Write down …". */
+    private val noteLead = re("^(?:(?:new\\s+)?note(?:\\s+to\\s+self)?|make\\s+a\\s+note(?:\\s+(?:of|that))?|write\\s+down(?:\\s+that)?|remember\\s+that)$R[\\s:,.-]*")
     private val leadFiller = re(
-        "^(?:so|okay|ok|um|uh|and|please|note|make\\s+a\\s+note|write\\s+down|" +
-            "i\\s+(?:have|need|must|want|got)(?:\\s+to)?|i've\\s+got|i'd\\s+like\\s+to|we\\s+have|there\\s+is|there's)$R[\\s,:]*",
+        "^(?:so|okay|ok|um|uh|and|then|please|note|make\\s+a\\s+note|write\\s+down|" +
+            "i\\s+(?:have|need|must|want|got)(?:\\s+to)?|i['’]ve\\s+got(?:\\s+to)?|i['’]d\\s+like\\s+to|i['’]m\\s+going\\s+to|we\\s+have(?:\\s+to)?|there\\s+is|there['’]s)$R[\\s,:]*",
     )
     private val leadArticle = re("^(?:a|an|to|that|about)$R\\s+")
-    private val tailFiller = re("\\s(?:at|on|in|and|for|by|from|between|of)$")
+    private val tailFiller = re("\\s(?:at\\s+the\\s+latest|at|on|in|and|for|by|from|between|of|the)$")
 
     /** Whether "11/12" means 12 November where the phone is set up, as in the USA. */
     internal fun monthFirstHere() = Locale.getDefault().country.uppercase() in monthFirstRegions
@@ -198,7 +274,7 @@ object RuleParserEn {
     }
 
     /** Dates written in words, as the rules read them: "the first of February" → "the 1st of February". */
-    private fun plainDates(text: String): String {
+    internal fun plainDates(text: String): String {
         val before = ordinalOfMonth.replace(text) { m -> ordinalNumber(m.groupValues[1]) + m.groupValues[2] }
         return monthOrdinal.replace(before) { m -> m.groupValues[1] + ordinalNumber(m.groupValues[2]) }
     }
@@ -208,19 +284,21 @@ object RuleParserEn {
 
     fun parse(text: String, now: LocalDateTime, monthFirst: Boolean = monthFirstHere()): Parsed = read(text, now, monthFirst).parsed
 
-    /** [parse], and whether a day and a time were said: for a change, "at 10" keeps the day it had. */
+    /** [parse], and what of it was said: for a change, "at 10" keeps the day it had. */
     fun read(text: String, now: LocalDateTime, monthFirst: Boolean = monthFirstHere()): Reading {
-        val w = Work(plainDates(text.trim()))
-        val morning = morningHint.containsMatchIn(text)
-        val evening = eveningHint.containsMatchIn(text)
-        val isReminder = reminderHint.containsMatchIn(text)
+        val plain = plainDates(text.trim())
+        // "…, remind me two hours before": when to remind of an appointment, which it stays.
+        val ahead = Ahead.take(plain, english = true)
+        val w = Work(ahead?.rest ?: plain)
+        val whole = w.s
+        val morning = morningHint.containsMatchIn(whole)
+        val evening = eveningHint.containsMatchIn(whole)
+        val isReminder = reminderHint.containsMatchIn(whole)
+        var lean = Leaning.of(whole, english = true)
+        if (lean == Leaning.NONE && rWorkdays.containsMatchIn(whole)) lean = Leaning.MORNING
 
         // Spoken hours like "at 3" usually mean the afternoon.
-        fun colloquial(h: Int): Int = when {
-            h in 1..7 && !morning -> h + 12
-            h in 8..11 && evening -> h + 12
-            else -> h
-        }
+        fun colloquial(h: Int): Int = lean.hour(h, morning, evening)
         fun withAmPm(h: Int, ampm: String): Int = when {
             pm(ampm) && h in 1..11 -> h + 12
             !pm(ampm) && h == 12 -> 0
@@ -234,7 +312,8 @@ object RuleParserEn {
         var exact: LocalDateTime? = null
         var loose = Loose.NONE
         val today = now.toLocalDate()
-        val spokenLoose = if (morning || evening) Loose.NONE else Loose.SPOKEN
+        val spokenLoose = if (morning || evening || !lean.mayMean) Loose.NONE else Loose.SPOKEN
+        val clockLoose = if (morning || evening || !lean.mayMean) Loose.NONE else Loose.CLOCK
 
         fun setTime(h: Int, m: Int, how: Loose = Loose.NONE) {
             if (time == null && h in 0..23 && m in 0..59) {
@@ -242,6 +321,10 @@ object RuleParserEn {
                 loose = how
             }
         }
+
+        /** The hour [h] with [ampm], or without it as people mean it. */
+        fun hour(h: Int, ampm: String) = if (ampm.isNotEmpty()) withAmPm(h, ampm) else colloquial(h)
+        fun how(ampm: String) = if (ampm.isNotEmpty()) Loose.NONE else spokenLoose
 
         /** The coming [target] weekday, a week ahead when it is today. */
         fun nextWeekday(target: Int, from: LocalDate = today): LocalDate {
@@ -286,9 +369,11 @@ object RuleParserEn {
             for (a in from) for (b in to) {
                 val s = a * 60 + m1
                 val e = b * 60 + m2
-                val length = e - s
+                // Past midnight ("from 10 pm to 1 am") only when nothing else fits.
+                val over = e <= s && s >= 17 * 60
+                val length = if (over) e + 24 * 60 - s else e - s
                 if (length <= 0 || length > 12 * 60) continue
-                val score = length * 2 + if (from.size == 1 || a == prefer) 0 else 1
+                val score = length * 2 + (if (from.size == 1 || a == prefer) 0 else 1) + if (over) 10_000 else 0
                 if (score < bestScore) {
                     bestScore = score
                     best = s to e
@@ -300,27 +385,39 @@ object RuleParserEn {
             val (s, e) = span(g, at) ?: return
             // A range is an appointment; only "today from 8 to 10" in the evening moves it to 8 pm.
             val sure = g[at + 2].isNotEmpty() || g[at + 5].isNotEmpty() || s / 60 >= 13 || s / 60 == 0
-            setTime(s / 60, s % 60, if (sure || morning || evening) Loose.NONE else Loose.CLOCK)
+            setTime(s / 60, s % 60, if (sure || morning || evening) Loose.NONE else clockLoose)
             endTime = LocalTime.of(e / 60, e % 60)
         }
 
-        // "the first Monday of the month", before the repeats take "of every month" for a plain monthly series.
+        // How long it takes, before "two hours" is anything else; used once there is a time to count from.
+        val lasts = length.findAll(w.s).firstOrNull { m ->
+            m.groupValues[1].isNotEmpty() || m.groupValues[6].isNotEmpty() || afterTime.containsMatchIn(w.s.substring(0, m.range.first))
+        }
+
+        // "every first Monday of the month", before the repeats take "of every month" for a plain monthly series.
+        var repeat: Repeat? = null
+        fun nthDay(n: Int, target: Int, from: LocalDate = today.withDayOfMonth(1)): LocalDate? =
+            (0L until 13L).map { nthInMonth(from.plusMonths(it), n, target) }.firstOrNull { !it.isBefore(today) }
         w.take(dNthWeekday)?.let { m ->
+            val n = nthWords[m.groupValues[2].lowercase()] ?: return@let
+            val target = weekday(m.groupValues[3]) ?: return@let
+            val month = m.groupValues[4].lowercase()
+            date = nthDay(n, target, today.withDayOfMonth(1).let { if (month == "next") it.plusMonths(1) else it })
+            if (m.groupValues[1].isNotEmpty() || month == "every" || month == "each") repeat = Repeat(if (n < 0) RepeatUnit.LAST_WEEKDAY else RepeatUnit.NTH_WEEKDAY, 1)
+        }
+        if (repeat == null) (w.take(rNthMonthly) ?: w.take(rNthAlone))?.let { m ->
+            val n = nthWords[m.groupValues[1].lowercase()] ?: return@let
+            date = nthDay(n, weekday(m.groupValues[2]) ?: return@let)
+            repeat = Repeat(if (n < 0) RepeatUnit.LAST_WEEKDAY else RepeatUnit.NTH_WEEKDAY, 1)
+        }
+        if (date == null) w.take(dNthInMonth)?.let { m ->
             val n = nthWords[m.groupValues[1].lowercase()] ?: return@let
             val target = weekday(m.groupValues[2]) ?: return@let
-            var first = today.withDayOfMonth(1).let { if (m.groupValues[3].lowercase() == "next") it.plusMonths(1) else it }
-            for (i in 0 until 13) {
-                val d = nthInMonth(first, n, target)
-                if (!d.isBefore(today)) {
-                    date = d
-                    break
-                }
-                first = first.plusMonths(1)
-            }
+            val first = LocalDate.of(today.year, month(m.groupValues[3]) ?: return@let, 1)
+            date = nthInMonth(first, n, target).let { if (it.isBefore(today)) nthInMonth(first.plusYears(1), n, target) else it }
         }
 
         // Repeats first, so "every evening" is not read as just "evening".
-        var repeat: Repeat? = null
         var seriesTime: LocalTime? = null
         w.take(rEveryNDay)?.let { m ->
             val n = everyWords[m.groupValues[1].lowercase()] ?: num(m.groupValues[1]) ?: return@let
@@ -353,11 +450,26 @@ object RuleParserEn {
         if (w.take(rMonthly) != null && repeat == null) repeat = Repeat(RepeatUnit.MONTH, 1)
         if (w.take(rYearly) != null && repeat == null) repeat = Repeat(RepeatUnit.YEAR, 1)
 
+        val nextYear = w.take(dNextYear) != null
         fun dayMonth(d: Int, mo: Int, y: Int?): LocalDate? = try {
             if (y != null) LocalDate.of(if (y < 100) 2000 + y else y, mo, d)
-            else LocalDate.of(today.year, mo, d).let { if (it.isBefore(today)) it.plusYears(1) else it }
+            else if (nextYear) LocalDate.of(today.year + 1, mo, d)
+            // The next one; February 29 comes in the next leap year.
+            else (0..8).asSequence().mapNotNull { runCatching { LocalDate.of(today.year + it, mo, d) }.getOrNull() }.firstOrNull { !it.isBefore(today) }
         } catch (e: Exception) {
             null
+        }
+
+        /** The day the [which] part ("beginning", "mid", "end") of the month beginning on [first] stands for. */
+        fun partOfMonth(which: String, first: LocalDate): LocalDate = when (which.lowercase()) {
+            "beginning", "start", "early" -> first
+            "middle", "mid" -> first.withDayOfMonth(15)
+            else -> first.withDayOfMonth(first.lengthOfMonth())
+        }
+        /** The same in the month [mo] of the year [y], or of the next one still to come. */
+        fun partOfNamed(which: String, mo: Int, y: Int?): LocalDate {
+            val d = partOfMonth(which, LocalDate.of(y ?: if (nextYear) today.year + 1 else today.year, mo, 1))
+            return if (y == null && d.isBefore(today)) partOfMonth(which, LocalDate.of(today.year + 1, mo, 1)) else d
         }
         /** Several days, e.g. a holiday: the end is the next such date, the start the one before it. */
         fun setDays(d1: Int, m1: Int, d2: Int, m2: Int, y: Int?) {
@@ -383,6 +495,39 @@ object RuleParserEn {
             val m2 = month(g[4]) ?: return@let
             setDays(g[1].toInt(), g[2].takeIf { it.isNotEmpty() }?.let { month(it) } ?: m2, g[3].toInt(), m2, g[5].toIntOrNull())
         }
+        // The end of a series: "every Wednesday … until the end of March".
+        var untilSaid: LocalDate? = null
+        if (endDate == null && (repeat != null || everyWeekday.containsMatchIn(w.s))) w.take(rUntil)?.let { m ->
+            val s = m.groupValues[1].lowercase()
+            val slash = Regex("^(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?$").find(s)
+            val named = Regex("($MONTHS)").find(s)?.value?.let { month(it) }
+            val day = Regex("(?<!\\d)(\\d{1,2})(?!\\d)").find(s)?.value?.toInt()
+            val year = Regex("\\d{4}").find(s)?.value?.toInt()
+            untilSaid = when {
+                slash != null -> {
+                    val (a, b) = slash.groupValues[1].toInt() to slash.groupValues[2].toInt()
+                    val (mo, d) = if (a > 12 || (b <= 12 && !monthFirst)) b to a else a to b
+                    dayMonth(d, mo, slash.groupValues[3].toIntOrNull())
+                }
+                named != null && day != null -> dayMonth(day, named, year)
+                named != null -> partOfNamed(Regex("beginning|start|middle|mid|end").find(s)?.value ?: "end", named, year)
+                s.contains("end") && s.endsWith("year") -> LocalDate.of(today.year, 12, 31)
+                s.contains("end") && s.endsWith("month") -> partOfMonth("end", today)
+                else -> Holidays.named(s, today, english = true, region = Locale.getDefault().country)
+            }
+        }
+        // "Friday 6 pm to Sunday 2 pm": from one day to another, with a time at both ends.
+        var endAt: LocalDateTime? = null
+        if (date == null) w.take(dDaysAndTimes) { m ->
+            listOf(2, 6).all { m.groupValues[it].toInt() in 1..12 } && listOf(3, 7).all { (m.groupValues[it].toIntOrNull() ?: 0) < 60 }
+        }?.let { m ->
+            val g = m.groupValues
+            val first = nextWeekday(weekday(g[1]) ?: return@let)
+            val to = weekday(g[5]) ?: return@let
+            date = first
+            setTime(withAmPm(g[2].toInt(), g[4]), g[3].toIntOrNull() ?: 0)
+            endAt = first.plusDays(((to - first.dayOfWeek.value + 7) % 7).toLong()).atTime(withAmPm(g[6].toInt(), g[8]), g[7].toIntOrNull() ?: 0)
+        }
         // "Monday to Friday"
         if (date == null) w.take(dDayRange)?.let { m ->
             val first = nextWeekday(weekday(m.groupValues[1]) ?: return@let)
@@ -393,10 +538,14 @@ object RuleParserEn {
 
         // Ranges before single times, so "from 10 to 12" does not leave half of it behind.
         w.take(tSpan) { span(it.groupValues, 1) != null }?.let { setSpan(it.groupValues, 1) }
-        // Without "from", only when am/pm or minutes make it clear ("ten to twelve" is 11:50).
+        // Without "from", only when am/pm or minutes make it clear ("ten to twelve" is 11:50), or in digits
+        // right after the day ("tomorrow 10 to 12").
         w.take(tSpanBare) { m ->
             val g = m.groupValues
-            (g[2].isNotEmpty() || g[3].isNotEmpty() || g[5].isNotEmpty() || g[6].isNotEmpty()) && span(g, 1) != null
+            val clear = listOf(2, 3, 5, 6).any { g[it].isNotEmpty() } ||
+                (g[1].all { it.isDigit() } && g[4].all { it.isDigit() } && dayEnds.containsMatchIn(w.s.substring(0, m.range.first)) &&
+                    !counted.containsMatchIn(w.s.substring(m.range.last + 1)) && (date != null || saysDay(w.s)))
+            clear && span(g, 1) != null
         }?.let { setSpan(it.groupValues, 1) }
         w.take(tClock)?.let { m ->
             val h = m.groupValues[1].toInt()
@@ -406,9 +555,28 @@ object RuleParserEn {
                 ampm.isNotEmpty() -> setTime(withAmPm(h, ampm), min)
                 evening && h in 1..11 -> setTime(h + 12, min)
                 // "at 3:15" is in the afternoon; nobody means 3:15 at night without saying so.
-                h in 1..5 && !morning -> setTime(h + 12, min)
-                else -> setTime(h, min, if (morning) Loose.NONE else Loose.CLOCK)
+                h in 1..5 && !morning && lean != Leaning.EARLY -> setTime(h + 12, min)
+                else -> setTime(h, min, if (morning) Loose.NONE else clockLoose)
             }
+        }
+        w.take(tWords)?.let { m ->
+            val h = num(m.groupValues[1]) ?: return@let
+            val min = minuteWords[m.groupValues[2].lowercase().replace('-', ' ').replace(Regex("\\s+"), " ")] ?: return@let
+            setTime(hour(h, m.groupValues[3]), min, how(m.groupValues[3]))
+        }
+        // "ten past eight", "shortly after ten", "just before eight"
+        w.take(tNear) { m ->
+            // "10 to 12" in digits may be pages or people; "ten to twelve" and "at 10 to 12" are the time.
+            val digits = m.groupValues[2].firstOrNull()?.isDigit() == true && m.groupValues[3].isEmpty() && m.groupValues[4].lowercase() in listOf("to", "till", "before")
+            if (digits && !Regex("^(?:at|around|by)\\s", RegexOption.IGNORE_CASE).containsMatchIn(m.value)) return@take false
+            m.groupValues[1].isNotEmpty() || m.groupValues[3].isNotEmpty() || num(m.groupValues[2].lowercase().replace("twenty five", "twenty-five")).let { it == null || it in listOf(5, 10, 20, 25) }
+        }?.let { m ->
+            val h = num(m.groupValues[5]) ?: return@let
+            val back = m.groupValues[4].lowercase() in listOf("to", "before", "till")
+            // "Shortly after ten" is better at ten than too late.
+            val n = if (m.groupValues[1].isNotEmpty()) (if (back) 5 else 0) else num(m.groupValues[2]) ?: 25
+            val at = LocalTime.of(hour(h, m.groupValues[6]) % 24, 0).plusMinutes((if (back) -n else n).toLong())
+            setTime(at.hour, at.minute, how(m.groupValues[6]))
         }
         w.take(tAmPm)?.let { m ->
             val h = num(m.groupValues[1]) ?: return@let
@@ -417,13 +585,14 @@ object RuleParserEn {
         w.take(tQuarter)?.let { m ->
             val h = num(m.groupValues[2]) ?: return@let
             when (m.groupValues[1].lowercase()) {
-                "past", "after" -> setTime(colloquial(h), 15, spokenLoose)
-                else -> setTime(colloquial(if (h - 1 == 0) 12 else h - 1), 45, spokenLoose)
+                "past", "after" -> setTime(hour(h, m.groupValues[3]), 15, how(m.groupValues[3]))
+                else -> setTime(hour(if (h - 1 == 0) 12 else h - 1, m.groupValues[3]), 45, how(m.groupValues[3]))
             }
         }
+        // "half past eight", and "half eight" as in Britain.
         w.take(tHalfPast)?.let { m ->
             val h = num(m.groupValues[1]) ?: return@let
-            setTime(colloquial(h), 30, spokenLoose)
+            setTime(hour(h, m.groupValues[2]), 30, how(m.groupValues[2]))
         }
         w.take(tOclock)?.let { m ->
             val h = num(m.groupValues[1]) ?: return@let
@@ -433,7 +602,7 @@ object RuleParserEn {
         // A minute before, so it stays on the day that was meant.
         if (w.take(tMidnight) != null) setTime(23, 59)
 
-        // "a week from Friday" before "Friday" and "in a week".
+        // "a week from Friday", "Monday in a week" before "Friday" and "in a week".
         w.take(dWeekFrom)?.let { m ->
             val n = num(m.groupValues[1]) ?: return@let
             val base = when (m.groupValues[2].lowercase()) {
@@ -443,9 +612,21 @@ object RuleParserEn {
             }
             if (date == null) date = base.plusWeeks(n.toLong())
         }
+        if (date == null) w.take(dDayInWeeks)?.let { m ->
+            date = nextWeekday(weekday(m.groupValues[1]) ?: return@let).plusWeeks((num(m.groupValues[2].ifEmpty { "one" }) ?: 1).toLong())
+        }
+        // "the week after next, on Tuesday"
+        if (date == null) w.take(dWeekAfterNext)?.let { m ->
+            val day = m.groupValues[1].ifEmpty { m.groupValues[2] }
+            val target = if (day.isEmpty()) null else weekday(day)
+            date = if (target == null) today.plusWeeks(2) else today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).plusDays((target - 1).toLong() + 7)
+        }
 
         if (w.take(dHalfHour) != null) exact = now.plusMinutes(30)
+        if (exact == null && w.take(dThreeQuarters) != null) exact = now.plusMinutes(45)
+        if (exact == null && w.take(dHourAndAHalf) != null) exact = now.plusMinutes(90)
         if (exact == null && w.take(dQuarterHour) != null) exact = now.plusMinutes(15)
+        if (exact == null && date == null && w.take(dHalfYear) != null) date = today.plusMonths(6)
         if (exact == null) w.take(dRelative)?.let { m ->
             val n = (num(m.groupValues[1]) ?: return@let).toLong()
             val unit = m.groupValues[2].lowercase()
@@ -453,8 +634,14 @@ object RuleParserEn {
                 unit.startsWith("min") -> exact = now.plusMinutes(n)
                 unit.startsWith("hour") -> exact = now.plusHours(n)
                 unit.startsWith("day") -> date = today.plusDays(n)
-                unit.startsWith("week") -> date = today.plusWeeks(n)
-                else -> date = today.plusMonths(n)
+                unit.startsWith("week") -> {
+                    val there = today.plusWeeks(n)
+                    // "In three weeks on Wednesday": the Wednesday of that week.
+                    val day = w.take(dWeekday) { it.groupValues[1].isEmpty() && it.groupValues[3].isEmpty() }?.let { weekday(it.groupValues[2]) }
+                    date = if (day == null) there else there.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusDays((day - 1).toLong())
+                }
+                unit.startsWith("month") -> date = today.plusMonths(n)
+                else -> date = today.plusYears(n)
             }
         }
         // "in 20 minutes", "in 2 hours": something to be reminded of, not a calendar appointment.
@@ -479,7 +666,37 @@ object RuleParserEn {
             }
             date = dayMonth(d, mo, m.groupValues[3].toIntOrNull())
         }
+        // "End of January", "the middle of next month", "early next week"
+        if (date == null) w.take(dPart)?.let { m ->
+            val g = m.groupValues
+            val which = when (g[1].lowercase()) {
+                "beginning", "start", "early" -> "beginning"
+                "middle", "mid" -> "middle"
+                else -> "end"
+            }
+            val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            fun inWeek(first: LocalDate) = first.plusDays(if (which == "beginning") 0 else if (which == "middle") 2 else 4)
+            date = when {
+                g[2].isNotEmpty() -> partOfNamed(which, month(g[2]) ?: return@let, g[3].toIntOrNull())
+                g[4].isNotEmpty() -> partOfMonth(which, today.withDayOfMonth(1)).let { if (it.isBefore(today)) partOfMonth(which, today.withDayOfMonth(1).plusMonths(1)) else it }
+                g[5].isNotEmpty() -> partOfMonth(which, today.withDayOfMonth(1).plusMonths(1))
+                g[6].isNotEmpty() -> inWeek(monday).let { if (it.isBefore(today)) (if (which == "end") today else inWeek(monday.plusWeeks(1))) else it }
+                g[7].isNotEmpty() -> inWeek(monday.plusWeeks(1))
+                else -> LocalDate.of(today.year, if (which == "beginning") 1 else if (which == "middle") 6 else 12, if (which == "beginning") 1 else if (which == "middle") 30 else 31)
+                    .let { if (it.isBefore(today)) it.plusYears(1) else it }
+            }
+        }
+        // "Christmas Eve at 5 pm", "on Easter Monday"; before the weekdays, and not when another day is named.
+        if (date == null && exact == null && !dToday.containsMatchIn(w.s) && !dTomorrow.containsMatchIn(w.s) && !dTonight.containsMatchIn(w.s)) {
+            Holidays.find(w.s, today, english = true, timeSaid = time != null, region = Locale.getDefault().country)?.let { h ->
+                date = h.date
+                // "On Good Friday" says when; "Halloween party" is its name as well.
+                if (h.said) w.s = w.s.replaceRange(h.range, " ")
+            }
+        }
+        val named = date != null
         if (date == null && w.take(dDayAfter) != null) date = today.plusDays(2)
+        val night = nightHint.containsMatchIn(whole)
         var tonight = false
         if (date == null && w.take(dTonight) != null) {
             date = today
@@ -487,6 +704,7 @@ object RuleParserEn {
         }
         if (date == null && w.take(dToday) != null) date = today
         if (date == null && w.take(dTomorrow) != null) date = today.plusDays(1)
+        w.take(dThisWeek)
         // "Wednesday next week": the Wednesday in the week after this one.
         if (date == null) w.take(dWeekdayNextWeek)?.let { m ->
             val target = weekday(m.groupValues[1].ifEmpty { m.groupValues[2] }) ?: return@let
@@ -497,13 +715,16 @@ object RuleParserEn {
             val target = weekday(m.groupValues[1]) ?: return@let
             date = dayOfMonth(m.groupValues[2].ifEmpty { m.groupValues[3] }.toInt(), target)
         }
+        var weekdayOnly = false
         if (date == null) w.take(dWeekday)?.let { m ->
             val target = weekday(m.groupValues[2]) ?: return@let
             date = nextWeekday(target)
+            weekdayOnly = true
             // "every Monday", "on Mondays" mean every week.
             val lead = m.groupValues[1].lowercase()
             if (repeat == null && (lead == "every" || m.groupValues[3].isNotEmpty())) repeat = Repeat(RepeatUnit.WEEK, 1)
         }
+        if (untilSaid != null) repeat = repeat?.copy(until = untilSaid)
         if (date == null) w.take(dWeekend)?.let { m ->
             val next = m.groupValues[1].lowercase() == "next"
             val dow = today.dayOfWeek.value
@@ -522,14 +743,16 @@ object RuleParserEn {
         if (date == null && w.take(dNextMonth) != null) date = today.plusMonths(1)
         // "this afternoon" on its own means today.
         if (date == null && thisPartOfDay.containsMatchIn(w.s)) date = today
-        // A weekday said along with a date ("Friday, November 20th", "tomorrow Friday") is not part of the title.
-        date?.let { d -> w.take(dWeekday) { it.groupValues[1].isEmpty() && weekday(it.groupValues[2]) == d.dayOfWeek.value } }
+        // A weekday said along with a date ("Friday, November 20th", "tomorrow Friday") is not part of the title;
+        // in the name of a day it is ("Easter Monday egg hunt").
+        date?.let { d -> if (!named || Holidays.find(w.s, today, english = true, timeSaid = true) == null) w.take(dWeekday) { it.groupValues[1].isEmpty() && weekday(it.groupValues[2]) == d.dayOfWeek.value } }
 
         // "at 3" without am/pm: only after the dates are out, so a day of the month is not taken for an hour.
         if (time == null) w.take(tAt)?.let { m ->
             val h = num(m.groupValues[1]) ?: return@let
-            setTime(colloquial(h), 0, spokenLoose)
+            setTime(if (h > 12) h % 24 else colloquial(h), 0, spokenLoose)
         }
+        val clockSaid = time != null || exact != null
 
         // Time-of-day words only count when there is a date, a time, a reminder or a series to attach them to.
         if (date != null || time != null || isReminder || repeat != null) {
@@ -546,10 +769,42 @@ object RuleParserEn {
                 }
             }
         }
+        if (date != null && time == null) w.take(wholeDay)
 
         val daySaid = date != null || exact != null
         // A series without any date or time starts today as an all-day entry.
         if (repeat != null && date == null && time == null && exact == null) date = today
+
+        // How long: "for two hours" from the time on, "for three days" from the day on, "for six weeks" for a series.
+        if (time != null && endTime == null && endAt == null && lasts != null && w.s.contains(lasts.value)) {
+            minutesOf(lasts)?.takeIf { it in 1 until 24 * 60 }?.let { n ->
+                w.s = w.s.replaceFirst(lasts.value, " ")
+                endTime = time!!.plusMinutes(n.toLong())
+            }
+        }
+        // Counted from the first day, which for a series may only follow from the time (below).
+        var daysOn: ((LocalDate) -> LocalDate)? = null
+        if (endDate == null && endAt == null && (date != null || repeat != null)) {
+            val m = daysLong.find(w.s)
+            val n = m?.let { num(it.groupValues[1].ifEmpty { it.groupValues[3] }) }
+            if (m != null && n != null && n >= 1 && (repeat != null || time == null)) {
+                val unit = m.groupValues[2].ifEmpty { m.groupValues[4] }.lowercase()
+                daysOn = { first ->
+                    when {
+                        unit.startsWith("day") -> first.plusDays(n.toLong())
+                        unit.startsWith("week") -> first.plusWeeks(n.toLong())
+                        else -> first.plusMonths(n.toLong())
+                    }.minusDays(1)
+                }
+                w.s = w.s.replaceRange(m.range, " ")
+                if (repeat == null) endDate = daysOn!!(date!!).takeIf { it.isAfter(date) }
+            }
+        }
+        // Several days with a time ("Monday to Friday at 8"): on each of them. A series that is said along with them ends there.
+        if (endDate != null && (time != null || repeat != null)) {
+            repeat = (repeat ?: Repeat(RepeatUnit.DAY, 1)).let { it.copy(until = it.until ?: endDate) }
+            endDate = null
+        }
 
         var allDay = false
         var start: LocalDateTime? = exact
@@ -569,6 +824,8 @@ object RuleParserEn {
                     endTime = endTime?.plusHours(12)
                 }
             }
+            // "Tonight at 2 am" is the night to come.
+            if (d == today && t != null && night && t.hour < 6 && !t.isAfter(clock)) d = today.plusDays(1)
             if (d == null) d = if (t != null && t.isAfter(clock)) today else today.plusDays(1)
             // A Monday-to-Friday series starts on a working day.
             if (repeat?.unit == RepeatUnit.WORKDAY) while (d!!.dayOfWeek.value >= 6) d = d.plusDays(1)
@@ -579,33 +836,59 @@ object RuleParserEn {
                 start = d!!.atTime(t)
             }
         }
+        daysOn?.let { last -> if (repeat != null && start != null) repeat = repeat!!.copy(until = repeat!!.until ?: last(start.toLocalDate())) }
 
-        val kind = when {
-            start == null -> Kind.NOTE
-            isReminder || soon -> Kind.REMINDER
-            else -> Kind.APPOINTMENT
+        if (start == null) {
+            // Just a note, all of it as said, without "Note:" in front.
+            val note = tidy(text, removeFillers = false)
+            val own = noteLead.replace(note, "").trim().replaceFirstChar { it.uppercase() }
+            return Reading(Parsed(Kind.NOTE, own.ifEmpty { note }.ifEmpty { text.trim() }, null, null, false), false, false)
         }
+
+        val thing = isReminder && remindOf.containsMatchIn(w.s)
+        val wakes = wakeHint.containsMatchIn(w.s)
+        for (r in reminderPhrases) w.take(r)
+        val bare = tidy(w.s, removeFillers = true).let { if (thing) article.replaceFirst(it, "").replaceFirstChar { c -> c.uppercase() } else it }
+        val titled = bare.ifEmpty { if (wakes) WAKE_TITLE else "" }
         // Whether a time was said; a reminder without one rings at 9.
         val timeSaid = !allDay
+        // Pills, the oven, getting up: rings when it is time, rather than an hour ahead.
+        val chore = timeSaid && endTime == null && endAt == null && Leaning.isChore(titled, english = true)
+        val kind = if (isReminder || soon || chore) Kind.REMINDER else Kind.APPOINTMENT
         if (kind == Kind.REMINDER && allDay) {
             allDay = false
-            start = start!!.toLocalDate().atTime(9, 0)
-        }
-        if (kind == Kind.NOTE) {
-            return Reading(Parsed(Kind.NOTE, tidy(text, removeFillers = false).ifEmpty { text.trim() }, null, null, false), false, false)
+            start = start.toLocalDate().atTime(9, 0)
         }
         val end = when {
             kind != Kind.APPOINTMENT -> null
+            endAt != null -> endAt?.takeIf { it.isAfter(start) }
             // Several days: the end is the start of the last day.
             allDay -> endDate?.atStartOfDay()?.takeIf { it.isAfter(start) }
-            else -> endTime?.let { (endDate ?: start!!.toLocalDate()).atTime(it) }?.takeIf { it.isAfter(start) }
+            // Past midnight: "from 10 pm to 1 am".
+            else -> endTime?.let { e -> start.toLocalDate().atTime(e).let { if (it.isAfter(start)) it else it.plusDays(1) } }
         }
 
-        for (r in reminderPhrases) w.take(r)
-        val fallback = if (kind == Kind.REMINDER) "Reminder" else "Appointment"
-        val title = tidy(w.s, removeFillers = true).ifEmpty { fallback }
+        val title = titled.ifEmpty { if (kind == Kind.REMINDER) "Reminder" else "Appointment" }
         // A birthday or anniversary comes back every year, also when that is not said.
-        return Reading(Yearly.apply(Parsed(kind, title, start, end, allDay, repeat), timeSaid), daySaid, timeSaid)
+        val parsed = Yearly.apply(Parsed(kind, title, start, end, allDay, repeat, ahead?.times), timeSaid)
+        return Reading(parsed, daySaid, timeSaid, titleSaid = titled.isNotEmpty(), clockSaid = clockSaid, weekday = weekdayOnly)
+    }
+
+    private const val WAKE_TITLE = "Get up"
+
+    /** Whether a day is still named in [s], before the dates are read. */
+    private fun saysDay(s: String) = listOf(dToday, dTomorrow, dDayAfter, dWeekday, dDayMonth, dMonthDay, dSlash, dNextWeek).any { it.containsMatchIn(s) }
+
+    /** "Two hours", "half an hour", "90 minutes" and nothing else, in minutes; else null. */
+    fun lengthOf(text: String): Int? = length.matchEntire(text.trim())?.let { minutesOf(it) }
+
+    /** The minutes a found [length] stands for. */
+    private fun minutesOf(m: MatchResult): Int? {
+        val g = m.groupValues
+        if (g[2].isNotEmpty()) return 30
+        if (g[3].isNotEmpty()) return 90
+        val n = g[4].lowercase().replace(',', '.').let { it.toDoubleOrNull() ?: num(it)?.toDouble() } ?: return null
+        return (n * if (g[5].lowercase().startsWith("h")) 60 else 1).toInt()
     }
 
     private fun tidy(s: String, removeFillers: Boolean): String {

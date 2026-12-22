@@ -2,6 +2,7 @@ package de.silvertax.merks.parse
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 class RuleParserTest {
@@ -32,7 +33,7 @@ class RuleParserTest {
     )
 
     @Test fun reminderMinutes() = check(
-        "Erinnere mich in 20 Minuten an die Wäsche", Kind.REMINDER, "2026-11-11T20:20", "Die Wäsche",
+        "Erinnere mich in 20 Minuten an die Wäsche", Kind.REMINDER, "2026-11-11T20:20", "Wäsche",
     )
 
     @Test fun monthNameAllDay() = check(
@@ -64,7 +65,7 @@ class RuleParserTest {
 
     @Test fun quarterTo() = check("Donnerstag viertel vor acht abends Chor", Kind.APPOINTMENT, "2026-11-12T19:45", "Chor")
 
-    @Test fun timeOnlyToday() = check("um 22 Uhr Tabletten nehmen", Kind.APPOINTMENT, "2026-11-11T22:00", "Tabletten nehmen")
+    @Test fun timeOnlyToday() = check("um 22 Uhr Tabletten nehmen", Kind.REMINDER, "2026-11-11T22:00", "Tabletten nehmen")
 
     @Test fun timeOnlyPastRollsToTomorrow() = check("um 3 Anruf bei Klaus", Kind.APPOINTMENT, "2026-11-12T15:00", "Anruf bei Klaus")
 
@@ -80,7 +81,7 @@ class RuleParserTest {
 
     @Test fun everyDayAtEight() = series(
         "Jeden Tag um 8 Uhr Tabletten nehmen", "2026-11-12T08:00", "Tabletten nehmen",
-        RepeatUnit.DAY, 1, Kind.APPOINTMENT, allDay = false,
+        RepeatUnit.DAY, 1, Kind.REMINDER, allDay = false,
     )
 
     @Test fun everyTwoWeeks() = series(
@@ -94,7 +95,7 @@ class RuleParserTest {
     )
 
     @Test fun everyEveningReminder() = series(
-        "Erinnere mich jeden Abend an die Tabletten", "2026-11-12T19:00", "Die Tabletten",
+        "Erinnere mich jeden Abend an die Tabletten", "2026-11-12T19:00", "Tabletten",
         RepeatUnit.DAY, 1, Kind.REMINDER, allDay = false,
     )
 
@@ -149,15 +150,15 @@ class RuleParserTest {
 
     // Uhrzeiten ohne "abends"
 
-    @Test fun todayAtNineInTheEvening() = check("Heute um 9 Tabletten", Kind.APPOINTMENT, "2026-11-11T21:00", "Tabletten")
+    @Test fun todayAtNineInTheEvening() = check("Heute um 9 Tabletten", Kind.REMINDER, "2026-11-11T21:00", "Tabletten")
 
-    @Test fun bareHourTakesTheComingEvening() = check("Um 9 Tabletten", Kind.APPOINTMENT, "2026-11-11T21:00", "Tabletten")
+    @Test fun bareHourTakesTheComingEvening() = check("Um 9 Tabletten", Kind.REMINDER, "2026-11-11T21:00", "Tabletten")
 
     @Test fun bareTenStaysTomorrowMorning() = check("Um 10 Zahnarzt", Kind.APPOINTMENT, "2026-11-12T10:00", "Zahnarzt")
 
-    @Test fun todayWithUhr() = check("Heute um 9 Uhr zurückrufen", Kind.APPOINTMENT, "2026-11-11T21:00", "Zurückrufen")
+    @Test fun todayWithUhr() = check("Heute um 9 Uhr zurückrufen", Kind.REMINDER, "2026-11-11T21:00", "Zurückrufen")
 
-    @Test fun midnight() = check("Um Mitternacht Tabletten", Kind.APPOINTMENT, "2026-11-11T23:59", "Tabletten")
+    @Test fun midnight() = check("Um Mitternacht Tabletten", Kind.REMINDER, "2026-11-11T23:59", "Tabletten")
 
     // Bald: Erinnerungen
 
@@ -183,7 +184,7 @@ class RuleParserTest {
     )
 
     @Test fun workdaysStartOnMonday() = check(
-        "Montags bis freitags um 8 Uhr Tabletten", Kind.APPOINTMENT, "2026-11-16T08:00", "Tabletten",
+        "Montags bis freitags um 8 Uhr Tabletten", Kind.REMINDER, "2026-11-16T08:00", "Tabletten",
         repeat = Repeat(RepeatUnit.WORKDAY, 1), at = saturdayMorning,
     )
 
@@ -285,5 +286,154 @@ class RuleParserTest {
             "Am 7. Juni ist der Geburtstag von meiner Schwester Anke", Kind.APPOINTMENT, "2027-06-07T00:00",
             "Geburtstag von meiner Schwester Anke", allDay = true,
         )
+    }
+
+    // ---------- 0.27: more ways to say a day and a time ----------
+
+    private val tuesdayAfternoon = LocalDateTime.of(2026, 12, 22, 14, 5)
+    private fun says(text: String, start: String?, title: String, kind: Kind = Kind.APPOINTMENT, allDay: Boolean = false, end: String? = null, repeat: Repeat? = null) =
+        check(text, kind, start, title, allDay = allDay, end = end, repeat = repeat, at = tuesdayAfternoon)
+
+    /** "Viertel acht" is 7:15, as in Saxony; "dreiviertel acht" 7:45. */
+    @Test fun hoursAsPeopleSayThem() {
+        says("Morgen um viertel acht Physiotherapie", "2026-12-23T07:15", "Physiotherapie")
+        says("Morgen um viertel nach acht Physiotherapie", "2026-12-23T08:15", "Physiotherapie")
+        says("Morgen dreiviertel acht Friseur", "2026-12-23T07:45", "Friseur")
+        says("Übermorgen um drei viertel neun Fußpflege", "2026-12-24T08:45", "Fußpflege")
+        says("Morgen um fünf vor halb neun Schule", "2026-12-23T08:25", "Schule")
+        says("Morgen um zehn nach acht Bus", "2026-12-23T08:10", "Bus")
+        says("Freitag um kurz nach zehn Kaffee mit Gisela", "2026-12-25T10:00", "Kaffee mit Gisela")
+        says("um vierzehn Uhr fünfzehn Friseur", "2026-12-22T14:15", "Friseur")
+        says("Morgen 1430 Uhr Friseur", "2026-12-23T14:30", "Friseur")
+        says("Von 22 bis 1 Uhr Nachtschicht", "2026-12-22T22:00", "Nachtschicht", end = "2026-12-23T01:00")
+        says("Heute Nacht um 2 Sternschnuppen", "2026-12-23T02:00", "Sternschnuppen")
+    }
+
+    /** What it is about says which half of the day is meant: nobody goes to the dentist at 7 in the evening. */
+    @Test fun theHalfOfTheDayFits() {
+        says("Morgen um 7 Zahnarzt", "2026-12-23T07:00", "Zahnarzt")
+        says("Um 7 Zahnarzt", "2026-12-23T07:00", "Zahnarzt")
+        says("Um 8 Frühstück mit Tom", "2026-12-23T08:00", "Frühstück mit Tom")
+        says("Freitag um 8 Kino", "2026-12-25T20:00", "Kino")
+        says("Heute um 8 Party bei Tom", "2026-12-22T20:00", "Party bei Tom")
+        says("Wochentags um 7 Bus", "2026-12-23T07:00", "Bus", repeat = Repeat(RepeatUnit.WORKDAY, 1))
+        says("Jeden Morgen um 7 Tabletten nehmen", "2026-12-23T07:00", "Tabletten nehmen", Kind.REMINDER)
+        // Over already: today all the same, so it can be pointed out.
+        says("Heute um 10 Zahnarzt", "2026-12-22T10:00", "Zahnarzt")
+    }
+
+    @Test fun theDayAndItsPartInOneWord() {
+        says("Freitagabend um 8 Kino", "2026-12-25T20:00", "Kino")
+        says("Montagmorgen um 7 Labor", "2026-12-28T07:00", "Labor")
+        says("Dienstagnachmittag Kaffee bei Inge", "2026-12-29T15:00", "Kaffee bei Inge")
+        says("Jeden Montagabend um 19 Uhr Chor", "2026-12-28T19:00", "Chor", repeat = Repeat(RepeatUnit.WEEK, 1))
+    }
+
+    @Test fun daysFurtherAhead() {
+        says("In drei Wochen am Mittwoch um 8 Uhr Labor", "2027-01-13T08:00", "Labor")
+        says("Übernächste Woche Dienstag Urologe 8 Uhr 15", "2027-01-05T08:15", "Urologe")
+        says("In einem halben Jahr Zahnarzt Kontrolle", "2027-06-22T00:00", "Zahnarzt Kontrolle", allDay = true)
+        says("Ende Januar Steuer machen", "2027-01-31T00:00", "Steuer machen", allDay = true)
+        says("Mitte Februar Urlaub buchen", "2027-02-15T00:00", "Urlaub buchen", allDay = true)
+        says("Ende nächster Woche Paket zurückschicken", "2027-01-01T00:00", "Paket zurückschicken", allDay = true)
+        says("Am Monatsende Zähler ablesen", "2026-12-31T00:00", "Zähler ablesen", allDay = true)
+        says("Am fünften ersten um zehn Uhr Zahnarzt", "2027-01-05T10:00", "Zahnarzt")
+        says("Nächsten Monat am 5. Zahnreinigung", "2027-01-05T00:00", "Zahnreinigung", allDay = true)
+        says("Am 29. Februar Schalttag feiern", "2028-02-29T00:00", "Schalttag feiern", allDay = true)
+        says("Am letzten Freitag im Januar Betriebsfeier", "2027-01-29T00:00", "Betriebsfeier", allDay = true)
+        says("Am 31.4. gibt es nicht", null, "Am 31.4. gibt es nicht", Kind.NOTE)
+    }
+
+    @Test fun daysByTheirName() {
+        says("Heiligabend um 17 Uhr Kirche", "2026-12-24T17:00", "Heiligabend Kirche")
+        says("Silvester Party ab 20 Uhr", "2026-12-31T20:00", "Silvester Party")
+        says("Am ersten Weihnachtsfeiertag Essen bei Mama um 12", "2026-12-25T12:00", "Essen bei Mama")
+        says("Ostermontag Eier suchen", "2027-03-29T00:00", "Ostermontag Eier suchen", allDay = true)
+        says("Am Muttertag Blumen", "2027-05-09T00:00", "Blumen", allDay = true)
+        // What it is for is not when it is.
+        says("Geschenk für Weihnachten kaufen", null, "Geschenk für Weihnachten kaufen", Kind.NOTE)
+        says("Vor Ostern Fenster putzen", null, "Vor Ostern Fenster putzen", Kind.NOTE)
+    }
+
+    @Test fun easterAndTheDaysAroundIt() {
+        assertEquals(listOf("2025-04-20", "2026-04-05", "2027-03-28", "2028-04-16", "2030-04-21", "2038-04-25"), listOf(2025, 2026, 2027, 2028, 2030, 2038).map { Holidays.easter(it).toString() })
+        val today = LocalDate.of(2026, 1, 2)
+        fun day(name: String) = Holidays.named(name, today, english = false).toString()
+        assertEquals("2026-04-03", day("Karfreitag"))
+        assertEquals("2026-05-14", day("Himmelfahrt"))
+        assertEquals("2026-05-25", day("Pfingstmontag"))
+        assertEquals("2026-11-18", day("Buß- und Bettag"))
+        assertEquals("2026-11-29", day("1. Advent"))
+        assertEquals("2026-12-20", day("4. Advent"))
+        assertEquals("2026-05-10", day("Muttertag"))
+    }
+
+    @Test fun lengthsAndSeveralDays() {
+        says("Morgen um 10 für zwei Stunden Massage", "2026-12-23T10:00", "Massage", end = "2026-12-23T12:00")
+        says("Zahnarzt am 5.1. um 10 Uhr dauert eine Stunde", "2027-01-05T10:00", "Zahnarzt", end = "2027-01-05T11:00")
+        says("Morgen um 10 Uhr 45 Minuten Massage", "2026-12-23T10:00", "Massage", end = "2026-12-23T10:45")
+        says("Freitag von 14 Uhr bis 16 Uhr 30 Klassentreffen", "2026-12-25T14:00", "Klassentreffen", end = "2026-12-25T16:30")
+        says("Morgen 10 bis 12 Handwerker", "2026-12-23T10:00", "Handwerker", end = "2026-12-23T12:00")
+        says("Morgen zwischen 10 und 12 kommt der Techniker", "2026-12-23T10:00", "Der Techniker kommt", end = "2026-12-23T12:00")
+        says("Ab Montag für drei Tage Schulung", "2026-12-28T00:00", "Schulung", allDay = true, end = "2026-12-30T00:00")
+        says("Freitag 18 Uhr bis Sonntag 14 Uhr Wandern im Harz", "2026-12-25T18:00", "Wandern im Harz", end = "2026-12-27T14:00")
+        // On each of those days.
+        says("Vom 4. bis 8. Januar von 9 bis 15 Uhr Kurs", "2027-01-04T09:00", "Kurs", end = "2027-01-04T15:00", repeat = Repeat(RepeatUnit.DAY, 1, LocalDate.parse("2027-01-08")))
+        // No times: pages, people, a recipe.
+        says("Montag Seite 10 bis 12 lesen", "2026-12-28T00:00", "Seite 10 bis 12 lesen", allDay = true)
+        says("Morgen 10 bis 12 Leute zum Essen", "2026-12-23T00:00", "10 bis 12 Leute zum Essen", allDay = true)
+        says("Kuchen 45 Minuten backen", null, "Kuchen 45 Minuten backen", Kind.NOTE)
+    }
+
+    @Test fun moreRhythms() {
+        says("Jeden ersten Montag im Monat Stammtisch 19 Uhr", "2027-01-04T19:00", "Stammtisch", repeat = Repeat(RepeatUnit.NTH_WEEKDAY, 1))
+        says("Jeden letzten Freitag im Monat Kegeln 18 Uhr", "2026-12-25T18:00", "Kegeln", repeat = Repeat(RepeatUnit.LAST_WEEKDAY, 1))
+        says("Einmal im Jahr TÜV am 5. Juni", "2027-06-05T00:00", "TÜV", allDay = true, repeat = Repeat(RepeatUnit.YEAR, 1))
+        says("Jeden Mittwoch 16 Uhr Schwimmen bis Ende März", "2026-12-23T16:00", "Schwimmen", repeat = Repeat(RepeatUnit.WEEK, 1, LocalDate.parse("2027-03-31")))
+        says("Für sechs Wochen jeden Dienstag um 10 Reha", "2026-12-29T10:00", "Reha", repeat = Repeat(RepeatUnit.WEEK, 1, LocalDate.parse("2027-02-08")))
+        says("Zwei Wochen lang jeden Tag um 8 Antibiotikum", "2026-12-23T08:00", "Antibiotikum", Kind.REMINDER, repeat = Repeat(RepeatUnit.DAY, 1, LocalDate.parse("2027-01-05")))
+    }
+
+    /** "Two hours before" makes no reminder of an appointment: it stays one, with its own time to remind. */
+    @Test fun whenToRemindOfAnAppointment() {
+        fun reminds(text: String, title: String, vararg times: Int) {
+            val p = RuleParser.parse(text, tuesdayAfternoon)
+            assertEquals(text, Kind.APPOINTMENT, p.kind)
+            assertEquals(text, title, p.title)
+            assertEquals(text, times.toList(), p.remind)
+        }
+        reminds("Morgen um 10 Zahnarzt, erinnere mich zwei Stunden vorher", "Zahnarzt", 120)
+        reminds("Freitag 14 Uhr Flug nach Mallorca, 3 Stunden vorher erinnern", "Flug nach Mallorca", 180)
+        reminds("Am 5. Januar Zahnarzt 10 Uhr, einen Tag vorher erinnern", "Zahnarzt", Ahead.DAY)
+        reminds("Zahnarzt morgen 10 Uhr mit Erinnerung 30 Minuten vorher", "Zahnarzt", 30)
+        reminds("Morgen um 10 Zahnarzt, erinnere mich am Vorabend und eine halbe Stunde vorher", "Zahnarzt", Ahead.EVE, 30)
+        reminds("Morgen um 10 Zahnarzt ohne Erinnerung", "Zahnarzt")
+        // Without such a time, as before.
+        assertEquals(Kind.REMINDER, RuleParser.parse("Erinnere mich morgen um 10 an den Zahnarzt", tuesdayAfternoon).kind)
+    }
+
+    /** What is to be done at a moment rings then, not an hour ahead; what one has to go to does not. */
+    @Test fun thingsToDoRingOnTime() {
+        says("Tabletten nehmen um 8", "2026-12-22T20:00", "Tabletten nehmen", Kind.REMINDER)
+        says("Wecke mich morgen um 6 Uhr", "2026-12-23T06:00", "Aufstehen", Kind.REMINDER)
+        says("Stell mir einen Wecker auf 7 Uhr", "2026-12-23T07:00", "Aufstehen", Kind.REMINDER)
+        says("Müller anrufen um 15 Uhr", "2026-12-22T15:00", "Müller anrufen", Kind.REMINDER)
+        says("Spritze beim Hausarzt am Montag um 8", "2026-12-28T08:00", "Spritze beim Hausarzt")
+        says("Termin mit Herrn Müller um 15 Uhr", "2026-12-22T15:00", "Termin mit Herrn Müller")
+        // Without a time it stays a day to know about the evening before.
+        says("Am Montag Müll rausbringen", "2026-12-28T00:00", "Müll rausbringen", allDay = true)
+    }
+
+    @Test fun titlesAsOneWouldWriteThem() {
+        says("Morgen daran denken den Schlüssel mitzunehmen", "2026-12-23T09:00", "Schlüssel mitnehmen", Kind.REMINDER)
+        says("Denk dran morgen Brot zu kaufen", "2026-12-23T09:00", "Brot kaufen", Kind.REMINDER)
+        says("Vergiss nicht am Freitag den Müll rauszubringen", "2026-12-25T09:00", "Müll rausbringen", Kind.REMINDER)
+        says("Kannst du mich morgen um 9 an den Anruf bei der Bank erinnern", "2026-12-23T09:00", "Anruf bei der Bank", Kind.REMINDER)
+        says("Am Mittwoch hab ich um halb drei Physiotherapie", "2026-12-23T14:30", "Physiotherapie")
+        says("Am Samstag kommt Mama zu Besuch", "2026-12-26T00:00", "Mama kommt zu Besuch", allDay = true)
+        says("Spätestens Donnerstag Paket abholen", "2026-12-24T00:00", "Paket abholen", allDay = true)
+        says("Zahnarzt am Donnerstag dem 7. Januar um 8 Uhr", "2027-01-07T08:00", "Zahnarzt")
+        says("Donnerstag, der 7. Januar, 8 Uhr Zahnarzt", "2027-01-07T08:00", "Zahnarzt")
+        says("Notiz Schuhgröße von Max ist 42", null, "Schuhgröße von Max ist 42", Kind.NOTE)
     }
 }

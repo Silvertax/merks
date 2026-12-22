@@ -119,4 +119,54 @@ class SpokenChangeTest {
         assertEquals(Parsed(Kind.REMINDER, "Dentist", at("2026-12-21T10:00"), null, false), en("As a reminder", dentistEn)!!.entry)
         assertTrue(en("Just once", dentistEn.copy(repeat = Repeat(RepeatUnit.WEEK, 1)))!!.entry.repeat == null)
     }
+
+    // ---- Gone, off, its end, its reminder ----
+
+    @Test fun deletedByVoice() {
+        for (words in listOf("Löschen", "Lösch den Termin", "Lösche es bitte", "Den Termin löschen", "Bitte entfernen", "Hat sich erledigt", "Weg damit")) {
+            val r = de(words, dentist)
+            assertTrue(words, r != null && r.remove && !r.oneDate)
+        }
+        for (words in listOf("Delete it", "Remove the appointment", "Cancel it")) assertTrue(words, en(words, dentist)!!.remove)
+        // A note called so stays a note; "abbrechen" changes nothing.
+        assertEquals("Fotos löschen", de("Heißt Fotos löschen", bread)!!.entry.title)
+        assertNull(de("Abbrechen", dentist))
+        assertNull(en("Cancel", dentist))
+    }
+
+    /** "Fällt aus": of a series one date, the next or the one said. */
+    @Test fun oneDateFallsAway() {
+        val choir = Parsed(Kind.APPOINTMENT, "Chor", at("2026-12-21T18:00"), null, false, Repeat(RepeatUnit.WEEK, 1))
+        for (words in listOf("Fällt aus", "Fällt diese Woche aus", "Ist abgesagt", "Diese Woche nicht")) {
+            val r = de(words, choir)
+            assertTrue(words, r != null && r.remove && r.oneDate)
+        }
+        assertEquals(java.time.LocalDate.parse("2027-01-04"), de("Fällt am 4. Januar aus", choir)!!.day)
+        assertTrue(en("Skip this week", choir)!!.oneDate)
+        assertTrue(en("It is cancelled", choir)!!.oneDate)
+    }
+
+    @Test fun whenItEnds() {
+        assertEquals(dentist.copy(end = at("2026-12-21T12:00")), de("Bis 12 Uhr", dentist)!!.entry)
+        assertEquals(dentist.copy(end = at("2026-12-21T12:30")), de("Geht bis halb eins", dentist)!!.entry)
+        assertEquals(dentist.copy(end = at("2026-12-21T12:00")), de("Dauert zwei Stunden", dentist)!!.entry)
+        assertEquals(dentist.copy(end = at("2026-12-21T11:30")), en("It lasts 90 minutes", dentist)!!.entry)
+        assertEquals(dentist.copy(end = at("2026-12-21T13:00")), en("Until 1 pm", dentist)!!.entry)
+        // Several days.
+        assertEquals(cleaning.copy(end = at("2026-12-23T00:00")), de("Bis Mittwoch", cleaning)!!.entry)
+    }
+
+    @Test fun whenItReminds() {
+        assertEquals(dentist.copy(remind = listOf(120)), de("Erinnere mich zwei Stunden vorher", dentist)!!.entry)
+        assertEquals(dentist.copy(remind = listOf(Ahead.EVE)), de("Bitte am Vorabend erinnern", dentist)!!.entry)
+        assertEquals(dentist.copy(remind = emptyList()), de("Ohne Erinnerung", dentist)!!.entry)
+        assertEquals(dentist.copy(remind = listOf(30)), en("Remind me half an hour before", dentist)!!.entry)
+        // Together with another time.
+        assertEquals(
+            dentist.copy(start = at("2026-12-21T15:00"), end = at("2026-12-21T16:00"), remind = listOf(60)),
+            de("Um 15 Uhr und erinnere mich eine Stunde vorher", dentist)!!.entry,
+        )
+        // A time of its own stays when something else changes.
+        assertEquals(listOf(120), de("Auf Mittwoch", dentist.copy(remind = listOf(120)))!!.entry.remind)
+    }
 }
