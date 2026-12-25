@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All in one, narrow: the lower lane with three buttons alike, or without the one for a file where there is no room for it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/all_buttons"
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    tools:ignore="UseAppTint">
+
+    <FrameLayout
+        android:id="@+id/all_speak"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/w_pill_primary"
+        android:contentDescription="@string/speak">
+
+        <ImageView
+            android:id="@+id/all_speak_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/w_ic_mic"
+            android:tint="@color/w_on_primary" />
+
+        <!-- In place of the microphone when a mascot was chosen for the widgets. -->
+        <ImageView
+            android:id="@+id/all_speak_mascot"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/all_photo"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/w_pill_tonal"
+        android:contentDescription="@string/photo">
+
+        <ImageView
+            android:id="@+id/all_photo_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/w_ic_camera"
+            android:tint="@color/w_on_tonal" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/all_file"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/w_pill_tonal"
+        android:contentDescription="@string/file_widget">
+
+        <ImageView
+            android:id="@+id/all_file_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/w_ic_file"
+            android:tint="@color/w_on_tonal" />
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,5 @@
+• Geburtsjahr jederzeit nachtragen: Merks zeigt immer, wie alt jemand wird
+• Eigene Erinnerungszeiten für Geburtstage
+• Widget „Alles in einem“: ab zwei Zeilen immer mit allen Knöpfen, auch bei großen Symbolen und großer Schrift
+• Alle Widgets und Bildschirme passen sich großer Anzeige und Schrift an, nichts ist mehr abgeschnitten
+• Geburtstage am 29. Februar kommen jedes Jahr

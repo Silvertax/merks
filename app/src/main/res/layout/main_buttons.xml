@@ -10,7 +10,7 @@
     android:paddingTop="8dp"
     android:paddingBottom="12dp">
 
-    <Button
+    <de.silvertax.merks.FitButton
         android:id="@+id/speak"
         style="@style/Widget.Merks.Button.Big"
         android:layout_width="match_parent"
@@ -20,6 +20,7 @@
 
     <!-- The other ways in, side by side and alike: a photo, typing, a picture or a file. -->
     <LinearLayout
+        android:id="@+id/tiles"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
@@ -55,7 +56,7 @@
     </LinearLayout>
 
     <!-- Only until a widget is on the home screen; afterwards in the settings. -->
-    <Button
+    <de.silvertax.merks.FitButton
         android:id="@+id/add_widget"
         style="@style/Widget.Material3.Button.TextButton.Icon"
         android:layout_width="match_parent"

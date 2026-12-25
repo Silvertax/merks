@@ -21,10 +21,14 @@ import android.widget.Toast
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputLayout
+import com.google.android.material.timepicker.MaterialTimePicker
+import com.google.android.material.timepicker.TimeFormat
+import de.silvertax.merks.parse.Ahead
 import de.silvertax.merks.parse.AiParser
 import de.silvertax.merks.parse.ModelCheck
 import de.silvertax.merks.parse.Parsed
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
@@ -102,8 +106,13 @@ class SettingsActivity : MerksActivity() {
             intent.removeExtra(EXTRA_IMPORT)
             importCalendars()
         }
+        wholeTimes(findViewById(R.id.leads_value), findViewById(R.id.birthday_leads_value))
         showLeads()
         findViewById<View>(R.id.row_leads).setOnClickListener { chooseLeads() }
+        findViewById<View>(R.id.row_birthday_leads).setOnClickListener { chooseBirthdayLeads() }
+        findViewById<View>(R.id.row_birthday_time).setOnClickListener { chooseBirthdayTime() }
+        // After the screen was rebuilt (turned, dark mode), an open clock has lost who listens to it.
+        (supportFragmentManager.findFragmentByTag(BIRTHDAY_TIME) as? MaterialTimePicker)?.let { listenTo(it) }
         switchRow(R.id.row_next_up, R.id.next_up, Prefs.nextUpNotification(this)) { on ->
             Prefs.setNextUpNotification(this, on)
             Glance.refresh(this)
@@ -274,7 +283,7 @@ class SettingsActivity : MerksActivity() {
             }
             .setNegativeButton(android.R.string.cancel) { _, _ -> Prefs.setPendingUpdate(this, null) }
             .setOnCancelListener { Prefs.setPendingUpdate(this, null) }
-            .show()
+            .open()
     }
 
     private var allowDialog: android.app.Dialog? = null
@@ -297,7 +306,7 @@ class SettingsActivity : MerksActivity() {
     private fun askRestore(uri: Uri) {
         val content = runCatching { contentResolver.openInputStream(uri)!!.use { Backup.read(it) } }.getOrNull()
         if (content == null) {
-            MaterialAlertDialogBuilder(this).setMessage(R.string.backup_not_one).setPositiveButton(android.R.string.ok, null).show()
+            MaterialAlertDialogBuilder(this).setMessage(R.string.backup_not_one).setPositiveButton(android.R.string.ok, null).open()
             return
         }
         val day = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
@@ -318,7 +327,7 @@ class SettingsActivity : MerksActivity() {
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .open()
     }
 
     /** Runs [work] away from the screen (the calendar is asked about each entry), then says what came of it. */
@@ -351,6 +360,7 @@ class SettingsActivity : MerksActivity() {
         private const val CALENDAR_REQUEST = 7
         private const val IMPORT_REQUEST = 8
         private const val SHOW_REQUEST = 9
+        private const val BIRTHDAY_TIME = "birthday_time"
         private const val EXTRA_UPDATE_TAG = "update_tag"
         private const val EXTRA_IMPORT = "import"
 
@@ -489,7 +499,7 @@ class SettingsActivity : MerksActivity() {
             .setTitle(R.string.tile_how_title)
             .setMessage(R.string.tile_how)
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+            .open()
     }
 
     private fun chooseAccent() {
@@ -504,7 +514,7 @@ class SettingsActivity : MerksActivity() {
                     choice != Prefs.accent(this) -> setAccent(choice)
                 }
             }
-            .show()
+            .open()
     }
 
     /** Which colours to mix: all of them at first. With only one ticked, that one is the colour. */
@@ -526,7 +536,7 @@ class SettingsActivity : MerksActivity() {
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .open()
     }
 
     private fun mascotName(m: Mascot?): String = getString(m?.label ?: R.string.mascot_none)
@@ -564,7 +574,7 @@ class SettingsActivity : MerksActivity() {
                 showMascot()
                 findViewById<MascotView>(R.id.mascot_preview).cheer()
             }
-            .show()
+            .open()
     }
 
     private fun setAccent(accent: String) {
@@ -587,7 +597,7 @@ class SettingsActivity : MerksActivity() {
                 ButtonWidget.updateAll(this)
                 Appearance.applyNightMode(this)
             }
-            .show()
+            .open()
     }
 
     /** Automatic, Deutsch or English. AppCompat redraws all screens in the new language by itself. */
@@ -604,7 +614,7 @@ class SettingsActivity : MerksActivity() {
                 ButtonWidget.updateAll(this)
                 Lang.apply(choice)
             }
-            .show()
+            .open()
     }
 
     private fun leadName(lead: Lead): String = getString(
@@ -627,6 +637,19 @@ class SettingsActivity : MerksActivity() {
         } else {
             Lead.entries.filter { it in leads }.joinToString(", ") { leadName(it) }.replaceFirstChar { it.uppercase() }
         }
+        val birthdays = Ahead.sorted(Prefs.birthdayLeads(this))
+        findViewById<TextView>(R.id.birthday_leads_value).text = if (birthdays.isEmpty()) {
+            getString(R.string.leads_none)
+        } else {
+            birthdays.joinToString(", ") { Format.lead(this, it, wholeDay = true) }.replaceFirstChar { it.uppercase() }
+        }
+        findViewById<TextView>(R.id.birthday_time_value).text = Format.clockTime(this, Prefs.birthdayTime(this))
+        // Without a reminder, or only on the evening before, there is no time to choose.
+        val timed = birthdays.any { it != Ahead.EVE }
+        findViewById<View>(R.id.row_birthday_time).apply {
+            isEnabled = timed
+            alpha = if (timed) 1f else 0.5f
+        }
     }
 
     /** Any number of times before an appointment, e.g. a day and an hour ahead. Existing entries follow right away. */
@@ -644,7 +667,53 @@ class SettingsActivity : MerksActivity() {
                 Thread { Scheduler.rescheduleAll(applicationContext) }.start()
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .open()
+    }
+
+    /** The same for birthdays, on their own: any number of days ahead, and the day itself. */
+    private fun chooseBirthdayLeads() {
+        val now = Prefs.birthdayLeads(this)
+        val all = Ahead.sorted(Lead.DAYS + now)
+        val checked = all.map { it in now }.toBooleanArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_birthday_leads)
+            .setMultiChoiceItems(all.map { Format.lead(this, it, wholeDay = true).replaceFirstChar { c -> c.uppercase() } }.toTypedArray(), checked) { _, which, on ->
+                checked[which] = on
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ -> setBirthdayLeads(all.filterIndexed { i, _ -> checked[i] }) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .open()
+    }
+
+    internal fun setBirthdayLeads(times: List<Int>) {
+        Prefs.setBirthdayLeads(this, times)
+        showLeads()
+        Thread { Scheduler.rescheduleAll(applicationContext) }.start()
+    }
+
+    /** At what time of day birthdays remind, on the day and on the days before it. */
+    private fun chooseBirthdayTime() {
+        if (supportFragmentManager.findFragmentByTag(BIRTHDAY_TIME) != null) return
+        val now = Prefs.birthdayTime(this)
+        val picker = MaterialTimePicker.Builder()
+            .setTheme(R.style.ThemeOverlay_Merks_Clock)
+            .setTimeFormat(
+                if (android.text.format.DateFormat.is24HourFormat(this)) TimeFormat.CLOCK_24H
+                else TimeFormat.CLOCK_12H,
+            )
+            .setHour(now.hour).setMinute(now.minute).build()
+        listenTo(picker)
+        picker.show(supportFragmentManager, BIRTHDAY_TIME)
+    }
+
+    private fun listenTo(picker: MaterialTimePicker) {
+        picker.addOnPositiveButtonClickListener { setBirthdayTime(LocalTime.of(picker.hour, picker.minute)) }
+    }
+
+    internal fun setBirthdayTime(at: LocalTime) {
+        Prefs.setBirthdayTime(this, at)
+        showLeads()
+        Thread { Scheduler.rescheduleAll(applicationContext) }.start()
     }
 
     /**
@@ -737,7 +806,7 @@ class SettingsActivity : MerksActivity() {
             .setMessage(resources.getQuantityString(R.plurals.own_calendar_leave_text, n, n))
             .setPositiveButton(R.string.own_calendar_leave_yes) { _, _ -> calendarWork(R.plurals.own_calendar_left) { Store.leaveCalendar(it) } }
             .setNegativeButton(R.string.own_calendar_leave_no, null)
-            .show()
+            .open()
     }
 
     private fun offerJoining() {
@@ -748,7 +817,7 @@ class SettingsActivity : MerksActivity() {
             .setMessage(resources.getQuantityString(R.plurals.own_calendar_join_text, n, n))
             .setPositiveButton(R.string.own_calendar_join_yes) { _, _ -> calendarWork(R.plurals.own_calendar_joined) { Store.joinCalendar(it) } }
             .setNegativeButton(R.string.not_now, null)
-            .show()
+            .open()
     }
 
     private fun askCalendar() =
@@ -789,7 +858,7 @@ class SettingsActivity : MerksActivity() {
             return
         }
         val app = applicationContext
-        val reading = MaterialAlertDialogBuilder(this).setMessage(R.string.import_reading).setCancelable(false).show()
+        val reading = MaterialAlertDialogBuilder(this).setMessage(R.string.import_reading).setCancelable(false).open()
         Thread {
             val found = runCatching { CalendarImport.find(app) }.getOrNull()
             runOnUiThread {
@@ -800,7 +869,7 @@ class SettingsActivity : MerksActivity() {
     }
 
     private fun chooseCalendars(found: CalendarImport.Found?) {
-        fun tell(text: Int) = MaterialAlertDialogBuilder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).show()
+        fun tell(text: Int) = MaterialAlertDialogBuilder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).open()
         when {
             found == null -> tell(R.string.import_failed)
             found.calendars.isEmpty() -> tell(R.string.import_no_calendar)
@@ -821,7 +890,7 @@ class SettingsActivity : MerksActivity() {
                         takeOver(found, cals.filterIndexed { i, _ -> checked[i] }.map { it.id }.toSet())
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                    .open()
             }
         }
     }
@@ -836,7 +905,7 @@ class SettingsActivity : MerksActivity() {
                 val dialog = MaterialAlertDialogBuilder(this).setPositiveButton(android.R.string.ok, null)
                 if (n < 0) dialog.setMessage(R.string.import_failed) else
                     dialog.setTitle(resources.getQuantityString(R.plurals.import_done, n, n)).setMessage(R.string.import_done_text)
-                dialog.show()
+                dialog.open()
             }
         }.start()
     }

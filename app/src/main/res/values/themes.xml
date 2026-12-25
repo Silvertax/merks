@@ -59,6 +59,42 @@
         <item name="textAppearanceLabelLarge">@style/TextAppearance.Merks.LabelLarge</item>
         <item name="textAppearanceLabelMedium">@style/TextAppearance.Merks.LabelMedium</item>
         <item name="textAppearanceLabelSmall">@style/TextAppearance.Merks.LabelSmall</item>
+        <item name="android:textViewStyle">@style/Widget.Merks.TextView</item>
+    </style>
+
+    <!--
+        A word longer than its line is divided by its syllables ("Benach-richtigung"), not after the last letter
+        that fits. Only such a word: the lines are filled one after the other, so no other word needs it.
+    -->
+    <style name="Widget.Merks.TextView" parent="Widget.AppCompat.TextView">
+        <item name="android:breakStrategy">simple</item>
+        <item name="android:hyphenationFrequency">normal</item>
+    </style>
+
+    <!--
+        The calendar and the clock to pick from have cells of a fixed size, in which print that grows with the
+        phone's setting was cut off ("1 1 1 2" for 10, 11, 12 and 20). So here it has a fixed size as well.
+    -->
+    <style name="ThemeOverlay.Merks.Calendar" parent="ThemeOverlay.Material3.MaterialCalendar">
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Merks.Fixed</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Merks.Fixed.Label</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Merks.Fixed.Label</item>
+    </style>
+
+    <style name="ThemeOverlay.Merks.Clock" parent="ThemeOverlay.Material3.MaterialTimePicker">
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Merks.Fixed.Action</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Merks.Fixed.Label</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Merks.Fixed.Label</item>
+    </style>
+
+    <style name="TextAppearance.Merks.Fixed" parent="TextAppearance.Merks.BodyLarge">
+        <item name="android:textSize" tools:ignore="SpUsage">18dp</item>
+    </style>
+    <style name="TextAppearance.Merks.Fixed.Label" parent="TextAppearance.Merks.LabelLarge">
+        <item name="android:textSize" tools:ignore="SpUsage">15dp</item>
+    </style>
+    <style name="TextAppearance.Merks.Fixed.Action" parent="TextAppearance.Merks.LabelLarge">
+        <item name="android:textSize" tools:ignore="SpUsage">17dp</item>
     </style>
 
     <!-- OLED mode: pure black instead of dark grey. Applied on top of the dark theme. -->

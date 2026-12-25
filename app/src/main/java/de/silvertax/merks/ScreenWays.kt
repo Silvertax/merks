@@ -83,7 +83,7 @@ class ScreenWays(private val activity: AppCompatActivity) {
             }
             rows.addView(row)
         }
-        dialog.show()
+        dialog.open()
     }
 
     /** The first of [pages] the phone has. */

@@ -10,14 +10,14 @@
     android:gravity="center"
     android:orientation="horizontal"
     android:paddingVertical="5dp"
-    android:paddingStart="12dp"
-    android:paddingEnd="10dp"
+    android:paddingHorizontal="11dp"
     tools:ignore="UseAppTint">
 
     <include
         layout="@layout/widget_next_head"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
         android:layout_weight="1" />
 
     <!-- The microphone, or the mascot when one was chosen for the widgets. -->
@@ -25,7 +25,6 @@
         android:id="@+id/all_speak"
         android:layout_width="50dp"
         android:layout_height="50dp"
-        android:layout_marginStart="10dp"
         android:background="@drawable/w_circle_primary"
         android:contentDescription="@string/speak">
 

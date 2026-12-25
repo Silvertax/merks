@@ -4,8 +4,10 @@ import de.silvertax.merks.parse.Ahead
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Repeat
 import de.silvertax.merks.parse.RepeatUnit
+import de.silvertax.merks.parse.Yearly
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -41,6 +43,11 @@ data class Entry(
     val calendarState: String? = null,
     /** Dates of a series that are left out ("no yoga this Monday"), as day counts (LocalDate.toEpochDay). */
     val without: List<Long> = emptyList(),
+    /**
+     * On a birthday, the year of birth, entered or said; 0 when it is known not to be known. Null for what is
+     * no birthday, and for birthdays from before this was kept (see [Plan.birthYear]).
+     */
+    val born: Int? = null,
 )
 
 /**
@@ -68,10 +75,32 @@ enum class Lead(val minutes: Long) {
         /** What it was before there was a choice: the evening before, and an hour ahead. */
         val DEFAULT = setOf(EVE, HOUR)
 
+        /** What can be chosen for a whole day, a birthday above all: two weeks to three days for a present, and the day itself. */
+        val DAYS = listOf(14 * Ahead.DAY, Ahead.WEEK, 3 * Ahead.DAY, Ahead.DAY, Ahead.EVE, 0)
+
         fun parse(text: String?): Set<Lead>? =
             text?.split(',')?.mapNotNull { name -> entries.firstOrNull { it.name == name.trim() } }?.toSet()
 
         fun write(leads: Set<Lead>): String = leads.sortedBy { it.ordinal }.joinToString(",") { it.name }
+    }
+}
+
+/**
+ * When entries without times of their own remind, as the settings say: appointments at the [usual] times,
+ * [birthdays] at others, on the day (or the day, the week before) at [at] o'clock. The times are numbers as
+ * in [Lead.code].
+ */
+class Reminding(val usual: List<Int>, val birthdays: List<Int>, val at: LocalTime = MORNING) {
+    /** The same times for both, as it was before birthdays had their own. */
+    constructor(leads: Set<Lead>) : this(leads.map { it.code }, wholeDay(leads.map { it.code }))
+
+    companion object {
+        /** When a whole day reminds, which has no hour of its own to count back from. */
+        val MORNING: LocalTime = LocalTime.of(8, 0)
+
+        /** What [times] come to on a whole day: an hour before is the morning of the day. */
+        fun wholeDay(times: Collection<Int>): List<Int> =
+            times.map { if (it == Ahead.EVE) it else it / Ahead.DAY * Ahead.DAY }.distinct()
     }
 }
 
@@ -110,18 +139,32 @@ object Plan {
     /** How many days before it a birthday shows among the appointments; until then only on its own tab. */
     const val BIRTHDAY_DAYS = 7L
 
+    /** The number of years at the occurrence on [start] of a birthday whose year of birth is known: "wird 80". Null when it is not. */
+    fun turning(e: Entry, start: Long, zone: ZoneId): Int? =
+        birthYear(e, zone)?.let { born -> (Instant.ofEpochMilli(start).atZone(zone).year - born).takeIf { it in 1..130 } }
+
     /**
-     * The number of years at the occurrence on [start] of a birthday whose year of birth was said: "wird
-     * 80". Null when it is not known: without a year the series begins with the first one after it was
-     * added. Not for what came from a calendar, where the first year may be any.
+     * The year of birth on a birthday, when it is known: entered or said ([Entry.born]). Where that was not
+     * kept yet, from the day the series begins with, if that is long before it was added: without a year it
+     * begins with the first one after that. Not for what came from a calendar, where the first year may be any.
      */
-    fun turning(e: Entry, start: Long, zone: ZoneId): Int? {
-        if (!isBirthday(e) || e.raw.startsWith(Store.CALENDAR_MARK) || !de.silvertax.merks.parse.Yearly.isBirthday(e.title)) return null
+    fun birthYear(e: Entry, zone: ZoneId): Int? {
+        if (!hasAge(e)) return null
+        e.born?.let { return it.takeIf { year -> year > 0 } }
+        if (e.raw.startsWith(Store.CALENDAR_MARK)) return null
         val first = Instant.ofEpochMilli(e.start ?: return null).atZone(zone).toLocalDate()
         val added = Instant.ofEpochMilli(e.created).atZone(zone).toLocalDate()
-        if (!first.isBefore(added.minusYears(1))) return null
-        return (Instant.ofEpochMilli(start).atZone(zone).year - first.year).takeIf { it in 1..130 }
+        return first.year.takeIf { first.isBefore(added.minusYears(1)) }
     }
+
+    /** Whether [e] is the day someone was born, who gets a year older on it; not a wedding day or a name day. */
+    fun hasAge(e: Entry): Boolean = isBirthday(e) &&
+        // From a calendar of birthdays the title may be the name alone.
+        (Yearly.isBirthday(e.title) || (!Yearly.mentionsDay(e.title) && listOf("geburtstag", "birthday", "kontakt", "contact").any { it in calendarOf(e) }))
+
+    /** The name of the calendar [e] was taken over from, in small letters; empty for all others. */
+    private fun calendarOf(e: Entry): String =
+        if (e.raw.startsWith(Store.CALENDAR_MARK)) e.raw.removePrefix(Store.CALENDAR_MARK).lowercase() else ""
 
     /**
      * A birthday, a wedding anniversary or another such day: once a year, all day (or a reminder on the
@@ -133,9 +176,8 @@ object Plan {
         // The day itself, or a reminder that rings on it; an appointment at a time is a visit or a party.
         if (!e.allDay && e.kind != Kind.REMINDER) return false
         // Coming back every year already: naming the day anywhere is enough ("Geburtstag Mia aus Berlin").
-        if (de.silvertax.merks.parse.Yearly.mentionsDay(e.title)) return true
-        if (!e.raw.startsWith(Store.CALENDAR_MARK)) return false
-        val calendar = e.raw.removePrefix(Store.CALENDAR_MARK).lowercase()
+        if (Yearly.mentionsDay(e.title)) return true
+        val calendar = calendarOf(e)
         return listOf("geburtstag", "birthday", "jahrestag", "anniversar", "kontakt", "contact").any { it in calendar }
     }
 
@@ -156,24 +198,29 @@ object Plan {
     fun starts(e: Entry, zone: ZoneId): Sequence<Long> = occurrences(e, zone).map { it.toInstant().toEpochMilli() }
 
     /**
-     * Notification times for one occurrence of an appointment: at its own times when it has any (see
-     * [Entry.remind]), else with the chosen [leads]. A reminder rings on time.
+     * Notification times for one occurrence: at its own times when it has any (see [Entry.remind]), else as
+     * the settings say ([Reminding]), a [birthday] at those for birthdays. A reminder rings on time.
      */
-    private fun alerts(e: Entry, occ: ZonedDateTime, leads: Set<Lead>): List<Long> {
+    private fun alerts(e: Entry, occ: ZonedDateTime, reminding: Reminding, birthday: Boolean): List<Long> {
         val at = occ.toInstant().toEpochMilli()
-        if (e.kind == Kind.NOTE) return emptyList()
-        // A reminder rings on time, unless other times were chosen for it.
-        if (e.kind == Kind.REMINDER && e.remind.isNullOrEmpty()) return listOf(at)
-        val chosen = e.remind ?: leads.map { it.code }
+        val own = e.remind
+        val chosen = when {
+            e.kind == Kind.NOTE -> return emptyList()
+            // A reminder rings on time, unless other times were chosen for it; one of a birthday ahead of it, too, as all birthdays do.
+            e.kind == Kind.REMINDER && own.isNullOrEmpty() -> if (birthday) reminding.birthdays.filter { it == Ahead.EVE || it >= Ahead.DAY } + 0 else return listOf(at)
+            own != null -> own
+            birthday -> reminding.birthdays
+            else -> reminding.usual
+        }
         if (chosen.isEmpty()) return emptyList()
         val day = occ.toLocalDate()
-        fun morning(d: LocalDate, hour: Int = 8) = d.atTime(hour, 0).atZone(occ.zone).toInstant().toEpochMilli()
+        fun morning(d: LocalDate, time: LocalTime = if (birthday) reminding.at else Reminding.MORNING) = d.atTime(time).atZone(occ.zone).toInstant().toEpochMilli()
         // What comes every day is not announced a day ahead: that would ring every day for the next one.
-        val useful = if (e.remind == null && isDaily(e.repeat)) chosen.filter { it in 0 until Ahead.DAY } else chosen
+        val useful = if (own == null && isDaily(e.repeat)) chosen.filter { it in 0 until Ahead.DAY } else chosen
         val times = useful.map { ahead ->
             val days = if (ahead > 0 && ahead % Ahead.DAY == 0) (ahead / Ahead.DAY).toLong() else 0L
             when {
-                ahead == Ahead.EVE -> morning(day.minusDays(1), 18)
+                ahead == Ahead.EVE -> morning(day.minusDays(1), EVENING)
                 e.allDay -> morning(day.minusDays((ahead / Ahead.DAY).toLong()))
                 // By the clock on the wall, also across a change to or from summer time.
                 days > 0 -> occ.minusDays(days).toInstant().toEpochMilli()
@@ -187,18 +234,24 @@ object Plan {
         }
     }
 
+    /** When "the evening before" is. */
+    private val EVENING = LocalTime.of(18, 0)
+
     private fun isDaily(r: Repeat?) = r != null && (r.unit == RepeatUnit.WORKDAY || (r.unit == RepeatUnit.DAY && r.every == 1))
 
     /** The next moment to notify, or null when nothing is left. */
-    fun nextTrigger(e: Entry, now: Long, leads: Set<Lead>, zone: ZoneId): Long? {
+    fun nextTrigger(e: Entry, now: Long, reminding: Reminding, zone: ZoneId): Long? {
         if (e.done) return null
         val snooze = e.snooze?.takeIf { it > now }
+        val birthday = isBirthday(e)
         for (occ in occurrences(e, zone)) {
-            val next = alerts(e, occ, leads).filter { it > now }.minOrNull() ?: continue
+            val next = alerts(e, occ, reminding, birthday).filter { it > now }.minOrNull() ?: continue
             return if (snooze != null && snooze < next) snooze else next
         }
         return snooze
     }
+
+    fun nextTrigger(e: Entry, now: Long, leads: Set<Lead>, zone: ZoneId): Long? = nextTrigger(e, now, Reminding(leads), zone)
 
     /** How long ago a reminder may have come due and still be made up for; one of a series only for half a day. */
     private const val MISSED_FOR = 7 * 24 * HOUR
@@ -208,19 +261,22 @@ object Plan {
      * When a reminder of [e] came due that was never shown, because the phone was off or the app was
      * stopped: the last one after [since] that still matters. Not for an appointment that is over.
      */
-    fun missed(e: Entry, now: Long, leads: Set<Lead>, zone: ZoneId, since: Long): Long? {
+    fun missed(e: Entry, now: Long, reminding: Reminding, zone: ZoneId, since: Long): Long? {
         if (e.done || e.kind == Kind.NOTE || e.start == null) return null
         // A clock set back since then must not hide what comes due now.
         val after = maxOf(since, e.created, e.reminded?.takeIf { it <= now } ?: Long.MIN_VALUE)
         var found = e.snooze?.takeIf { it in after + 1..now }
+        val birthday = isBirthday(e)
         for (occ in occurrences(e, zone)) {
-            val due = alerts(e, occ, leads).filter { it <= now }
+            val due = alerts(e, occ, reminding, birthday).filter { it <= now }
             if (due.isEmpty()) break
             if (e.kind == Kind.APPOINTMENT && over(e, occ) <= now) continue
             due.filter { it > after }.maxOrNull()?.let { if (it > (found ?: Long.MIN_VALUE)) found = it }
         }
         return found?.takeIf { now - it <= if (e.repeat != null && e.kind == Kind.REMINDER) MISSED_IN_SERIES else MISSED_FOR }
     }
+
+    fun missed(e: Entry, now: Long, leads: Set<Lead>, zone: ZoneId, since: Long): Long? = missed(e, now, Reminding(leads), zone, since)
 
     /** One thing coming up: the entry and the start of the occurrence that counts. */
     data class Upcoming(val entry: Entry, val start: Long)

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All in one: the lower lane, a long button to speak with its word, and two short ones with the picture only. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/all_buttons"
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    tools:ignore="UseAppTint">
+
+    <LinearLayout
+        android:id="@+id/all_speak"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/w_pill_primary"
+        android:contentDescription="@string/speak"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <ImageView
+            android:id="@+id/all_speak_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/w_ic_mic"
+            android:tint="@color/w_on_primary" />
+
+        <!-- In place of the microphone when a mascot was chosen for the widgets. -->
+        <ImageView
+            android:id="@+id/all_speak_mascot"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/all_speak_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:text="@string/speak"
+            android:textColor="@color/w_on_primary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/all_photo"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="10dp"
+        android:background="@drawable/w_pill_tonal"
+        android:contentDescription="@string/photo">
+
+        <ImageView
+            android:id="@+id/all_photo_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/w_ic_camera"
+            android:tint="@color/w_on_tonal" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/all_file"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="10dp"
+        android:background="@drawable/w_pill_tonal"
+        android:contentDescription="@string/file_widget">
+
+        <ImageView
+            android:id="@+id/all_file_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/w_ic_file"
+            android:tint="@color/w_on_tonal" />
+    </FrameLayout>
+</LinearLayout>

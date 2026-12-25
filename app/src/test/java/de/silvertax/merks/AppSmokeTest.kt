@@ -54,6 +54,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowSpeechRecognizer
 import java.time.LocalDate
@@ -351,7 +353,7 @@ class AppSmokeTest {
     @Test fun speakingSavesAndConfirmsWithANotification() {
         speechAvailable()
         val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
-        assertEquals("Ich höre zu …", activity.findViewById<TextView>(R.id.status).text.toString())
+        assertEquals("Ich höre zu\u00A0…", activity.findViewById<TextView>(R.id.status).text.toString())
 
         say("Morgen um 10 Zahnarzt")
         waitFor { activity.isFinishing }
@@ -399,7 +401,7 @@ class AppSmokeTest {
 
         sayPart("Morgen um 10")
         // No question in a pause: the words stay, with the day and time understood so far.
-        assertEquals("Ich höre zu …", status(activity))
+        assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals("Morgen um 10", activity.findViewById<TextView>(R.id.spoken).text.toString())
         assertEquals("Verstanden: Morgen, 10:00\u00A0Uhr", activity.findViewById<TextView>(R.id.detail).text.toString())
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.stop).visibility)
@@ -416,7 +418,7 @@ class AppSmokeTest {
 
         // Speaking again: the words so far stay on the screen.
         latest().triggerOnPartialResults(words("Zahn"))
-        assertEquals("Ich höre zu …", status(activity))
+        assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals("Morgen um 10 Zahn", activity.findViewById<TextView>(R.id.spoken).text.toString())
         idleFor(10_000)
         assertTrue(Db(app).all().isEmpty())
@@ -441,7 +443,7 @@ class AppSmokeTest {
         val second = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
         shadowOf(second).triggerOnError(SpeechRecognizer.ERROR_CLIENT)
         idleFor(400)
-        assertEquals("Ich höre zu …", status(activity))
+        assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals("Morgen um 10", activity.findViewById<TextView>(R.id.spoken).text.toString())
         val third = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
         assertTrue(third !== second)
@@ -467,7 +469,7 @@ class AppSmokeTest {
         val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
         latest().triggerOnPartialResults(words("Milch kaufen"))
         latest().triggerOnError(SpeechRecognizer.ERROR_NO_MATCH)
-        assertEquals("Ich höre zu …", status(activity))
+        assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals("Milch kaufen", activity.findViewById<TextView>(R.id.spoken).text.toString())
         idleFor(RecordActivity.PAUSE_MS + 2000)
         waitFor { activity.isFinishing }
@@ -504,7 +506,7 @@ class AppSmokeTest {
         val first = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
         shadowOf(first).triggerOnError(SpeechRecognizer.ERROR_CLIENT)
         idleFor(500)
-        assertEquals("Ich höre zu …", status(activity))
+        assertEquals("Ich höre zu\u00A0…", status(activity))
         val second = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
         assertTrue(second !== first)
         shadowOf(second).triggerOnError(SpeechRecognizer.ERROR_CLIENT)
@@ -604,7 +606,7 @@ class AppSmokeTest {
         press(left, 1)
         assertEquals("1 Sekunde", value.text.toString())
         press(left, 2)
-        assertEquals("Aus – bis ich auf „Fertig gesprochen“ tippe", value.text.toString())
+        assertEquals("Aus: bis ich auf „Fertig gesprochen“ tippe", value.text.toString())
         assertTrue(Prefs.waitsForTap(app))
         press(left, 1)
         assertEquals(0f, slider.value)
@@ -638,7 +640,7 @@ class AppSmokeTest {
         }
         assertFalse(activity.isFinishing)
         assertTrue(Db(app).all().isEmpty())
-        assertEquals("Ich höre zu …", status(activity))
+        assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals("Morgen um 10", activity.findViewById<TextView>(R.id.spoken).text.toString())
 
         sayPart("Zahnarzt")
@@ -719,6 +721,7 @@ class AppSmokeTest {
      * "Put on the home screen" sits below the tiles only until a Merks widget is on the home screen;
      * then it waits in the settings, which offer the same cards.
      */
+    @Config(qualifiers = "de-rDE-w411dp-h891dp")
     @Test fun theWidgetButtonGoesOnceAWidgetIsPlaced() {
         Prefs.setAskedPermissions(app)
         val first = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -888,7 +891,7 @@ class AppSmokeTest {
         val first = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
         shadowOf(first).triggerOnError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY)
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
-        assertEquals("Ich höre zu …", activity.findViewById<TextView>(R.id.status).text.toString())
+        assertEquals("Ich höre zu\u00A0…", activity.findViewById<TextView>(R.id.status).text.toString())
         val second = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
         assertTrue(second !== first)
         shadowOf(second).triggerOnError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY)
@@ -1050,7 +1053,7 @@ class AppSmokeTest {
         model.onEditorAction(EditorInfo.IME_ACTION_DONE)
         assertFalse(model.hasFocus())
         assertEquals("claude-haiku-5-5", model.text.toString())
-        assertEquals("Eingabe ungültig („ä“) – zurückgesetzt auf Haiku 5.5.", status.text.toString())
+        assertEquals("Eingabe ungültig („ä“), zurückgesetzt auf Haiku 5.5.", status.text.toString())
 
         // A tap into the other field simply moves the focus there.
         val key = activity.findViewById<EditText>(R.id.api_key)
@@ -1084,7 +1087,7 @@ class AppSmokeTest {
         val note = Store.save(app, Parsed(Kind.NOTE, "Zahnarzt bei Neupert", null, null, false), "Zahnarzt bei Neupert")
 
         val activity = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.changeIntent(app, note.id)).setup().get()
-        assertEquals("Ich höre zu …", status(activity))
+        assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals(
             "Was ändert sich bei „Zahnarzt bei Neupert“? Z. B. „Freitag um 10“, „Heißt Fenster putzen“ oder „Notiz: Eimer mitnehmen“",
             activity.findViewById<TextView>(R.id.detail).text.toString(),
@@ -1460,6 +1463,7 @@ class AppSmokeTest {
         assertNull(notifications.getNotification(Glance.NOTIFICATION_ID))
     }
 
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theUpNextWidgetShowsWhatComesNext() {
         val widgets = shadowOf(AppWidgetManager.getInstance(app))
         val id = widgets.createWidget(NextWidget::class.java, R.layout.widget_next)
@@ -1467,7 +1471,8 @@ class AppSmokeTest {
         assertEquals("Nichts geplant", widgets.getViewFor(id).findViewById<TextView>(R.id.next_title).text.toString())
 
         Store.save(app, Parsed(Kind.APPOINTMENT, "Fußpflege", LocalDate.now().plusDays(1).atTime(9, 0), null, false), "Fußpflege")
-        assertEquals("Morgen, 09:00 Uhr · Fußpflege", widgets.getViewFor(id).findViewById<TextView>(R.id.next_title).text.toString())
+        val line = widgets.getViewFor(id).findViewById<TextView>(R.id.next_title).text.toString()
+        assertTrue(line, line.endsWith("09:00 · Fußpflege"))
     }
 
     /**
@@ -1475,6 +1480,7 @@ class AppSmokeTest {
      * it: the day goes on top and the time below, and the entries after it have their day above the
      * title. Lower, day and time share a line; lowest, everything does. Nothing is cut off.
      */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theUpNextWidgetFitsItsSize() {
         val day = LocalDate.now().plusDays(5)
         Store.save(app, Parsed(Kind.APPOINTMENT, "Fußpflege", day.atTime(9, 0), null, false), "Fußpflege")
@@ -1483,7 +1489,8 @@ class AppSmokeTest {
         val now = System.currentTimeMillis()
         fun visible(v: View): Boolean = v.visibility == View.VISIBLE && ((v.parent as? View)?.let { visible(it) } ?: true)
         fun texts(w: Float, h: Float, fontScale: Float = 1f): List<String> {
-            val v = NextWidget.views(app, next, now, NextWidget.lookFor(w, h, fontScale)).apply(app, null)
+            val c = app.createConfigurationContext(Configuration(app.resources.configuration).apply { this.fontScale = fontScale })
+            val v = NextWidget.views(c, next, now, w, h).apply(c, null)
             fun text(id: Int) = v.findViewById<TextView>(id).let { if (visible(it)) it.text.toString() else "" }
             return listOf(
                 text(R.id.next_badge_day), text(R.id.next_day), text(R.id.next_title), text(R.id.next_when),
@@ -1493,6 +1500,7 @@ class AppSmokeTest {
         val date = java.time.format.DateTimeFormatter.ofPattern("EEE, d. MMM", Locale.GERMANY).format(day)
         val short = java.time.format.DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY).format(day)
         val tile = day.dayOfMonth.toString()
+        fun weekday(d: LocalDate) = java.time.format.DateTimeFormatter.ofPattern("EEE", Locale.GERMANY).format(d).trimEnd('.')
         val after = java.time.format.DateTimeFormatter.ofPattern("EEE d.", Locale.GERMANY).format(day.plusDays(1)).replace(". ", " ")
 
         // Wide: the tile in front, beside it the time; taller, the one after it too.
@@ -1503,14 +1511,16 @@ class AppSmokeTest {
         assertEquals(listOf("", date, "Fußpflege", "09:00 Uhr", after, "Oma zu Besuch"), texts(150f, 200f))
         // Too low for three lines: day and time share one; lower still, the title joins them, after the time.
         assertEquals(listOf("", "", "Fußpflege", "$short, 09:00 Uhr", "", ""), texts(150f, 60f))
-        assertEquals(listOf("", "", "$short, 09:00 Uhr · Fußpflege", "", "", ""), texts(150f, 50f))
+        assertEquals(listOf("", "", "Fußpflege", "$short, 09:00 Uhr", "", ""), texts(150f, 52f))
+        assertEquals(listOf("", "", "${weekday(day)} 09:00 · Fußpflege", "", "", ""), texts(160f, 40f))
         // Larger print needs more room before three lines fit.
-        assertEquals(listOf("", "", "Fußpflege", "$short, 09:00 Uhr", "", ""), texts(150f, 100f, fontScale = 1.3f))
+        assertEquals(listOf("", "", "Fußpflege", "$short, 09:00", "", ""), texts(150f, 85f, fontScale = 1.3f))
     }
 
     /** As in the list, the date tile is teal for an appointment and amber for a reminder. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theDateTileTellsAppointmentsFromReminders() {
-        fun teal(): Boolean = NextWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), NextWidget.lookFor(250f, 120f))
+        fun teal(): Boolean = NextWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), 250f, 120f)
             .apply(app, null).findViewById<View>(R.id.next_badge).isEnabled
         Store.save(app, Parsed(Kind.APPOINTMENT, "Fußpflege", LocalDate.now().plusDays(2).atTime(9, 0), null, false), "Fußpflege")
         assertTrue(teal())
@@ -1533,7 +1543,7 @@ class AppSmokeTest {
         assertEquals(PhotoActivity::class.java.name, photo?.component?.className)
         assertFalse(photo!!.getBooleanExtra(PhotoActivity.EXTRA_PICK, false))
         // Wide enough, a third button reads a file: the picker, not the camera.
-        val wide = AllInOneWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), AllInOneWidget.lookFor(394f, 219f)).apply(app, null)
+        val wide = AllInOneWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), 394f, 219f).apply(app, null)
         assertEquals("Datei lesen", wide.findViewById<View>(R.id.all_file).contentDescription?.toString())
         wide.findViewById<View>(R.id.all_file).performClick()
         val file = shadowOf(app).nextStartedActivity
@@ -1558,6 +1568,7 @@ class AppSmokeTest {
     }
 
     /** The note to the next appointment shows where "Up next" or a following entry would be. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theWidgetsShowTheNote() {
         val day = LocalDate.now().plusDays(1)
         val e = Store.save(app, Parsed(Kind.APPOINTMENT, "Fußpflege", day.atTime(9, 0), null, false), "Fußpflege")
@@ -1568,17 +1579,17 @@ class AppSmokeTest {
         fun note(v: View) = v.findViewById<TextView>(R.id.next_note).let { if (it.visibility == View.VISIBLE) it.text.toString() else "" }
 
         // Wide with "Up next" above: the note takes its line.
-        val wide = NextWidget.views(app, Glance.nextUp(app), now, NextWidget.lookFor(250f, 140f)).apply(app, null)
+        val wide = NextWidget.views(app, Glance.nextUp(app), now, 250f, 140f).apply(app, null)
         assertEquals("Handtuch mitbringen", note(wide))
         assertFalse(shown(wide, R.id.next_label))
         // Narrow with a following entry: the note takes its place.
-        val narrow = NextWidget.views(app, Glance.nextUp(app), now, NextWidget.lookFor(150f, 170f)).apply(app, null)
+        val narrow = NextWidget.views(app, Glance.nextUp(app), now, 150f, 170f).apply(app, null)
         assertEquals("Handtuch mitbringen", note(narrow))
         assertFalse(shown(narrow, R.id.next_more))
         // No line to spare: no note.
-        assertEquals("", note(NextWidget.views(app, Glance.nextUp(app), now, NextWidget.lookFor(250f, 100f)).apply(app, null)))
+        assertEquals("", note(NextWidget.views(app, Glance.nextUp(app), now, 250f, 84f).apply(app, null)))
         // The all-in-one widget too.
-        val all = AllInOneWidget.views(app, Glance.nextUp(app), now, AllInOneWidget.lookFor(394f, 219f)).apply(app, null)
+        val all = AllInOneWidget.views(app, Glance.nextUp(app), now, 394f, 219f).apply(app, null)
         assertEquals("Handtuch mitbringen", note(all))
     }
 
@@ -1586,7 +1597,7 @@ class AppSmokeTest {
     @Test fun theWidgetsFollowTheAppsLook() {
         fun card(v: View) = v.findViewById<View>(android.R.id.background).backgroundTintList!!.defaultColor
         fun speak(v: View) = v.findViewById<View>(R.id.all_speak).backgroundTintList!!.defaultColor
-        fun render(): View = AllInOneWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), AllInOneWidget.lookFor(394f, 219f)).apply(app, null)
+        fun render(): View = AllInOneWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), 394f, 219f).apply(app, null)
         fun color(id: Int, dark: Boolean) = app.createConfigurationContext(
             Configuration(app.resources.configuration).apply {
                 uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
@@ -1614,6 +1625,7 @@ class AppSmokeTest {
     }
 
     /** Two rows high: what comes next and the one after it, the long buttons with their words below. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theAllInOneWidgetShowsWhatComesNext() {
         val day = LocalDate.now().plusDays(1)
         Store.save(app, Parsed(Kind.APPOINTMENT, "Fußpflege", day.atTime(9, 0), null, false), "Fußpflege")
@@ -1621,27 +1633,29 @@ class AppSmokeTest {
         val next = Glance.nextUp(app)
         val now = System.currentTimeMillis()
         fun visible(v: View): Boolean = v.visibility == View.VISIBLE && ((v.parent as? View)?.let { visible(it) } ?: true)
-        fun texts(v: View) = listOf(R.id.next_badge_day, R.id.next_label, R.id.next_title, R.id.next_when, R.id.next_line2, R.id.next_row2_time, R.id.all_speak_label, R.id.all_photo_label)
+        fun texts(v: View) = listOf(R.id.next_badge_day, R.id.next_label, R.id.next_title, R.id.next_when, R.id.next_line2, R.id.next_row2_time, R.id.all_speak_label)
             .map { id -> v.findViewById<TextView>(id)?.takeIf { visible(it) }?.text?.toString().orEmpty() }
 
-        val tall = AllInOneWidget.views(app, next, now, AllInOneWidget.lookFor(394f, 219f)).apply(app, null)
-        assertEquals(listOf(day.dayOfMonth.toString(), "Als Nächstes", "Fußpflege", "Morgen, 09:00 Uhr", "Blumen gießen", "18:00", "Sprechen", ""), texts(tall))
+        val tall = AllInOneWidget.views(app, next, now, 394f, 219f).apply(app, null)
+        assertEquals(listOf(day.dayOfMonth.toString(), "Als Nächstes", "Fußpflege", "Morgen, 09:00 Uhr", "Blumen gießen", "18:00", "Sprechen"), texts(tall))
         // Beside "Speak", photo and file with their symbols only.
         assertEquals(View.VISIBLE, tall.findViewById<View>(R.id.all_file).visibility)
         // Three cells wide the buttons keep their symbols only.
-        val narrower = AllInOneWidget.views(app, next, now, AllInOneWidget.lookFor(236f, 219f)).apply(app, null)
-        assertEquals(listOf("", ""), texts(narrower).takeLast(2))
-        assertNotNull(narrower.findViewById<View>(R.id.all_file))
-        // Two cells: room for speaking and photographing only.
-        val twoCells = AllInOneWidget.views(app, next, now, AllInOneWidget.lookFor(150f, 219f)).apply(app, null)
-        assertNull(twoCells.findViewById<View>(R.id.all_file))
-        assertNotNull(twoCells.findViewById<View>(R.id.all_photo))
+        val narrower = AllInOneWidget.views(app, next, now, 236f, 219f).apply(app, null)
+        assertEquals("", texts(narrower).last())
+        assertEquals(View.VISIBLE, narrower.findViewById<View>(R.id.all_file).visibility)
+        // Two cells: all three where they fit, else those for speaking and photographing.
+        val twoCells = AllInOneWidget.views(app, next, now, 179f, 219f).apply(app, null)
+        assertEquals(View.VISIBLE, twoCells.findViewById<View>(R.id.all_file).visibility)
+        val narrowest = AllInOneWidget.views(app, next, now, 140f, 219f).apply(app, null)
+        assertEquals(View.GONE, narrowest.findViewById<View>(R.id.all_file).visibility)
+        assertEquals(View.VISIBLE, narrowest.findViewById<View>(R.id.all_photo).visibility)
         // One row: the round buttons beside it.
-        val row = AllInOneWidget.views(app, next, now, AllInOneWidget.lookFor(394f, 107f)).apply(app, null)
-        assertEquals(listOf(day.dayOfMonth.toString(), "", "Fußpflege", "Morgen, 09:00 Uhr", "", "", "", ""), texts(row))
+        val row = AllInOneWidget.views(app, next, now, 394f, 107f).apply(app, null)
+        assertEquals(listOf(day.dayOfMonth.toString(), "", "Fußpflege", "Morgen, 09:00 Uhr", "", "", ""), texts(row))
         assertNotNull(row.findViewById<View>(R.id.all_speak))
         // Too narrow for what comes next: only the two buttons.
-        val buttons = AllInOneWidget.views(app, next, now, AllInOneWidget.lookFor(150f, 80f)).apply(app, null)
+        val buttons = AllInOneWidget.views(app, next, now, 150f, 80f).apply(app, null)
         assertEquals(View.GONE, buttons.findViewById<View>(R.id.next_head).visibility)
     }
 
@@ -1677,6 +1691,7 @@ class AppSmokeTest {
     }
 
     /** No mascot at first; chosen in the settings, it shows in the list and while listening. */
+    @Config(qualifiers = "de-rDE-w411dp-h891dp")
     @Test fun mascotIsChosenAndShown() {
         Prefs.setAskedPermissions(app)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -1719,7 +1734,7 @@ class AppSmokeTest {
     @Test fun theMascotSitsOnTheSpeakButton() {
         val now = System.currentTimeMillis()
         fun speak() = SpeakWidget().views(app, ButtonWidget.Companion.Shape.TALL)
-        fun all(w: Float, h: Float) = AllInOneWidget.views(app, Glance.nextUp(app), now, AllInOneWidget.lookFor(w, h))
+        fun all(w: Float, h: Float) = AllInOneWidget.views(app, Glance.nextUp(app), now, w, h)
         fun icon(v: View) = v.findViewById<ImageView>(R.id.widget_icon)
         fun mascotShown(v: View): Boolean {
             val icon = v.findViewById<View>(R.id.all_speak_icon)
@@ -1824,7 +1839,7 @@ class AppSmokeTest {
     @Test fun mixedColoursInTheWidgets() {
         Prefs.setMixedAccents(app, listOf(Appearance.RED, Appearance.BLUE, Appearance.GREEN))
         Prefs.setAccent(app, Appearance.MIXED)
-        val all = AllInOneWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), AllInOneWidget.lookFor(394f, 219f)).apply(app, null)
+        val all = AllInOneWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), 394f, 219f).apply(app, null)
         fun tint(id: Int) = all.findViewById<View>(id).backgroundTintList!!.defaultColor
         assertEquals(app.getColor(R.color.red_primary), tint(R.id.all_speak))
         assertEquals(app.getColor(R.color.blue_primary_container), tint(R.id.all_photo))

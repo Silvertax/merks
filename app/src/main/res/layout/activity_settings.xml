@@ -7,10 +7,11 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
+    <de.silvertax.merks.TitleBar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        app:contentInsetEnd="16dp"
         app:navigationContentDescription="@string/back"
         app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/settings"
@@ -744,6 +745,75 @@
                         android:layout_marginHorizontal="16dp"
                         app:dividerColor="?attr/colorOutlineVariant" />
 
+                    <!-- Birthdays remind at times of their own. -->
+                    <LinearLayout
+                        android:id="@+id/row_birthday_leads"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_birthday_leads"
+                            android:textAppearance="?attr/textAppearanceTitleMedium"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/settings_birthday_leads_hint"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        <TextView
+                            android:id="@+id/birthday_leads_value"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorPrimary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="16dp"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <LinearLayout
+                        android:id="@+id/row_birthday_time"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_birthday_time"
+                            android:textAppearance="?attr/textAppearanceTitleMedium"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <TextView
+                            android:id="@+id/birthday_time_value"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorPrimary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="16dp"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
                     <LinearLayout
                         android:id="@+id/row_next_up"
                         android:layout_width="match_parent"
@@ -812,7 +882,7 @@
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
-                    <Button
+                    <de.silvertax.merks.FitButton
                         android:id="@+id/backup_save"
                         style="@style/Widget.Merks.Button.Tonal"
                         android:layout_width="match_parent"
@@ -821,7 +891,7 @@
                         android:minHeight="56dp"
                         android:text="@string/backup_save" />
 
-                    <Button
+                    <de.silvertax.merks.FitButton
                         android:id="@+id/backup_restore"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
@@ -894,7 +964,7 @@
                             android:contentDescription="@string/settings_auto_updates" />
                     </LinearLayout>
 
-                    <Button
+                    <de.silvertax.merks.FitButton
                         android:id="@+id/check_updates"
                         style="@style/Widget.Merks.Button.Tonal"
                         android:layout_width="match_parent"
@@ -903,7 +973,7 @@
                         android:minHeight="56dp"
                         android:text="@string/settings_updates" />
 
-                    <Button
+                    <de.silvertax.merks.FitButton
                         android:id="@+id/update_get"
                         style="@style/Widget.Material3.Button"
                         android:layout_width="match_parent"

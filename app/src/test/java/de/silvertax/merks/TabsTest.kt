@@ -265,7 +265,7 @@ class TabsTest {
         val texts = (0 until rows.count).map { rows.getViewAt(it).apply(app, FrameLayout(app)).findViewById<TextView>(R.id.note_text).text.toString() }
         assertEquals(listOf("Brief einwerfen", "Milch kaufen"), texts)
 
-        val head = NotesWidget.views(app, 7, 2)
+        val head = NotesWidget.views(app, 7, NotesWidget.notes(Db(app).all()), 300f, 200f)
         val shown = head.apply(app, FrameLayout(app))
         assertEquals("Notizen · 2", shown.findViewById<TextView>(R.id.notes_title).text.toString())
         assertEquals("Neue Notiz sprechen", shown.findViewById<View>(R.id.notes_speak).contentDescription)
@@ -318,7 +318,7 @@ class TabsTest {
         Prefs.setCompact(app, false)
         val record = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.newNoteIntent(app)).setup().get()
         say("Notiz")
-        waitFor { status(record) != "Ich höre zu …" }
+        waitFor { status(record) != "Ich höre zu\u00A0…" }
         assertTrue(Db(app).all().isEmpty())
     }
 

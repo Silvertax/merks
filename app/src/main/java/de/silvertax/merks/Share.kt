@@ -11,7 +11,8 @@ object Share {
      * one for a series. What goes with it follows on the next lines, each starting with [indent].
      */
     fun line(ctx: Context, e: Entry, start: Long? = e.start, indent: String = ""): String {
-        val head = if (start == null) e.title else Format.whenText(ctx, e, start) + ": " + e.title
+        val age = start?.let { Format.turning(ctx, e, it) }?.let { " ($it)" }.orEmpty()
+        val head = if (start == null) e.title else Format.whenText(ctx, e, start) + ": " + e.title + age
         val note = e.note?.takeIf { it.isNotBlank() }?.lines()?.joinToString("") { "\n" + indent + it.trim() }.orEmpty()
         return head + note
     }

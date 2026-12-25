@@ -17,6 +17,8 @@ data class Parsed(
     val repeat: Repeat? = null,
     /** When it is to remind, where that was said: minutes before, or [Ahead.EVE]; null for as the settings say. */
     val remind: List<Int>? = null,
+    /** On a birthday the year of birth, or 0 when it is known not to be known; null: as [start] says, if that is a day in the past. */
+    val born: Int? = null,
 )
 
 /**

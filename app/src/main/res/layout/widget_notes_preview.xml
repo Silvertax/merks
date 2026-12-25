@@ -11,7 +11,7 @@
     android:paddingTop="10dp"
     android:paddingEnd="10dp"
     android:paddingBottom="6dp"
-    tools:ignore="UseAppTint">
+    tools:ignore="SpUsage,UseAppTint">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -35,7 +35,7 @@
             android:maxLines="1"
             android:text="@string/tab_notes"
             android:textColor="@color/w_on_surface"
-            android:textSize="16sp" />
+            android:textSize="16dp" />
 
         <ImageView
             android:layout_width="44dp"
@@ -55,7 +55,7 @@
         android:maxLines="1"
         android:text="@string/notes_sample_1"
         android:textColor="@color/w_on_surface"
-        android:textSize="15sp" />
+        android:textSize="15dp" />
 
     <TextView
         android:layout_width="match_parent"
@@ -65,5 +65,5 @@
         android:maxLines="1"
         android:text="@string/notes_sample_2"
         android:textColor="@color/w_on_surface"
-        android:textSize="15sp" />
+        android:textSize="15dp" />
 </LinearLayout>

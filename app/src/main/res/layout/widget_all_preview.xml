@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- How "All in one" looks in the phone's widget list: widget_all with a sample appointment. -->
+<!--
+    How "All in one" looks in the phone's widget list: widget_all with a sample appointment. The sizes of the print
+    are in dp: the list shows it in the widget's own size, and larger print would push the buttons out of it.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
@@ -7,8 +10,8 @@
     android:layout_height="match_parent"
     android:background="@drawable/w_card"
     android:orientation="vertical"
-    android:padding="14dp"
-    tools:ignore="UseAppTint">
+    android:padding="10dp"
+    tools:ignore="SpUsage,UseAppTint">
 
     <include layout="@layout/widget_next_head_sample" />
 
@@ -17,13 +20,13 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:minHeight="12dp"
+        android:minHeight="4dp"
         tools:ignore="UselessLeaf" />
 
     <LinearLayout
         android:id="@+id/all_buttons"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="48dp"
         android:baselineAligned="false"
         android:orientation="horizontal">
 
@@ -56,7 +59,7 @@
                 android:maxLines="1"
                 android:text="@string/speak"
                 android:textColor="@color/w_on_primary"
-                android:textSize="16sp"
+                android:textSize="16dp"
                 android:textStyle="bold" />
         </LinearLayout>
 

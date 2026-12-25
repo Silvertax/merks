@@ -22,8 +22,9 @@
         android:orientation="horizontal"
         tools:ignore="InefficientWeight">
 
-        <!-- The ring grows with the voice, so one can see that the app is listening. -->
+        <!-- The ring grows with the voice, so one can see that the app is listening. Smaller where the lines are short. -->
         <FrameLayout
+            android:id="@+id/mic_frame"
             android:layout_width="88dp"
             android:layout_height="88dp"
             android:clipChildren="false">
@@ -54,6 +55,8 @@
             android:id="@+id/words"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:fadingEdgeLength="20dp"
+            android:requiresFadingEdge="vertical"
             android:layout_marginStart="12dp"
             android:layout_weight="1">
 
@@ -95,7 +98,7 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Two rows, so that after saving "Undo", "Change" and "Add note" fit next to each other; below each other in large print. -->
+    <!-- As many side by side as fit, the others in a line below them. -->
     <de.silvertax.merks.ButtonRow
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -132,11 +135,6 @@
             android:layout_height="wrap_content"
             android:text="@string/note_add_short"
             android:visibility="gone" />
-    </de.silvertax.merks.ButtonRow>
-
-    <de.silvertax.merks.ButtonRow
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
 
         <Button
             android:id="@+id/retry"

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.widget.RemoteViews
 
 /**
@@ -51,6 +52,7 @@ abstract class ButtonWidget : AppWidgetProvider() {
             Shape.TALL -> tallLayout
             Shape.CELL -> R.layout.widget_button_cell
             Shape.WIDE -> R.layout.widget_button_wide
+            Shape.SLIM -> R.layout.widget_button_slim
             Shape.SMALL -> R.layout.widget_button_small
         }
         return RemoteViews(ctx.packageName, layout).apply {
@@ -78,10 +80,7 @@ abstract class ButtonWidget : AppWidgetProvider() {
     private fun render(ctx: Context, manager: AppWidgetManager, id: Int) {
         if (Build.VERSION.SDK_INT >= 31) {
             // The home screen picks the shape that fits the real size, in both orientations.
-            manager.updateAppWidget(
-                id,
-                UpNextViews.responsive(listOf(MIN, CELL_MIN_W, TALL_MIN_W, WIDE_MIN_W), listOf(MIN, TALL_MIN_H)) { w, h -> views(ctx, shapeFor(w, h)) },
-            )
+            manager.updateAppWidget(id, WidgetRoom.views(emptyList(), STEPS) { w, h -> views(ctx, shapeFor(w, h)) })
             return
         }
         val (w, h) = NextWidget.size(ctx, manager.getAppWidgetOptions(id))
@@ -89,19 +88,23 @@ abstract class ButtonWidget : AppWidgetProvider() {
     }
 
     companion object {
-        enum class Shape { SMALL, CELL, WIDE, TALL }
+        enum class Shape { SMALL, CELL, SLIM, WIDE, TALL }
 
         private const val MIN = 40f
 
-        /** From here a small word fits below the button: a single cell of many home screens is that large. */
-        const val CELL_MIN_W = 72f
+        /** From here a small word fits below the button: a single cell of most home screens is that wide, also with a large display size. */
+        const val CELL_MIN_W = 56f
         const val TALL_MIN_H = 96f
 
         /** From here the word fits below the button in full size. */
         const val TALL_MIN_W = 100f
 
-        /** From here the word fits beside the button. */
-        const val WIDE_MIN_W = 130f
+        /** From here the word fits beside the button; a smaller one at first, so the word has room in large print too. */
+        const val SLIM_MIN_W = 130f
+        const val WIDE_MIN_W = 170f
+
+        /** Every step at which the shape changes; the home screen takes the largest that fits. */
+        internal val STEPS = listOf(MIN, CELL_MIN_W, TALL_MIN_W, SLIM_MIN_W, WIDE_MIN_W).flatMap { w -> listOf(MIN, TALL_MIN_H).map { h -> SizeF(w, h) } }
 
         /** Sizes in dp; 0 means the home screen did not tell, then the 2x2 shape is used. */
         fun shapeFor(w: Float, h: Float): Shape = when {
@@ -109,6 +112,7 @@ abstract class ButtonWidget : AppWidgetProvider() {
             w >= TALL_MIN_W && h >= TALL_MIN_H -> Shape.TALL
             w >= CELL_MIN_W && h >= TALL_MIN_H -> Shape.CELL
             w >= WIDE_MIN_W -> Shape.WIDE
+            w >= SLIM_MIN_W -> Shape.SLIM
             else -> Shape.SMALL
         }
 

@@ -1,0 +1,5 @@
+• Add the year of birth at any time: Merks always shows how old someone turns
+• Reminder times of their own for birthdays
+• "All in one" widget: all buttons as soon as it is two rows high, also with large icons and large print
+• All widgets and screens adapt to a large display size and large print, nothing is cut off any more
+• Birthdays on February 29 come every year

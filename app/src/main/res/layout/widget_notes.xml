@@ -23,6 +23,7 @@
             android:id="@+id/notes_icon"
             android:layout_width="20dp"
             android:layout_height="20dp"
+            android:layout_marginEnd="8dp"
             android:importantForAccessibility="no"
             android:src="@drawable/w_ic_note"
             android:tint="@color/w_accent" />
@@ -31,7 +32,6 @@
             android:id="@+id/notes_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"

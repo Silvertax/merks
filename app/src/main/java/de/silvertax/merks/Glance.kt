@@ -35,6 +35,14 @@ object Glance {
         return Plan.nextUp(Db(ctx).all().filter { Plan.inAgenda(it, now, zone) }, now, zone, limit)
     }
 
+    /** What comes next right now, for drawing one widget alone. */
+    internal fun moment(ctx: Context): UpNextViews.Moment =
+        UpNextViews.Moment(ctx.applicationContext, nextUp(ctx), System.currentTimeMillis())
+
+    /** Whether a widget with print on it is on the home screen. */
+    internal fun shown(ctx: Context): Boolean =
+        NextWidget.ids(ctx).isNotEmpty() || AllInOneWidget.ids(ctx).isNotEmpty() || NotesWidget.ids(ctx).isNotEmpty()
+
     fun refresh(ctx: Context) {
         val app = ctx.applicationContext
         val nextWidgets = NextWidget.ids(app)
@@ -46,8 +54,12 @@ object Glance {
         // A birthday counts as coming next only in its last week before, as in the list.
         val next = Plan.nextUp(entries.filter { Plan.inAgenda(it, now, zone) }, now, zone, 3)
         NotesWidget.renderAll(app, entries)
-        if (nextWidgets.isNotEmpty()) NextWidget.renderAll(app, next, now)
-        if (allWidgets.isNotEmpty()) AllInOneWidget.renderAll(app, next, now)
+        if (nextWidgets.isNotEmpty() || allWidgets.isNotEmpty()) {
+            val moment = UpNextViews.Moment(app, next, now)
+            NextWidget.renderAll(app, moment)
+            AllInOneWidget.renderAll(app, moment)
+        }
+        PrintWatch.start(app, needed = shown(app))
         if (notification) show(app, next, now) else app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         // Only keep a wake-up when something shows what comes next.
         val am = app.getSystemService(AlarmManager::class.java)
@@ -82,8 +94,10 @@ object Glance {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
-        val text = Format.compactWhen(ctx, first.entry, first.start, now)
-        val more = next.drop(1).joinToString("\n") { Format.compactWhen(ctx, it.entry, it.start, now) + " · " + it.entry.title }
+        // "Morgen · wird 80" on a birthday.
+        fun said(u: Plan.Upcoming) = listOfNotNull(Format.compactWhen(ctx, u.entry, u.start, now), Format.turning(ctx, u.entry, u.start)).joinToString(" · ")
+        val text = said(first)
+        val more = next.drop(1).joinToString("\n") { said(it) + " · " + it.entry.title }
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), FLAGS)
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_merks)
@@ -131,7 +145,7 @@ class NextWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) = Glance.refresh(ctx)
 
     override fun onAppWidgetOptionsChanged(ctx: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) =
-        Glance.refresh(ctx)
+        render(manager, id, newOptions, Glance.moment(ctx))
 
     override fun onDisabled(ctx: Context) = Glance.refresh(ctx)
 
@@ -141,105 +155,60 @@ class NextWidget : AppWidgetProvider() {
 
         /** From this width (dp) the date tile fits in front of the title. */
         const val TILE_MIN_W = 200f
-        private const val MIN = 40f
 
-        // Heights (dp) from which each look fits without cutting a line off. Larger print needs more
-        // room, though less than in proportion. Measured on the layouts with long titles, plus 2 dp;
-        // WidgetSizeTest checks them. A narrow widget mostly uses the same steps: its day, title and
-        // time need a little less than the date tile, its title in two lines a little less than "Up next".
-        // Below the lowest step everything shares one line.
+        /** Room above and below: of what matters most, and of what is only there when there is plenty. */
+        private const val CLOSE = 5f
+        private const val EASY = 10f
 
-        /** The title, and below it day and time in one line. Below this, all goes into one line. */
-        internal fun lowMinH(fs: Float) = 38.5f * fs + 19f
+        /** The layouts for the sizes in between, see [WidgetRoom.views]; the most important first. */
+        internal val STEPS: List<SizeF> = listOf(
+            SizeF(40f, 40f), SizeF(108f, 60f), SizeF(200f, 60f), SizeF(200f, 82f), SizeF(108f, 82f), SizeF(200f, 110f), SizeF(108f, 110f),
+            SizeF(200f, 150f), SizeF(108f, 160f), SizeF(290f, 60f), SizeF(290f, 150f), SizeF(200f, 180f), SizeF(108f, 200f), SizeF(290f, 94f),
+        )
 
-        /** The date tile with the title beside it; narrow: the day, the title and the time. */
-        internal fun tileMinH(fs: Float) = 50f * fs + 44f
+        private fun side(w: Float) = if (w < TILE_MIN_W) 12f else 14f
 
-        /** "Up next" above the title; narrow: the title in two lines. */
-        internal fun labelMinH(fs: Float) = 72f * fs + 36f
-
-        /** One more entry below, in one line. */
-        internal fun list1MinH(fs: Float) = 95f * fs + 51f
-
-        /** Two more entries below. */
-        internal fun list2MinH(fs: Float) = 118.5f * fs + 50.5f
-
-        /** Narrow: one more entry below, its day above its title. */
-        internal fun stackList1MinH(fs: Float) = 108f * fs + 50f
-
-        /** Narrow: two more. */
-        internal fun stackList2MinH(fs: Float) = 145f * fs + 54.5f
-
-        private fun steps(fs: Float) =
-            listOf(MIN, lowMinH(fs), tileMinH(fs), labelMinH(fs), list1MinH(fs), list2MinH(fs), stackList1MinH(fs), stackList2MinH(fs))
-
-        /** The steps of height at which the look changes; in very large print first those of the smaller one. */
-        internal fun heights(fs: Float): List<Float> {
-            if (fs <= UpNextViews.LARGE) return steps(fs)
-            return steps(UpNextViews.LARGE).filter { it < tileMinH(fs) } + steps(fs).filter { it >= tileMinH(fs) }
-        }
-
-        /** Both widths with each step of height, each look once; Android takes at most 16. */
-        internal fun sizes(fs: Float): List<SizeF> =
-            listOf(MIN, TILE_MIN_W).flatMap { w -> heights(fs).map { h -> SizeF(w, h) } }.distinctBy { (it.width >= TILE_MIN_W) to lookFor(it.width, it.height, fs) }
-
-        /** [w] and [h] in dp; an unknown size (0) gets the look of the preview. */
-        fun lookFor(w: Float, h: Float, fontScale: Float = 1f): UpNextViews.Look {
-            val look = lookAt(w, h, fontScale)
-            if (fontScale <= UpNextViews.LARGE) return look
-            // Day and time in one line, or all in one, would be cut short in very large print.
-            if (look.low || look.oneLine) return lookAt(w, h, UpNextViews.LARGE).copy(print = UpNextViews.LARGE)
-            return look.copy(bare = look.tile)
-        }
-
-        private fun lookAt(w: Float, h: Float, fs: Float): UpNextViews.Look {
-            val wide = w <= 0f || w >= TILE_MIN_W
-            if (h <= 0f) return UpNextViews.Look(tile = wide, label = wide, compact = !wide)
-            if (h < lowMinH(fs)) return UpNextViews.Look(tile = false, oneLine = true, shortDay = !wide, compact = !wide)
-            if (wide) {
-                return when {
-                    h < tileMinH(fs) -> UpNextViews.Look(tile = false, titleLines = 1, low = true)
-                    h < labelMinH(fs) -> UpNextViews.Look(tile = true)
-                    h < list1MinH(fs) -> UpNextViews.Look(tile = true, label = true)
-                    h < list2MinH(fs) -> UpNextViews.Look(tile = true, label = true, rows = 1)
-                    else -> UpNextViews.Look(tile = true, label = true, rows = 2)
-                }
+        /** What fits into [w] x [h] dp, as much as possible; an unknown size (0) gets the look of the preview. */
+        internal fun look(m: UpNextViews.Moment, w: Float, h: Float): UpNextViews.Look {
+            if (w <= 0f || h <= 0f) return UpNextViews.Look(tile = true, label = true)
+            val room = w - 2 * side(w)
+            val base = UpNextViews.Look(tile = w >= TILE_MIN_W, compact = w < TILE_MIN_W, room = room)
+            fun fits(look: UpNextViews.Look, above: Float) = UpNextViews.height(m, look) + 2 * above <= h
+            UpNextViews.roomy(m, base).firstOrNull { fits(it, EASY) }?.let { return it }
+            val low = base.copy(tile = false, titleLines = 1, low = true, compact = false)
+            val close = sequence {
+                yield(base)
+                yield(base.copy(titleLines = 1))
+                yield(low)
+                // In large print a line cut short, or everything in one: a little smaller it says all.
+                for (print in m.prints.drop(1)) yield(low.copy(print = print))
+                for (print in m.prints) yield(low.copy(oneLine = true, print = print))
             }
-            return when {
-                h < tileMinH(fs) -> UpNextViews.Look(tile = false, titleLines = 1, low = true, shortDay = true, compact = true)
-                h < labelMinH(fs) -> UpNextViews.Look(tile = false, titleLines = 1, compact = true)
-                h < stackList1MinH(fs) -> UpNextViews.Look(tile = false, compact = true)
-                h < stackList2MinH(fs) -> UpNextViews.Look(tile = false, rows = 1, compact = true)
-                else -> UpNextViews.Look(tile = false, rows = 2, compact = true)
+            return close.firstOrNull { fits(it, CLOSE) } ?: low.copy(oneLine = true, print = m.prints.last())
+        }
+
+        fun views(ctx: Context, next: List<Plan.Upcoming>, now: Long, w: Float, h: Float): RemoteViews =
+            views(UpNextViews.Moment(ctx, next, now), w, h)
+
+        internal fun views(m: UpNextViews.Moment, w: Float, h: Float): RemoteViews =
+            RemoteViews(m.ctx.packageName, if (w < TILE_MIN_W) R.layout.widget_next_narrow else R.layout.widget_next).apply {
+                setOnClickPendingIntent(android.R.id.background, m.open)
+                UpNextViews.fill(this, m, look(m, w, h))
+                WidgetTheme.paint(m.ctx, this) { card() }
+            }
+
+        internal fun render(manager: AppWidgetManager, id: Int, options: Bundle?, m: UpNextViews.Moment) {
+            if (Build.VERSION.SDK_INT >= 31) {
+                manager.updateAppWidget(id, WidgetRoom.views(WidgetRoom.told(options), STEPS) { w, h -> views(m, w, h) })
+            } else {
+                val (w, h) = size(m.ctx, options ?: Bundle.EMPTY)
+                manager.updateAppWidget(id, views(m, w, h))
             }
         }
 
-        fun views(ctx: Context, next: List<Plan.Upcoming>, now: Long, look: UpNextViews.Look): RemoteViews =
-            RemoteViews(ctx.packageName, R.layout.widget_next).apply {
-                setOnClickPendingIntent(android.R.id.background, UpNextViews.openApp(ctx))
-                UpNextViews.fill(this, ctx, next, now, look)
-                WidgetTheme.paint(ctx, this) { card() }
-                val dp = ctx.resources.displayMetrics.density
-                val side = ((if (look.compact) 12 else 14) * dp).toInt()
-                val vertical = ((if (look.oneLine) 5 else if (look.low) 8 else 12) * dp).toInt()
-                setViewPadding(android.R.id.background, side, vertical, side, vertical)
-            }
-
-        fun renderAll(ctx: Context, next: List<Plan.Upcoming>, now: Long) {
+        internal fun renderAll(ctx: Context, m: UpNextViews.Moment) {
             val manager = AppWidgetManager.getInstance(ctx)
-            val fs = ctx.resources.configuration.fontScale
-            for (id in ids(ctx)) {
-                if (Build.VERSION.SDK_INT >= 31) {
-                    // The home screen picks what fits the real size, in both orientations.
-                    manager.updateAppWidget(
-                        id,
-                        UpNextViews.responsive(sizes(fs)) { w, h -> views(ctx, next, now, lookFor(w, h, fs)) },
-                    )
-                } else {
-                    val (w, h) = size(ctx, manager.getAppWidgetOptions(id))
-                    manager.updateAppWidget(id, views(ctx, next, now, lookFor(w, h, fs)))
-                }
-            }
+            for (id in ids(ctx)) render(manager, id, manager.getAppWidgetOptions(id), m)
         }
 
         /** Older Android: the options hold portrait as min width x max height, landscape as max width x min height. */

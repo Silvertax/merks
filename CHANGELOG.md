@@ -2,6 +2,27 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.28.0
+
+### New
+
+- **The year of birth can be added later**: tap a birthday and then "Add year of birth". "Edit by typing" now has a form made for birthdays, with the name, the day, the year of birth and the reminder, and says how old someone turns. By voice it is "born in 1946" or "turns 80". Said, typed or photographed once more with its year, a birthday that is there already gains the year instead of being there twice.
+- **Birthdays have reminder times of their own**: Settings → Remind me of birthdays, from two weeks ahead to the day itself, and the time of day. They go for everything on the birthdays tab, "Remind me of grandma's birthday" included; what is set for appointments no longer applies there. Until something is chosen, they are the times set so far.
+- How old someone turns is said wherever the birthday is: in the lists, the widgets and the reminder, and when it is shared or asked about.
+
+### Changed
+
+- **Large display size and large print**: the list on the main screen keeps the most room, titles and buttons get a little smaller rather than being cut short, no word is broken in the middle any more, questions are shown in full, and the small card for speaking is less high.
+- The reminder of a whole day says "on the day itself", not "1 hour before".
+
+### Fixed
+
+- **Widgets on phones with large icons, a large display size or large print**, such as a Pixel 7 Pro: "All in one" now has both lanes with all of its buttons as soon as it is two rows high; before, it could stay with one lane however large it was made. Every widget measures what fits into it, and follows at once when the size of the print is changed.
+- On Android 16 and later the notes widget could show the old notes below the new number.
+- With an AI key, the year of birth said with a birthday is no longer lost.
+- A birthday on February 29 comes every year, also without the year of birth.
+- "Undo" on an older notification no longer deletes the entry when another one was changed since.
+
 ## 0.27.0
 
 Merks was gone through from end to end: speaking, typing, photos and files, reminders, the calendar, widgets and backups, on small and large screens, sideways, in large print, in the dark, in German and English.

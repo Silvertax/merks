@@ -8,7 +8,7 @@
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingHorizontal="14dp"
-    android:paddingVertical="12dp">
+    android:paddingVertical="5dp">
 
     <include layout="@layout/widget_next_head" />
 

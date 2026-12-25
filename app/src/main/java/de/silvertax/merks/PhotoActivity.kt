@@ -21,6 +21,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.appbar.MaterialToolbar
@@ -63,7 +64,7 @@ class PhotoActivity : MerksActivity() {
 
     private lateinit var model: PhotoModel
     private val handler = Handler(Looper.getMainLooper())
-    private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { taken -> photoTaken(taken) }
+    private val camera = registerForActivityResult(TakePhoto()) { taken -> photoTaken(taken) }
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> picked(uri) }
 
     private lateinit var message: View
@@ -98,6 +99,17 @@ class PhotoActivity : MerksActivity() {
         // Android ended the app while the camera was open: the model is new, the saved state is not.
         if (model.stage == PhotoModel.Stage.START && savedInstanceState != null) model.restore(savedInstanceState)
         setContentView(R.layout.activity_photo)
+        // Little room, or large print: a smaller picture above the message, and the buttons below it are in sight.
+        findViewById<RoomLayout>(R.id.photo_root).onRoom = { height ->
+            val small = height / resources.configuration.fontScale.coerceIn(1f, 1.5f) < 650
+            fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
+            icon.updateLayoutParams<android.view.ViewGroup.MarginLayoutParams> {
+                width = px(if (small) 64 else 112)
+                this.height = width
+                topMargin = px(if (small) 8 else 24)
+            }
+            px(if (small) 16 else 28).let { icon.setPadding(it, it, it, it) }
+        }
         findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { leave() }
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = leave()
@@ -210,7 +222,7 @@ class PhotoActivity : MerksActivity() {
                 .setPositiveButton(R.string.edit_save) { _, _ -> if (stage == PhotoModel.Stage.NOTE) saveNote() else saveAll() }
                 .setNegativeButton(R.string.edit_discard) { _, _ -> finish() }
                 .setNeutralButton(android.R.string.cancel, null)
-                .show()
+                .open()
             else -> finish()
         }
     }
@@ -538,7 +550,7 @@ class PhotoActivity : MerksActivity() {
         // Back from nothing: the parts a note leaves out are there again.
         findViewById<View>(R.id.when_label).visibility = View.VISIBLE
         rows.visibility = View.VISIBLE
-        noteBox.hint = getString(R.string.edit_note_field)
+        Fit.label(noteBox, R.string.edit_note_field, R.string.edit_note_field_short)
         findViewById<com.google.android.material.button.MaterialButton>(R.id.save).apply {
             // With Merks as the calendar, nothing goes into the phone's calendar.
             setText(if (birthdays) R.string.photo_save_birthdays else if (Prefs.ownCalendar(this@PhotoActivity)) R.string.photo_save_own else R.string.photo_save)
@@ -637,6 +649,7 @@ class PhotoActivity : MerksActivity() {
      */
     private fun addGroup(name: String, own: List<Int>) {
         val v = layoutInflater.inflate(R.layout.item_photo_date, rows, false)
+        wholeTimes(v.findViewById(R.id.date_day), v.findViewById(R.id.date_time))
         val dates = own.map { model.dates[it] }
         val open = name in model.open
         val pick = v.findViewById<MaterialCheckBox>(R.id.date_pick)
@@ -709,6 +722,7 @@ class PhotoActivity : MerksActivity() {
 
     private fun row(i: Int, d: PhotoDate, onPick: () -> Unit = {}): View {
         val v = layoutInflater.inflate(R.layout.item_photo_date, rows, false)
+        wholeTimes(v.findViewById(R.id.date_day), v.findViewById(R.id.date_time))
         val several = model.dates.size > 1
         val pick = v.findViewById<MaterialCheckBox>(R.id.date_pick)
         // The rows share their ids; what is ticked lives in the model, not in the saved view state.
@@ -769,7 +783,7 @@ class PhotoActivity : MerksActivity() {
             .setTitle(d.title)
             .setItems(arrayOf(getString(R.string.photo_change_text), getString(R.string.photo_change_when))) { _, which -> if (which == 0) changeText(i) else whenToo() }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .open()
     }
 
     private fun changeText(i: Int) {
@@ -788,7 +802,7 @@ class PhotoActivity : MerksActivity() {
             .setView(box)
             .setPositiveButton(android.R.string.ok) { _, _ -> named(i, field.text.toString()) }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .open()
     }
 
     /** Date [i] goes by [title] from now on; also the way in for tests. */
@@ -802,6 +816,7 @@ class PhotoActivity : MerksActivity() {
     private fun pickDay(shown: LocalDate) {
         if (supportFragmentManager.findFragmentByTag(DAY) != null) return
         val picker = MaterialDatePicker.Builder.datePicker()
+            .setTheme(R.style.ThemeOverlay_Merks_Calendar)
             .setSelection(shown.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
             .build()
         listenTo(picker)
@@ -823,6 +838,7 @@ class PhotoActivity : MerksActivity() {
         if (supportFragmentManager.findFragmentByTag(TIME) != null) return
         val shown = model.dates.getOrNull(model.editing)?.time ?: LocalTime.of(9, 0)
         val picker = MaterialTimePicker.Builder()
+            .setTheme(R.style.ThemeOverlay_Merks_Clock)
             .setTimeFormat(if (DateFormat.is24HourFormat(this)) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
             .setHour(shown.hour)
             .setMinute(shown.minute)
@@ -905,7 +921,7 @@ class PhotoActivity : MerksActivity() {
                 // Android 13 shows itself what was copied.
                 if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.photo_copied, Toast.LENGTH_SHORT).show()
             }
-            .show()
+            .open()
         dialog.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
     }
 
@@ -990,6 +1006,9 @@ class PhotoModel : ViewModel() {
     /** Why it failed, a string resource. */
     var failure = 0
     var saved: List<Long> = emptyList()
+
+    /** Those among them that were there before: birthdays that only gained their year. */
+    private var savedBefore: List<Long> = emptyList()
 
     /** The row whose day and time are being changed; -1 for a date added by hand. */
     var editing = -1
@@ -1240,6 +1259,7 @@ class PhotoModel : ViewModel() {
                     fail(R.string.err_save)
                 } else {
                     saved = ids
+                    savedBefore = ids.filter { Prefs.hasBefore(app, it) }
                     stage = Stage.SAVED
                 }
                 onDone?.invoke()
@@ -1251,7 +1271,8 @@ class PhotoModel : ViewModel() {
     fun takeBack(ctx: Context, then: () -> Unit) {
         val app = ctx.applicationContext
         val ids = saved
-        fun work() = Db(app).let { db -> Store.removeAll(app, ids.mapNotNull { db.get(it) }) }
+        val before = savedBefore
+        fun work() = Db(app).let { db -> Store.takeBack(app, ids.mapNotNull { db.get(it) }, before) }
         saved = emptyList()
         if (ids.size <= PhotoReader.MAX_DATES) {
             work()
@@ -1285,6 +1306,7 @@ class PhotoModel : ViewModel() {
             .put("open", JSONArray(open.toList()))
             .put("picked", pickedDay?.toEpochDay() ?: JSONObject.NULL)
             .put("saved", JSONArray(saved))
+            .put("savedBefore", JSONArray(savedBefore))
             .put("typed", JSONObject().also { t -> typed.forEach { (s, v) -> t.put(s.name, JSONArray(listOf(v.first, v.second))) } })
             .put("dates", JSONArray(dates.map { dateJson(it) }))
         if (f != null) {
@@ -1310,6 +1332,7 @@ class PhotoModel : ViewModel() {
         editing = o.optInt("editing", -1)
         pickedDay = if (o.isNull("picked")) null else LocalDate.ofEpochDay(o.getLong("picked"))
         saved = o.optJSONArray("saved")?.let { a -> (0 until a.length()).map { a.getLong(it) } }.orEmpty()
+        savedBefore = o.optJSONArray("savedBefore")?.let { a -> (0 until a.length()).map { a.getLong(it) } }.orEmpty()
         dates.clear()
         o.optJSONArray("dates")?.let { a -> for (i in 0 until a.length()) dates += dateFrom(a.getJSONObject(i)) }
         if (o.has("title")) {
@@ -1373,5 +1396,16 @@ class PhotoModel : ViewModel() {
         /** A letter, a few photos or the pages of a booking: more at once is something else. */
         const val MAX_FILES = 5
         const val MAX_FILE_BYTES = 30L * 1024 * 1024
+    }
+}
+
+/**
+ * Has the camera app take a photo into a file of Merks. Says itself that the camera may write there: from Android 18 on
+ * the system no longer does.
+ */
+internal class TakePhoto : ActivityResultContracts.TakePicture() {
+    override fun createIntent(context: Context, input: Uri): Intent = super.createIntent(context, input).apply {
+        clipData = android.content.ClipData.newRawUri(null, input)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     }
 }

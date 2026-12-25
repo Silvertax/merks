@@ -177,6 +177,9 @@ class PhotoFlowTest {
         val activity = Robolectric.buildActivity(PhotoActivity::class.java, intent).setup().get()
         val asked = shadowOf(activity).peekNextStartedActivityForResult()
         assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, asked.intent.action)
+        // Said outright: from Android 18 on the system no longer allows it by itself.
+        val may = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        assertEquals(may, asked.intent.flags and may)
         @Suppress("DEPRECATION")
         val out = asked.intent.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT)
         assertEquals("content://de.silvertax.merks.files/photo/shot.jpg", out.toString())

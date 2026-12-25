@@ -35,6 +35,9 @@ class RecordActivity : MerksActivity() {
     /** What was saved, when one recording named several appointments; "Undo" takes them all back. */
     private var savedAll: List<Entry> = emptyList()
 
+    /** Those among them that were there before. */
+    private var savedBefore: List<Long> = emptyList()
+
     /** The entry that is changed, or null when something new is spoken. */
     private var changing: Entry? = null
 
@@ -79,6 +82,7 @@ class RecordActivity : MerksActivity() {
             window.setGravity(Gravity.BOTTOM)
         } else {
             setContentView(R.layout.activity_record)
+            findViewById<RoomLayout>(R.id.record_root).onRoom = ::fitMicrophone
         }
         status = findViewById(R.id.status)
         spoken = findViewById(R.id.spoken)
@@ -90,7 +94,8 @@ class RecordActivity : MerksActivity() {
         pulse = findViewById(R.id.pulse)
         mic = findViewById(R.id.mic)
         words = findViewById(R.id.words)
-        fitMicrophone()
+        wholeTimes(spoken, detail)
+        if (compact) fitSheet()
         mascot = findViewById(R.id.mascot)
         mascot.mascot = Prefs.mascot(this)
 
@@ -123,27 +128,37 @@ class RecordActivity : MerksActivity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        fitMicrophone()
+        if (compact) fitSheet()
     }
 
-    /** On the full screen: the microphone smaller where the window is low, so the words stay in sight. */
-    private fun fitMicrophone() {
-        if (compact) return
-        val height = resources.configuration.screenHeightDp
-        val frame = if (height >= 720) 200 else if (height >= 480) 140 else 96
+    private fun px(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
+
+    /** The microphone with its ring in a frame of [frame] dp. */
+    private fun microphone(frame: Int, ring: Int, circle: Int) {
         fun size(v: View, dp: Int) = v.updateLayoutParams {
-            width = (dp * resources.displayMetrics.density).toInt()
-            this.height = width
+            width = px(dp)
+            height = width
         }
-        val circle = frame * 62 / 100
-        val inside = (circle * 0.26f * resources.displayMetrics.density).toInt()
         size(findViewById(R.id.mic_frame), frame)
-        size(pulse, frame * 67 / 100)
+        size(pulse, ring)
         size(mic, circle)
+        val inside = px(circle * 26 / 100)
         mic.setPadding(inside, inside, inside, inside)
-        findViewById<View>(R.id.mic_frame).updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = ((if (height >= 720) 40 else 0) * resources.displayMetrics.density).toInt()
-        }
+    }
+
+    /** On the full screen: the microphone smaller where there is less [height] (dp) or the print is large, so the words stay in sight. */
+    private fun fitMicrophone(height: Float) {
+        val room = height / resources.configuration.fontScale.coerceIn(1f, 1.5f)
+        val frame = if (room >= 700) 200 else if (room >= 450) 140 else 96
+        microphone(frame, frame * 67 / 100, frame * 62 / 100)
+        findViewById<View>(R.id.mic_frame).updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = px(if (room >= 700) 40 else 0) }
+    }
+
+    /** On the small sheet: the microphone smaller where the lines are short, with a large display size or in large print. */
+    private fun fitSheet() {
+        val short = resources.configuration.let { it.screenWidthDp / it.fontScale } < 340
+        if (short) microphone(60, 42, 40) else microphone(88, 60, 56)
+        words.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = px(if (short) 8 else 12) }
     }
 
     /** While speaking, the latest words stay in sight, however much was said before. */
@@ -173,8 +188,9 @@ class RecordActivity : MerksActivity() {
                 Store.restore(this, e, before)
                 Toast.makeText(this, R.string.undone_change, Toast.LENGTH_SHORT).show()
             }
+            savedWasChange -> Unit
             savedAll.isNotEmpty() -> {
-                Store.removeAll(this, savedAll)
+                Store.takeBack(this, savedAll, savedBefore)
                 Toast.makeText(this, R.string.undone, Toast.LENGTH_SHORT).show()
             }
         }
@@ -369,10 +385,12 @@ class RecordActivity : MerksActivity() {
         mic.setImageResource(R.drawable.ic_mic)
         status.setText(R.string.listening)
         spoken.text = ""
+        // The latest words while they are coming; what was saved is shown whole.
+        if (compact) spoken.maxLines = SPOKEN_LINES
         words.scrollTo(0, 0)
         // When changing or adding a note, say what for and what to say.
         detail.text = noteFor?.let { getString(R.string.note_hint, it.title) }
-            ?: changing?.let { getString(R.string.edit_hint, it.title) }
+            ?: changing?.let { changeHint(it) }
             ?: getString(R.string.note_new_hint).takeIf { taking == Taking.NOTE }
             ?: getString(R.string.birthday_new_hint).takeIf { taking == Taking.BIRTHDAY }
             ?: ""
@@ -680,6 +698,9 @@ class RecordActivity : MerksActivity() {
         }.start()
     }
 
+    /** What can be said to change [e], by example. */
+    private fun changeHint(e: Entry): String = getString(if (Plan.hasAge(e)) R.string.edit_hint_birthday else R.string.edit_hint, e.title)
+
     /** What was said changes [old]: its day or time, its name, its note, how often it comes back, or deletes it. */
     private fun sortAndChange(old: Entry, text: String) = working(
         text,
@@ -688,7 +709,7 @@ class RecordActivity : MerksActivity() {
         away = { Scheduler.confirm(applicationContext, it.entry, howOf(it), added = addedOf(it)) },
     ) { result ->
         when {
-            result == null -> fail(getString(R.string.err_no_change), getString(R.string.edit_hint, old.title))
+            result == null -> fail(getString(R.string.err_no_change), changeHint(old))
             compact && Scheduler.canConfirmByNotification(this) -> {
                 Scheduler.confirm(this, result.entry, howOf(result), added = addedOf(result))
                 finish()
@@ -744,6 +765,8 @@ class RecordActivity : MerksActivity() {
     }
 
     private fun afterSaving(entries: List<Entry>?) {
+        // Birthdays that were there already, and now have their year, were changed rather than made.
+        savedBefore = entries.orEmpty().map { it.id }.filter { Prefs.hasBefore(this, it) }
         when {
             entries.isNullOrEmpty() -> fail(getString(R.string.err_save))
             // Small mode: the info disappears and a notification says what was saved.
@@ -751,7 +774,7 @@ class RecordActivity : MerksActivity() {
                 entries.forEach { Scheduler.confirm(this, it) }
                 finish()
             }
-            entries.size == 1 -> confirm(entries.single())
+            entries.size == 1 -> confirm(entries.single(), if (savedBefore.isEmpty()) Scheduler.Confirm.NEW else Scheduler.Confirm.CHANGED)
             else -> confirmAll(entries)
         }
     }
@@ -759,6 +782,7 @@ class RecordActivity : MerksActivity() {
     /** Saved, seen at a glance: a tick in place of the microphone. */
     private fun showSaved() {
         mic.setImageResource(R.drawable.ic_check)
+        spoken.maxLines = Int.MAX_VALUE
         words.scrollTo(0, 0)
         mascot.cheer()
     }
@@ -806,7 +830,7 @@ class RecordActivity : MerksActivity() {
             }
         }
         detail.text = read?.let { getString(R.string.understood, it) }
-            ?: changing?.let { getString(R.string.edit_hint, it.title) }
+            ?: changing?.let { changeHint(it) }
             ?: getString(R.string.birthday_new_hint).takeIf { taking == Taking.BIRTHDAY }
             ?: ""
     }
@@ -816,6 +840,8 @@ class RecordActivity : MerksActivity() {
      * "Mo., 10:00 Uhr", "Notiz: Eimer mitnehmen"); the AI may read it better once it is finished.
      */
     private fun understoodChange(e: Entry, text: String): String? {
+        // The year of birth on a birthday: how old that makes someone.
+        Store.birthSaid(e, text)?.let { year -> return Format.turning(this, e.copy(born = year)) ?: year.toString() }
         val before = Store.current(e)
         val r = de.silvertax.merks.parse.SpokenChange.read(text, before, java.time.LocalDateTime.now(), english = !Lang.isGerman(this))
             ?: return null
@@ -827,7 +853,7 @@ class RecordActivity : MerksActivity() {
             getString(R.string.quoted, after.title).takeIf { after.title != before.title },
             Format.understood(this, after, System.currentTimeMillis())
                 .takeIf { after.start != before.start || after.allDay != before.allDay || after.repeat != before.repeat },
-            Format.leads(this, after.remind).takeIf { after.remind != before.remind },
+            Format.leads(this, after.remind, after.allDay).takeIf { after.remind != before.remind },
             getString(R.string.kind_note).takeIf { after.kind == Kind.NOTE && before.kind != Kind.NOTE },
         ).joinToString(" · ").ifEmpty { null }
     }
@@ -856,8 +882,8 @@ class RecordActivity : MerksActivity() {
             Scheduler.Confirm.NOTED -> Store.tidyNote(added.orEmpty())
             Scheduler.Confirm.LEFT_OUT -> added.orEmpty()
             else -> {
-                val shown = android.text.SpannableStringBuilder(Format.whenText(this, e))
-                e.remind?.let { shown.append(if (shown.isEmpty()) "" else "\n").append(Format.leads(this, it)) }
+                val shown = android.text.SpannableStringBuilder(Format.confirmed(this, e))
+                Format.leads(this, e.remind, e.allDay)?.let { shown.append(if (shown.isEmpty()) "" else "\n").append(it) }
                 Store.warning(this, e)?.takeIf { how != Scheduler.Confirm.REMOVED }?.let { warning ->
                     val color = com.google.android.material.color.MaterialColors.getColor(detail, com.google.android.material.R.attr.colorError)
                     if (shown.isNotEmpty()) shown.append("\n")
@@ -895,6 +921,9 @@ class RecordActivity : MerksActivity() {
         // Kept for notes widgets placed with 0.24: their button still says so until they are drawn again.
         private const val EXTRA_AS_NOTE = "as_note"
 
+        /** On the small sheet, so many lines of what is being said. */
+        private const val SPOKEN_LINES = 3
+
         /** How long to think a "normal" pause allows before what was said is saved. */
         const val PAUSE_MS = 3000L
 
@@ -904,7 +933,8 @@ class RecordActivity : MerksActivity() {
         /** How long "Done speaking" waits for the last words before it saves what it has. */
         const val STOP_WAIT_MS = 2500L
 
-        // SpeechRecognizer.ERROR_SERVER_DISCONNECTED, named only from Android 12 on; older phones never send it.
+        // SpeechRecognizer.ERROR_TOO_MANY_REQUESTS and ERROR_SERVER_DISCONNECTED, named only from Android 12 on; older phones never send them.
+        private const val TOO_MANY_REQUESTS = 10
         private const val SERVER_DISCONNECTED = 11
 
         private const val RESTART_MS = 300L
@@ -928,6 +958,7 @@ class RecordActivity : MerksActivity() {
             SpeechRecognizer.ERROR_NO_MATCH,
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
             SERVER_DISCONNECTED,
+            TOO_MANY_REQUESTS,
         )
 
         private val NETWORK_ERRORS = setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
@@ -937,6 +968,7 @@ class RecordActivity : MerksActivity() {
             SpeechRecognizer.ERROR_CLIENT,
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
             SERVER_DISCONNECTED,
+            TOO_MANY_REQUESTS,
         )
 
         /** Opens the recording to speak a new date or time for entry [id]. */

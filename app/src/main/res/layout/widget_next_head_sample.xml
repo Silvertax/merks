@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- widget_next_head with a sample appointment, for the previews in the phone's widget list. -->
+<!-- widget_next_head with a sample appointment, for the previews in the phone's widget list; its sizes in dp (see widget_all_preview). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/next_head"
@@ -8,7 +8,7 @@
     android:baselineAligned="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    tools:ignore="UseAppTint">
+    tools:ignore="SpUsage,UseAppTint">
 
     <LinearLayout
         android:id="@+id/next_badge"
@@ -19,10 +19,10 @@
         android:gravity="center"
         android:importantForAccessibility="noHideDescendants"
         android:minWidth="54dp"
-        android:minHeight="58dp"
+        android:minHeight="54dp"
         android:orientation="vertical"
         android:paddingHorizontal="4dp"
-        android:paddingVertical="6dp">
+        android:paddingVertical="3dp">
 
         <TextView
             android:id="@+id/next_badge_weekday"
@@ -34,7 +34,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/w_badge_ink"
-            android:textSize="12sp" />
+            android:textSize="12dp" />
 
         <TextView
             android:id="@+id/next_badge_day"
@@ -47,7 +47,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/w_badge_ink"
-            android:textSize="22sp"
+            android:textSize="20dp"
             android:textStyle="bold" />
 
         <TextView
@@ -60,7 +60,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/w_badge_ink"
-            android:textSize="12sp" />
+            android:textSize="12dp" />
 
         <!-- Nothing planned: a calendar instead of a date. -->
         <ImageView
@@ -90,7 +90,7 @@
             android:maxLines="1"
             android:text="@string/next_up_label"
             android:textColor="@color/w_on_surface_variant"
-            android:textSize="13sp" />
+            android:textSize="12dp" />
 
         <!-- Without the date tile, the day goes on top. -->
         <TextView
@@ -101,7 +101,7 @@
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="@color/w_accent"
-            android:textSize="13sp"
+            android:textSize="12dp"
             android:visibility="gone" />
 
         <TextView
@@ -113,7 +113,7 @@
             android:maxLines="2"
             android:text="@string/widget_sample_title"
             android:textColor="@color/w_on_surface"
-            android:textSize="17sp"
+            android:textSize="16dp"
             android:textStyle="bold" />
 
         <TextView
@@ -126,6 +126,6 @@
             android:maxLines="1"
             android:textColor="@color/w_accent"
             android:text="@string/widget_sample_when"
-            android:textSize="14sp" />
+            android:textSize="13dp" />
     </LinearLayout>
 </LinearLayout>

@@ -66,7 +66,7 @@ class AppSmokeTestEn {
         shadowOf(app.packageManager).addIntentFilterForService(service, IntentFilter(RecognitionService.SERVICE_INTERFACE))
 
         val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
-        assertEquals("Listening …", activity.findViewById<TextView>(R.id.status).text.toString())
+        assertEquals("Listening\u00A0…", activity.findViewById<TextView>(R.id.status).text.toString())
         // The recogniser is asked for the app's language.
         val recognizer = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         assertEquals("en-US", recognizer.lastRecognizerIntent.getStringExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE))
@@ -75,7 +75,7 @@ class AppSmokeTestEn {
             Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf("Tomorrow at 10 dentist")) },
         )
         // It listens on for a while in case more comes, without a word changing; then it saves.
-        assertEquals("Listening …", activity.findViewById<TextView>(R.id.status).text.toString())
+        assertEquals("Listening\u00A0…", activity.findViewById<TextView>(R.id.status).text.toString())
         assertEquals("Tomorrow at 10 dentist", activity.findViewById<TextView>(R.id.spoken).text.toString())
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5))
         // Saving runs in the background; a busy build server can take seconds for it.

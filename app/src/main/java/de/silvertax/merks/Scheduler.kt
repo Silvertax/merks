@@ -47,10 +47,10 @@ object Scheduler {
 
     /** Sets the alarm for the entry's next notification, or clears it when nothing is left. */
     @Synchronized
-    fun schedule(ctx: Context, e: Entry, leads: Set<Lead> = Prefs.leads(ctx)) {
+    fun schedule(ctx: Context, e: Entry, reminding: Reminding = Prefs.reminding(ctx)) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val now = System.currentTimeMillis()
-        val at = Plan.nextTrigger(e, now, leads, ZoneId.systemDefault())
+        val at = Plan.nextTrigger(e, now, reminding, ZoneId.systemDefault())
         if (at == null || at > now + HORIZON) {
             existing(ctx, e.id)?.let { am.cancel(it) }
             if (at != null) lookAhead(ctx)
@@ -102,9 +102,9 @@ object Scheduler {
     /** Sets every alarm anew. Each entry is read right before, so one changed meanwhile gets its new alarm. */
     fun rescheduleAll(ctx: Context) {
         val db = Db(ctx)
-        val leads = Prefs.leads(ctx)
+        val reminding = Prefs.reminding(ctx)
         for (id in db.all().map { it.id }) {
-            synchronized(this) { db.get(id)?.let { schedule(ctx, it, leads) } }
+            synchronized(this) { db.get(id)?.let { schedule(ctx, it, reminding) } }
         }
     }
 
@@ -133,10 +133,10 @@ object Scheduler {
     fun catchUp(ctx: Context, now: Long = System.currentTimeMillis()): Int {
         val since = Prefs.remindersSince(ctx, now)
         val zone = ZoneId.systemDefault()
-        val leads = Prefs.leads(ctx)
+        val reminding = Prefs.reminding(ctx)
         var n = 0
         for (e in Db(ctx).all()) {
-            val at = Plan.missed(e, now, leads, zone, since) ?: continue
+            val at = Plan.missed(e, now, reminding, zone, since) ?: continue
             ring(ctx, e.id, at, now)
             n++
         }
@@ -191,9 +191,12 @@ object Scheduler {
             ?: Plan.currentStart(e, now, zone) ?: return
         // A reminder made up for later says when it was meant for.
         val late = e.kind == Kind.REMINDER && now - at > LATE
-        // Reminded ahead of its time, by a time of its own: then it says when it is due.
-        val ahead = e.kind == Kind.REMINDER && !e.remind.isNullOrEmpty() && start - now >= 2 * 60_000L
+        val birthday = Plan.isBirthday(e)
+        // Reminded ahead of its time, by a time of its own or of the birthdays: then it says when it is due.
+        val ahead = e.kind == Kind.REMINDER && (!e.remind.isNullOrEmpty() || birthday) && start - now >= 2 * 60_000L
         val text = when {
+            // It is about the day, whatever time it rings at: "Heute · wird 80", "Morgen · wird 80".
+            birthday -> Format.dueText(ctx, e.copy(allDay = true), start, now)
             late -> texts.getString(R.string.notif_reminder_late, Format.dueText(ctx, e, at, now))
             e.kind == Kind.REMINDER && !ahead -> texts.getString(R.string.notif_reminder)
             else -> Format.dueText(ctx, e, start, now)
@@ -202,7 +205,7 @@ object Scheduler {
         val note = e.note?.takeIf { it.isNotBlank() }
         val line = when {
             note == null -> text
-            e.kind == Kind.REMINDER && !late && !ahead -> note
+            e.kind == Kind.REMINDER && !late && !ahead && !birthday -> note
             else -> text + " · " + note.lines().joinToString(" · ") { it.trim() }
         }
         val n = Notification.Builder(ctx, CHANNEL)
@@ -234,9 +237,11 @@ object Scheduler {
     /**
      * Tells the user what was just saved, with a way to take it back, one to change the date by voice and
      * one to add a note by voice. For a change or a note, "Undo" puts the old version back instead of
-     * deleting; [added] is the note that was just added, or the date left out.
+     * deleting; [added] is the note that was just added, or the date left out. A birthday that was there
+     * already and only gained its year counts as changed.
      */
-    fun confirm(ctx: Context, e: Entry, how: Confirm = Confirm.NEW, added: String? = null) {
+    fun confirm(ctx: Context, e: Entry, said: Confirm = Confirm.NEW, added: String? = null) {
+        val how = if (said == Confirm.NEW && Prefs.hasBefore(ctx, e.id)) Confirm.CHANGED else said
         val changed = how != Confirm.NEW
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val texts = Lang.context(ctx)
@@ -263,7 +268,7 @@ object Scheduler {
             Confirm.NOTED -> listOf(e.title + ": " + Store.tidyNote(added.orEmpty()))
             Confirm.LEFT_OUT -> listOf(e.title + ": " + added.orEmpty())
             Confirm.REMOVED -> listOf(Format.oneLine(ctx, e))
-            else -> listOfNotNull(Format.oneLine(ctx, e), e.remind?.let { Format.leads(ctx, it) }, Store.warning(ctx, e))
+            else -> listOfNotNull(Format.oneLine(ctx, e), Format.turning(ctx, e), Format.leads(ctx, e.remind, e.allDay), Store.warning(ctx, e))
         }
         val text = lines.joinToString(" · ")
         val title = when (how) {
@@ -338,7 +343,8 @@ class UndoReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getLongExtra("id", -1)
         val e = Db(ctx).get(id)
-        val before = if (intent.getBooleanExtra("changed", false)) Prefs.takeBefore(ctx, id) else null
+        val changed = intent.getBooleanExtra("changed", false)
+        val before = Prefs.takeBefore(ctx, id)
         when {
             e != null && before != null -> {
                 Store.restore(ctx, e, before)
@@ -349,8 +355,10 @@ class UndoReceiver : BroadcastReceiver() {
                 Store.bringBack(ctx, before)
                 Scheduler.dismissConfirm(ctx, id)
             }
-            e != null -> Store.remove(ctx, e)
-            else -> Scheduler.cancel(ctx, id)
+            e == null -> Scheduler.cancel(ctx, id)
+            // A change that can no longer be taken back, since another one came after it: the entry stays.
+            changed -> Scheduler.dismissConfirm(ctx, id)
+            else -> Store.remove(ctx, e)
         }
     }
 }

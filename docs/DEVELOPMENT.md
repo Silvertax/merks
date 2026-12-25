@@ -24,6 +24,8 @@ Not submitted yet; the app is distributed through GitHub releases for now. Prepa
 
 `./gradlew testGithubDebugUnitTest` runs the unit tests and the app tests in a simulated Android 15 (Robolectric), in German and English: update from an old database, speaking to confirmation, changing a date by voice, the "Up next" widget and notification, calendar series, reminder buttons, settings, language choice, list and widget. Nothing goes to the network.
 
+`WidgetSizeTest` lays out every widget as the home screen of a Pixel 7 Pro does, in every display size, print size and grid the phone offers (`PixelHome` has the arithmetic), and `PixelAppTest` the screens of the app: nothing may be cut short.
+
 - `MERKS_LIVE=1 ./gradlew testGithubDebugUnitTest --tests '*LiveApiTest'` also talks to the real Anthropic API; with `MERKS_API_KEY` set it checks a working key as well.
 - `MERKS_SCREENSHOTS=<folder>` renders the screens as PNG files; `MERKS_SCREENSHOTS_LANG=en` renders the English app.
 - `MERKS_PATTERNS=<file>` writes down all text patterns and what they find in the texts of the tests; `python3 tools/patterns/check.py <file>` then compares that with ICU, the engine Android uses instead of the JDK's. The workflow does this on every build.

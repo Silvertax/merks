@@ -71,7 +71,9 @@ object Answers {
     private fun line(ctx: Context, e: Entry, start: Long?, oneDay: Boolean): String {
         if (start == null) return e.title
         val single = e.copy(repeat = null)
-        val note = e.note?.lines()?.firstOrNull { it.isNotBlank() }?.trim()?.let { " ($it)" }.orEmpty()
+        // How old someone turns, then what goes with it.
+        val note = listOfNotNull(Format.turning(ctx, e, start), e.note?.lines()?.firstOrNull { it.isNotBlank() }?.trim())
+            .joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
         return when {
             !oneDay -> Format.whenText(ctx, single, start) + ": " + e.title + note
             e.allDay -> e.title + note

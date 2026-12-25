@@ -319,11 +319,12 @@ class MainScreenTest {
     /** Small phone: the list has room for more than the next thing, and the way to the widgets waits in the settings. */
     @Config(qualifiers = "de-rDE-w320dp-h568dp")
     @Test fun aSmallPhoneLeavesRoomForTheList() {
-        // Nothing in it yet: there is room to say how to get a widget.
-        assertEquals(View.VISIBLE, start().get().findViewById<View>(R.id.add_widget).visibility)
+        // Nothing in it yet: how to get a widget is said with the welcome, not below the buttons.
+        fun widgetHints(main: MainActivity) = listOf(R.id.add_widget, R.id.empty_widget).map { main.findViewById<View>(it).visibility == View.VISIBLE }
+        assertEquals(listOf(false, true), widgetHints(start().get()))
         appointment("Zahnarzt", today.plusDays(2).atTime(10, 0))
         val main = start().get()
-        assertEquals(View.GONE, main.findViewById<View>(R.id.add_widget).visibility)
+        assertEquals(listOf(false, false), widgetHints(main))
         assertTrue("list ${main.list().height}", main.list().height > 160)
     }
 

@@ -3,7 +3,8 @@
     The main screen, upright: today, the tabs, the list, and the big buttons below it. Held sideways the
     buttons stand beside the list instead (layout-w560dp-land), which would have no room above them.
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<de.silvertax.merks.RoomLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/colorBackground"
@@ -21,4 +22,4 @@
         android:layout_weight="1" />
 
     <include layout="@layout/main_buttons" />
-</LinearLayout>
+</de.silvertax.merks.RoomLayout>

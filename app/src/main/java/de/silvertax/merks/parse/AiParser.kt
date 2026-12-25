@@ -270,7 +270,7 @@ object AiParser {
                 $REPEAT_RULES
                 - remind: when to remind before an appointment, only when the memo says so: minutes before the start ("two hours before" -> [120], "a day before" -> [1440]), -1 for the evening before, [] for not at all; otherwise null. It stays an appointment.
                 - A birthday, wedding anniversary or name day itself, given with a date but no time, recurs yearly (unit year, every 1) even when not said; a party, present or visit for it does not.
-                - Never pick a start in the past; move it to the next matching day.
+                - Never pick a start in the past; move it to the next matching day. Only a birthday said with the year of birth ("Anna, 12 April 1985") starts on the day of birth itself, in that year.
             """.trimIndent()
             val answer = call(apiKey, model, system, text)
             when {

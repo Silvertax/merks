@@ -24,6 +24,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -39,7 +40,7 @@ class Db(ctx: Context) {
     private val writableDatabase: SQLiteDatabase get() = helper.writableDatabase
     private val readableDatabase: SQLiteDatabase get() = helper.readableDatabase
 
-    private class Helper(app: Context) : SQLiteOpenHelper(app, "merks.db", null, 5) {
+    private class Helper(app: Context) : SQLiteOpenHelper(app, "merks.db", null, 6) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, raw TEXT, " +
@@ -49,6 +50,7 @@ class Db(ctx: Context) {
             addVersion3Columns(db)
             addVersion4Columns(db)
             addVersion5Columns(db)
+            addVersion6Columns(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -56,6 +58,12 @@ class Db(ctx: Context) {
             if (oldVersion < 3) addVersion3Columns(db)
             if (oldVersion < 4) addVersion4Columns(db)
             if (oldVersion < 5) addVersion5Columns(db)
+            if (oldVersion < 6) addVersion6Columns(db)
+        }
+
+        /** The year of birth on a birthday. */
+        private fun addVersion6Columns(db: SQLiteDatabase) {
+            db.execSQL("ALTER TABLE entries ADD COLUMN born INTEGER")
         }
 
         /** Reminder times of its own, when it last reminded, how it looked in the phone's calendar, dates left out. */
@@ -120,6 +128,7 @@ class Db(ctx: Context) {
         put("reminded", e.reminded)
         put("cal_state", e.calendarState)
         put("without", e.without.joinToString(",").ifEmpty { null })
+        put("born", e.born)
     }
 
     fun insert(e: Entry): Long = writableDatabase.insert("entries", null, values(e))
@@ -151,6 +160,8 @@ class Db(ctx: Context) {
     fun setSnooze(id: Long, until: Long?) = update(id, ContentValues().apply { put("snooze", until) })
 
     fun setReminded(id: Long, at: Long) = update(id, ContentValues().apply { put("reminded", at) })
+
+    fun setBorn(id: Long, year: Int) = update(id, ContentValues().apply { put("born", year) })
 
     /** Which entry of the phone's calendar belongs to it (none: null), and how that looked when last read. */
     fun setCalendar(id: Long, event: Long?, state: String?) =
@@ -192,6 +203,7 @@ class Db(ctx: Context) {
                     reminded = long("reminded"),
                     calendarState = c.getString(col("cal_state")),
                     without = c.getString(col("without"))?.let { readDays(it) }.orEmpty(),
+                    born = long("born")?.toInt(),
                 )
             }
         }
@@ -250,7 +262,29 @@ object Prefs {
     fun leads(ctx: Context): Set<Lead> = Lead.parse(p(ctx).getString("leads", null))
         ?: if (p(ctx).getBoolean("eve_before", true)) Lead.DEFAULT else setOf(Lead.HOUR)
 
-    fun setLeads(ctx: Context, leads: Set<Lead>) = p(ctx).edit().putString("leads", Lead.write(leads)).apply()
+    /** The birthdays keep the times they had until now: they have a setting of their own. */
+    fun setLeads(ctx: Context, leads: Set<Lead>) {
+        val birthdays = birthdayLeads(ctx)
+        p(ctx).edit().putString("leads", Lead.write(leads)).putString("birthday_leads", birthdays.joinToString(",")).apply()
+    }
+
+    /**
+     * When birthdays remind, in the numbers of [Lead.code]. Until chosen, what the times for appointments come
+     * to on a whole day: so it was before birthdays had times of their own.
+     */
+    fun birthdayLeads(ctx: Context): List<Int> =
+        p(ctx).getString("birthday_leads", null)?.let { Db.readRemind(it) } ?: Reminding.wholeDay(leads(ctx).map { it.code })
+
+    fun setBirthdayLeads(ctx: Context, times: List<Int>) = p(ctx).edit().putString("birthday_leads", times.joinToString(",")).apply()
+
+    /** The time of day at which birthdays remind. */
+    fun birthdayTime(ctx: Context): LocalTime =
+        LocalTime.MIDNIGHT.plusMinutes(p(ctx).getInt("birthday_time", Reminding.MORNING.hour * 60).coerceIn(0, 24 * 60 - 1).toLong())
+
+    fun setBirthdayTime(ctx: Context, at: LocalTime) = p(ctx).edit().putInt("birthday_time", at.hour * 60 + at.minute).apply()
+
+    /** When entries without times of their own remind. */
+    fun reminding(ctx: Context) = Reminding(leads(ctx).map { it.code }, birthdayLeads(ctx), birthdayTime(ctx))
 
     /** "Merks als Kalender": appointments stay in the app, the phone's calendar gets none. */
     fun ownCalendar(ctx: Context): Boolean = p(ctx).getBoolean("own_calendar", false)
@@ -343,15 +377,30 @@ object Prefs {
         .apply { if (tag == null) remove("pending_update") else putString("pending_update", tag + "|" + System.currentTimeMillis()) }
         .apply()
 
-    /** How an entry looked before its last change by voice, so "Undo" can bring it back. One at a time. */
-    fun rememberBefore(ctx: Context, e: Entry) = p(ctx).edit().putString("before", EntryJson.write(e)).apply()
+    /** How entries looked before the last change to them, so "Undo" can bring them back: those of one change at a time. */
+    fun rememberBefore(ctx: Context, e: Entry) = rememberBefore(ctx, listOf(e))
 
-    /** The remembered version of entry [id], if the last change was to that entry; it is forgotten either way. */
+    fun rememberBefore(ctx: Context, entries: List<Entry>) =
+        p(ctx).edit().putString("before", org.json.JSONArray(entries.map { org.json.JSONObject(EntryJson.write(it)) }).toString()).apply()
+
+    private fun before(ctx: Context): List<Entry> {
+        val json = p(ctx).getString("before", null) ?: return emptyList()
+        return try {
+            // One alone, as versions before this one kept it.
+            if (json.startsWith("{")) listOf(json) else org.json.JSONArray(json).let { a -> (0 until a.length()).map { a.getJSONObject(it).toString() } }
+        } catch (e: org.json.JSONException) {
+            emptyList()
+        }.mapNotNull { EntryJson.read(it) }
+    }
+
+    /** Whether the last change was to entry [id], among others maybe, and can be taken back. */
+    fun hasBefore(ctx: Context, id: Long): Boolean = before(ctx).any { it.id == id }
+
+    /** The remembered version of entry [id], if the last change was to that entry; it is forgotten then. */
     fun takeBefore(ctx: Context, id: Long): Entry? {
-        val json = p(ctx).getString("before", null) ?: return null
-        val e = EntryJson.read(json) ?: return null
-        if (e.id != id) return null
-        p(ctx).edit().remove("before").apply()
+        val all = before(ctx)
+        val e = all.find { it.id == id } ?: return null
+        if (all.size > 1) rememberBefore(ctx, all - e) else forgetBefore(ctx)
         return e
     }
 
@@ -438,13 +487,16 @@ object Store {
 
     /**
      * A name with a day of years ago ("Ronny 14. Februar 1985") is no appointment but a birthday: from
-     * then on every year. What has a time, an end or a rhythm, or is no short name, stays as it is.
+     * then on every year; and so is one said to be born in a year ("Opa Karl 5. Mai, 1944 geboren"). What has
+     * a time, an end or a rhythm, or is no short name, stays as it is.
      */
     private fun born(ctx: Context, p: Parsed, now: LocalDateTime): Parsed {
         val start = p.start ?: return p
+        // Not "Klassentreffen Jahrgang 1964": that is a birthday only among the birthdays.
+        val said = Yearly.birth(p.title)?.takeIf { it.year != null && Regex("geb|birth|born", RegexOption.IGNORE_CASE).containsMatchIn(p.title) }
         val old = start.year <= now.year - 3 && start.year >= 1900
-        if (!old || !p.allDay || p.repeat != null || p.end != null || p.kind == Kind.NOTE) return p
-        val name = Yearly.whose(Yearly.tidy(p.title))
+        if ((!old && said == null) || !p.allDay || p.repeat != null || p.end != null || p.kind == Kind.NOTE) return p
+        val name = Yearly.whose(Yearly.tidy(said?.rest ?: p.title))
         if (name.split(' ').size > 4 || name.any { it.isDigit() }) return p
         return asBirthday(ctx, p) ?: p
     }
@@ -465,7 +517,9 @@ object Store {
             e.start != null && e.kind != Kind.NOTE && plain(e.title) == title && when {
                 // A birthday is the same one, whatever year it was first written with.
                 p.repeat?.unit == RepeatUnit.YEAR && e.repeat?.unit == RepeatUnit.YEAR ->
-                    java.time.Instant.ofEpochMilli(e.start).atZone(zone).toLocalDate().let { it.month == start.month && it.dayOfMonth == start.dayOfMonth }
+                    MonthDay.from(java.time.Instant.ofEpochMilli(e.start).atZone(zone)) == MonthDay.from(start) &&
+                        // Unless it brings the year of birth, which was missing.
+                        !(isBirthday(p) && (bornIn(p) ?: 0) > 0 && Plan.hasAge(e) && Plan.birthYear(e, zone) == null)
                 p.allDay != e.allDay -> false
                 else -> Plan.starts(e, zone).takeWhile { it <= at }.lastOrNull() == at
             }
@@ -488,7 +542,7 @@ object Store {
         val zone = ZoneId.systemDefault()
         // A birthday the AI left single still comes back every year, as with the built-in rules.
         askAi(ctx) { key, model -> AiParser.parse(key, model, text, now, zone) }?.all?.takeIf { it.isNotEmpty() }
-            ?.let { found -> return found.map { Yearly.apply(it, timeSaid = !it.allDay) } }
+            ?.let { found -> return withYearsSaid(ctx, found.map { Yearly.apply(it, timeSaid = !it.allDay) }, text, ::isBirthday) }
         return readAllByRules(ctx, text, now)
     }
 
@@ -535,13 +589,54 @@ object Store {
     /** Saves the entry, puts appointments into the phone calendar and schedules the reminder. */
     fun save(ctx: Context, p: Parsed, raw: String, note: String? = null): Entry = saveAll(ctx, listOf(New(p, raw, note))).single()
 
-    /** The same for several at once, e.g. the hundred dates of a calendar file: written together, and the widgets are told once. */
+    /**
+     * The same for several at once, e.g. the hundred dates of a calendar file: written together, and the widgets
+     * are told once. A birthday that is there already is not made a second time: it only gains what is new, the
+     * year of birth or a note ("Undo" is [takeBack]).
+     */
     fun saveAll(ctx: Context, items: List<New>): List<Entry> {
+        val db = Db(ctx)
+        val birthdays = if (items.any { isBirthday(it.parsed) }) db.all().filter { Plan.hasAge(it) } else emptyList()
+        val there = items.map { new -> if (isBirthday(new.parsed)) sameBirthday(new.parsed, birthdays) else null }
+        val made = addAll(ctx, items.filterIndexed { i, _ -> there[i] == null }).iterator()
+        if (there.any { it != null }) Prefs.rememberBefore(ctx, there.filterNotNull().distinctBy { it.id })
+        return items.mapIndexed { i, new -> there[i]?.let { gain(ctx, it, new) } ?: made.next() }.distinctBy { it.id }
+    }
+
+    /** Whether [p] is the day someone was born, coming back every year. */
+    private fun isBirthday(p: Parsed): Boolean =
+        p.start != null && p.repeat?.unit == RepeatUnit.YEAR && p.repeat.every == 1 && (p.allDay || p.kind == Kind.REMINDER) && Yearly.isBirthday(p.title)
+
+    /** The one among the [birthdays] that [p] is about: of the same person, on the same day. */
+    private fun sameBirthday(p: Parsed, birthdays: List<Entry>): Entry? {
+        val zone = ZoneId.systemDefault()
+        val who = Yearly.person(p.title).ifEmpty { return null }
+        val day = MonthDay.from(p.start!!)
+        return birthdays.find { e -> MonthDay.from(java.time.Instant.ofEpochMilli(e.start!!).atZone(zone)) == day && Yearly.person(e.title) == who }
+    }
+
+    /** The birthday [e] with what [new] says beyond it. */
+    private fun gain(ctx: Context, e: Entry, new: New): Entry {
+        val born = bornIn(new.parsed)?.takeIf { it > 0 && it != Plan.birthYear(e, ZoneId.systemDefault()) }
+        val more = new.note?.trim()?.takeIf { it.isNotEmpty() && it !in e.note.orEmpty() }
+        val known = if (born == null) e else setBorn(ctx, e, born)
+        return if (more == null) known else addNote(ctx, known, more)
+    }
+
+    /**
+     * The year of birth that [p], a birthday, brings along: as entered, else that of its day when it lies in the
+     * past, since such a day is only read from words with a year in them. Null when there is none.
+     */
+    private fun bornIn(p: Parsed): Int? = p.born ?: p.start?.toLocalDate()?.takeIf { it.isBefore(LocalDate.now()) }?.year
+
+    private fun addAll(ctx: Context, items: List<New>): List<Entry> {
         val zone = ZoneId.systemDefault()
         fun ms(t: LocalDateTime?) = t?.atZone(zone)?.toInstant()?.toEpochMilli()
         val db = Db(ctx)
         val drafts = items.map { new ->
-            val p = new.parsed
+            // A calendar may begin the series of a birthday in any year.
+            val birthday = isBirthday(new.parsed) && !new.raw.startsWith(CALENDAR_MARK)
+            val p = if (birthday) withYears(new.parsed) else new.parsed
             val note = new.note?.trim()?.takeIf { it.isNotEmpty() }
             val dated = p.start != null
             val calId = if (p.kind == Kind.APPOINTMENT && dated) insertCalendarEvent(ctx, p, description(new.raw, note)) else null
@@ -549,6 +644,7 @@ object Store {
                 0, p.kind, p.title, new.raw, ms(p.start), ms(p.end), p.allDay, calId, System.currentTimeMillis(),
                 repeat = p.repeat.takeIf { dated }, note = note, remind = p.remind.takeIf { dated },
                 without = new.without.takeIf { p.repeat != null }.orEmpty().map { it.toEpochDay() }.sorted(),
+                born = p.born.takeIf { birthday },
             )
             for (day in draft.without) cancelDate(ctx, draft, LocalDate.ofEpochDay(day))
             draft
@@ -560,6 +656,41 @@ object Store {
         if (saved.any { it.calendarEventId != null }) CalendarWatch.start(ctx)
         return saved
     }
+
+    /** The birthday [p] with its year of birth, if there is one, and beginning where its series does (see [firstBirthday]). */
+    private fun withYears(p: Parsed): Parsed {
+        val born = bornIn(p)?.takeIf { it > 0 }
+        val at = p.start!!
+        return p.copy(start = firstBirthday(at.toLocalDate(), born).atTime(at.toLocalTime()), born = born ?: 0)
+    }
+
+    /**
+     * The first date of the series of a birthday on the day and month of [day]: the day of birth when the year
+     * is known ([born]), else the next one. One on 29 February begins in a leap year that was: from the next one
+     * on, the years until then would have none.
+     */
+    private fun firstBirthday(day: LocalDate, born: Int?): LocalDate {
+        val date = MonthDay.from(day)
+        val today = LocalDate.now()
+        return when {
+            born != null -> date.atYear(born)
+            date == LEAP_DAY -> date.atYear(generateSequence(today.year) { it - 1 }.first { date.isValidYear(it) && !date.atYear(it).isAfter(today) })
+            else -> nextDate(day)
+        }
+    }
+
+    private val LEAP_DAY = MonthDay.of(2, 29)
+
+    /** The day and month of [day] the next time they come, today included. */
+    fun nextDate(day: LocalDate): LocalDate {
+        val today = LocalDate.now()
+        val date = MonthDay.from(day)
+        return date.atYear(today.year).let { if (it.isBefore(today)) date.atYear(today.year + 1) else it }
+    }
+
+    /** Whether someone whose birthday is on [day] can be born in [year]: not before 1900, nor in days to come. */
+    fun canBeBorn(day: LocalDate, year: Int): Boolean =
+        year in 1900..LocalDate.now().year && MonthDay.from(day).let { it.isValidYear(year) && !it.atYear(year).isAfter(LocalDate.now()) }
 
     /**
      * Saves appointments taken over from the phone's calendars, each with the name of its calendar.
@@ -587,6 +718,15 @@ object Store {
         Glance.refresh(ctx)
         CalendarWatch.start(ctx)
         return saved
+    }
+
+    /**
+     * "Undo" of [saveAll]: what was new goes. A birthday that was there [before] is as it was; or it stays, when
+     * something else was changed meanwhile, so nobody knows any more how it was.
+     */
+    fun takeBack(ctx: Context, entries: List<Entry>, before: Collection<Long>) {
+        for (e in entries) if (e.id in before) Prefs.takeBefore(ctx, e.id)?.let { restore(ctx, e, it) }
+        removeAll(ctx, entries.filter { it.id !in before })
     }
 
     fun remove(ctx: Context, e: Entry) = removeAll(ctx, listOf(e))
@@ -667,10 +807,10 @@ object Store {
         val past = db.all().filter { Plan.isPast(it, now, zone) }
         if (past.isEmpty()) return 0
         val since = Prefs.remindersSince(ctx, now)
-        val leads = Prefs.leads(ctx)
+        val reminding = Prefs.reminding(ctx)
         // A reminder that came due while the phone was off was never seen: it is shown now, and stays a while.
-        val (late, over) = past.partition { Plan.missed(it, now, leads, zone, since) != null }
-        for (e in late) Scheduler.ring(ctx, e.id, Plan.missed(e, now, leads, zone, since)!!, now)
+        val (late, over) = past.partition { Plan.missed(it, now, reminding, zone, since) != null }
+        for (e in late) Scheduler.ring(ctx, e.id, Plan.missed(e, now, reminding, zone, since)!!, now)
         for (e in over) {
             Scheduler.cancel(ctx, e.id)
             db.delete(e.id)
@@ -708,13 +848,30 @@ object Store {
     fun changeBySpeech(ctx: Context, old: Entry, said: String): Changed? {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
+        birthSaid(old, said)?.let { year ->
+            Prefs.rememberBefore(ctx, old)
+            return Changed(setBorn(ctx, old, year), noteOnly = false, added = null)
+        }
         val cur = current(old)
         val ai = askAi(ctx) { key, model -> AiParser.change(key, model, cur, old.note, said, now, zone) }?.changed
         val change = ai ?: SpokenChange.read(said, cur, now, english = !Lang.isGerman(ctx)) ?: return null
-        return apply(ctx, old, cur, change, said)
+        return apply(ctx, old, cur, change, said, now)
     }
 
-    private fun apply(ctx: Context, old: Entry, cur: Parsed, r: SpokenChange.Result, said: String): Changed? {
+    /**
+     * The year of birth when [said] is about that of the birthday [e] and nothing else: "Geburtsjahr 1946", "ist
+     * 1946 geboren", "1946", "wird 80". Null when it is not, or says what is known already.
+     */
+    fun birthSaid(e: Entry, said: String): Int? {
+        if (!Plan.hasAge(e)) return null
+        val birth = Yearly.birthOnly(said, e.title) ?: return null
+        val zone = ZoneId.systemDefault()
+        val day = java.time.Instant.ofEpochMilli(e.start!!).atZone(zone).toLocalDate()
+        val year = birth.year ?: (nextDate(day).year - birth.turns!!)
+        return year.takeIf { canBeBorn(day, it) && it != Plan.birthYear(e, zone) }
+    }
+
+    private fun apply(ctx: Context, old: Entry, cur: Parsed, r: SpokenChange.Result, said: String, now: LocalDateTime): Changed? {
         val zone = ZoneId.systemDefault()
         fun ms(t: LocalDateTime?) = t?.atZone(zone)?.toInstant()?.toEpochMilli()
         val note = when {
@@ -748,11 +905,15 @@ object Store {
             // Another name or other reminders: a series keeps its first date.
             old.copy(title = p.title.trim(), raw = old.raw + " → " + said, note = note, remind = p.remind)
         } else {
+            // On another day a birthday keeps the year of birth, unless one was said ("3. März 1946").
+            val day = p.start?.toLocalDate()?.takeIf { Plan.hasAge(old) && p.repeat == cur.repeat }
+            val born = day?.let { d -> d.year.takeIf { d.isBefore(now.toLocalDate()) } ?: Plan.birthYear(old, zone) }
             old.copy(
                 kind = p.kind,
                 title = p.title.trim(),
                 raw = old.raw + " → " + said,
-                start = ms(p.start),
+                start = ms(if (day != null) firstBirthday(day, born).atTime(p.start.toLocalTime()) else p.start),
+                born = if (day != null) born ?: 0 else null,
                 end = ms(p.end),
                 allDay = p.allDay,
                 repeat = p.repeat.takeIf { p.start != null },
@@ -780,7 +941,11 @@ object Store {
         ctx: Context, old: Entry, title: String, day: LocalDate?, time: LocalTime?, note: String? = old.note,
         repeat: Repeat? = old.repeat, remind: List<Int>? = old.remind, until: Until? = null,
     ): Entry {
-        var target = old.copy(title = title.trim().ifEmpty { old.title }, note = note?.trim()?.takeIf { it.isNotEmpty() })
+        var target = old.copy(
+            title = title.trim().ifEmpty { old.title }, note = note?.trim()?.takeIf { it.isNotEmpty() },
+            // Known so far from the day the series begins with, which may change now.
+            born = old.born ?: Plan.birthYear(old, ZoneId.systemDefault()),
+        )
         if (day != null) {
             val zone = ZoneId.systemDefault()
             // A reminder needs a time to ring at.
@@ -828,14 +993,20 @@ object Store {
 
     /**
      * [p] as a birthday, as said or typed in the birthdays tab: its day every year, all day long, with a
-     * title that names the day ("Ronny" becomes "Geburtstag Ronny"). Null without a day or without whose.
+     * title that names the day ("Ronny" becomes "Geburtstag Ronny"), and from the day of birth on when its
+     * year is known, also as "Jahrgang 1944" or "wird 80". Null without a day or without whose.
      */
     fun asBirthday(ctx: Context, p: Parsed): Parsed? {
         val day = p.start?.toLocalDate() ?: return null
-        val name = Yearly.whose(Yearly.tidy(p.title).trim(' ', ',', '.', ':', ';', '-'))
+        val today = LocalDate.now()
+        val said = Yearly.birth(p.title)?.takeIf { (it.year ?: 0) <= today.year }
+        val name = Yearly.whose(Yearly.tidy(said?.rest ?: p.title).trim(' ', ',', '.', ':', ';', '-'))
         // Only a day was said: the rules call it "Termin", which says nothing about whose it is.
         if (name.isEmpty() || name.lowercase() in PLACEHOLDER_TITLES) return null
-        return Parsed(Kind.APPOINTMENT, birthdayTitle(ctx, name), day.atStartOfDay(), null, true, Repeat(RepeatUnit.YEAR, 1))
+        // A day in the past was said with its year. The age is the one reached the next time.
+        val born = p.born ?: day.year.takeIf { day.isBefore(today) } ?: said?.let { it.year ?: nextDate(day).year - it.turns!! }
+        val first = if (born != null && born > 0) MonthDay.from(day).atYear(born) else day
+        return Parsed(Kind.APPOINTMENT, birthdayTitle(ctx, name), first.atStartOfDay(), null, true, Repeat(RepeatUnit.YEAR, 1), p.remind, born)
     }
 
     // What the rules call an entry with nothing but its day and time ("14. Februar").
@@ -847,11 +1018,61 @@ object Store {
 
     /** Birthdays said in the birthdays tab, one or several ("Ronny 14. Februar und Mia 3. März"); empty when no day or no name was understood. */
     fun saveBirthdays(ctx: Context, said: String): List<Entry> =
-        saveAll(ctx, sortAll(ctx, said).mapNotNull { asBirthday(ctx, it) }.map { New(it, said) })
+        saveAll(ctx, withYearsSaid(ctx, sortAll(ctx, said), said) { true }.mapNotNull { asBirthday(ctx, it) }.map { New(it, said) })
+
+    /**
+     * [found] by the AI, which looks ahead, with the years of birth the built-in rules read in the same [text]:
+     * for the birthdays among them ([birthday]) on the same day and month.
+     */
+    private fun withYearsSaid(ctx: Context, found: List<Parsed>, text: String, birthday: (Parsed) -> Boolean): List<Parsed> {
+        val today = LocalDate.now()
+        val missing = found.filter { it.start != null && it.allDay && !it.start.toLocalDate().isBefore(today) && birthday(it) }
+        if (missing.isEmpty()) return found
+        val days = readAllByRules(ctx, text).mapNotNull { it.start?.toLocalDate() }.filter { it.isBefore(today) }
+        return found.map { p -> if (p in missing) days.find { MonthDay.from(it) == MonthDay.from(p.start) }?.let { p.copy(start = it.atStartOfDay()) } ?: p else p }
+    }
+
+    /** The birthday [e] with its year of birth, or without one again. Its day, the calendar and the reminders stay as they are. */
+    fun setBorn(ctx: Context, e: Entry, year: Int?): Entry {
+        Db(ctx).setBorn(e.id, year ?: 0)
+        Glance.refresh(ctx)
+        return e.copy(born = year ?: 0)
+    }
+
+    /**
+     * A birthday changed by hand: whose it is, the day and month of [day] (its year does not matter), the year of
+     * birth ([born], null when it is not known), its note and when it reminds; one that rings at a time, at [time].
+     */
+    fun editBirthday(
+        ctx: Context, old: Entry, title: String, day: LocalDate, born: Int?, note: String? = old.note, remind: List<Int>? = old.remind, time: LocalTime? = null,
+    ): Entry {
+        val name = title.trim().ifEmpty { old.title }
+        val first = java.time.Instant.ofEpochMilli(old.start!!).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        val at = if (old.allDay) LocalTime.MIDNIGHT else time ?: first.toLocalTime()
+        val begins = firstBirthday(day, born)
+        // The same day: the series stays, and with it what is in the phone's calendar. (Not one on 29 February that would only begin in a year to come.)
+        val same = MonthDay.from(first) == MonthDay.from(day) && first.toLocalTime() == at && (MonthDay.from(day) != LEAP_DAY || !first.toLocalDate().isAfter(LocalDate.now()))
+        val target = old.copy(
+            // It stays among the birthdays also when only the name is left. From a calendar of birthdays the names are like that.
+            title = if (Plan.isBirthday(old.copy(title = name))) name else birthdayTitle(ctx, name),
+            note = note?.trim()?.takeIf { it.isNotEmpty() }, remind = remind, born = born ?: 0,
+        )
+        return rewrite(
+            ctx, old,
+            if (same) target else target.copy(
+                start = begins.atTime(at).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), end = null,
+                created = System.currentTimeMillis(), done = false, snooze = null, without = emptyList(),
+            ),
+        )
+    }
 
     /** [e], a single day, as a birthday from now on: every year, and in the birthdays tab. */
-    fun makeBirthday(ctx: Context, e: Entry): Entry =
-        edit(ctx, e, birthdayTitle(ctx, Yearly.tidy(e.title)), null, null, e.note, Repeat(RepeatUnit.YEAR, 1))
+    fun makeBirthday(ctx: Context, e: Entry): Entry {
+        // "Oma wird 80": whose it is, and the year of birth with it.
+        val said = Yearly.birth(e.title)?.let { asBirthday(ctx, current(e)) }
+        val day = java.time.Instant.ofEpochMilli(e.start!!).atZone(ZoneId.systemDefault()).toLocalDate()
+        return editBirthday(ctx, e.copy(repeat = Repeat(RepeatUnit.YEAR, 1), end = null), said?.title ?: birthdayTitle(ctx, Yearly.tidy(e.title)), day, said?.born)
+    }
 
     /** A note said as one (the notes widget): the words as they are, no day or time read into them. */
     fun saveNote(ctx: Context, said: String): Entry? {
@@ -1207,6 +1428,7 @@ object EntryJson {
         e.reminded?.let { put("reminded", it) }
         e.calendarState?.let { put("calendarState", it) }
         if (e.without.isNotEmpty()) put("without", e.without.joinToString(","))
+        e.born?.let { put("born", it) }
     }.toString()
 
     fun read(json: String): Entry? = try {
@@ -1238,6 +1460,7 @@ object EntryJson {
             reminded = long("reminded"),
             calendarState = if (o.has("calendarState")) o.getString("calendarState") else null,
             without = if (o.has("without")) Db.readDays(o.getString("without")) else emptyList(),
+            born = if (o.has("born")) o.getInt("born") else null,
         )
     } catch (e: Exception) {
         null

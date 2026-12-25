@@ -12,12 +12,12 @@
     <string name="widget_app_settings">App settings</string>
     <string name="widget_manual">Long-press an empty spot on the home screen, choose “Widgets”, look for “Merks” and add “%1$s”.</string>
     <string name="empty_title">Nothing noted yet</string>
-    <string name="empty_text">Tap “Speak” and just say what you want to remember – for example “Tomorrow at 10 dentist”. Or take a photo of an appointment card or a letter.</string>
+    <string name="empty_text">Tap “Speak” and just say what you want to remember, for example “Tomorrow at 10 dentist”. Or take a photo of an appointment card or a letter.</string>
     <string name="empty_import">Import appointments from your calendar</string>
 
-    <string name="listening">Listening …</string>
+    <string name="listening">Listening&#160;…</string>
     <string name="stop">Done speaking</string>
-    <string name="working">One moment …</string>
+    <string name="working">One moment&#160;…</string>
     <string name="retry">Speak again</string>
     <string name="done">Done</string>
     <string name="undo">Undo</string>
@@ -33,6 +33,7 @@
     <string name="left_out_label">Cancelled this once</string>
     <string name="edit_voice">Change by voice</string>
     <string name="edit_hint">What changes for “%1$s”? E.g. “Friday at 10”, “Call it window cleaning” or “Note: bring a bucket”</string>
+    <string name="edit_hint_birthday">What changes for “%1$s”? E.g. “born in 1956”, “March 4” or “Note: likes tulips”</string>
     <string name="err_no_change">I couldn\'t make a change out of that.</string>
     <string name="said_plain">Said</string>
     <string name="read_from_photo_plain">Read from a photo</string>
@@ -53,6 +54,7 @@
     <string name="saved_appointment_local">Appointment noted (not in calendar)</string>
     <string name="saved_reminder">I\'ll remind you</string>
     <string name="saved_note">Note saved</string>
+    <string name="saved_birthday">Birthday saved</string>
 
     <string name="err_nothing">I didn\'t catch that.</string>
     <string name="err_silence">I didn\'t hear anything.</string>
@@ -73,6 +75,7 @@
     <string name="kind_appointment">Appointment</string>
     <string name="kind_reminder">Reminder</string>
     <string name="kind_note">Note</string>
+    <string name="kind_birthday">Birthday</string>
     <string name="said">Said: “%1$s”</string>
     <string name="note_add">Add a note by voice</string>
     <string name="note_add_short">Add note</string>
@@ -82,12 +85,20 @@
     <string name="note_attach_title">Which one does it go with?</string>
     <string name="note_attached">Noted with “%1$s”</string>
     <string name="edit_note_field">Note, e.g. what to bring</string>
+    <string name="edit_note_field_short">Note</string>
+    <string name="edit_note_field_birthday">Note, e.g. a present</string>
     <string name="close">Close</string>
     <string name="edit_write">Edit by typing</string>
     <string name="edit_title">Edit entry</string>
+    <string name="edit_birthday_title">Edit birthday</string>
     <string name="edit_text">Text</string>
+    <string name="edit_birthday_name">Name</string>
     <string name="edit_when">When</string>
     <string name="edit_date">Day</string>
+    <string name="edit_born">Year of birth</string>
+    <string name="edit_born_none">Not entered yet</string>
+    <string name="edit_born_hint">With it, Merks always shows how old someone turns.</string>
+    <string name="edit_as_appointment">Edit like an appointment</string>
     <string name="edit_time">Time</string>
     <string name="edit_no_date">No day</string>
     <string name="edit_no_time">No time (all day)</string>
@@ -95,7 +106,7 @@
     <string name="edit_end">Ends</string>
     <string name="edit_no_end">No end set</string>
     <string name="edit_one_day">Only this day</string>
-    <string name="edit_end_change">Change …</string>
+    <string name="edit_end_change">Change&#160;…</string>
     <string name="edit_remind">Reminder</string>
     <string name="edit_remind_default">As in the settings: %1$s</string>
     <string name="edit_remind_as_set">As in the settings</string>
@@ -103,7 +114,7 @@
     <string name="edit_save">Save</string>
     <string name="edit_empty">Please enter a text.</string>
     <string name="edit_repeat">Repeat</string>
-    <string name="edit_repeat_end">Set an end …</string>
+    <string name="edit_repeat_end">Set an end&#160;…</string>
     <string name="repeat_never">Never</string>
     <string name="edit_series_day">The day you choose is the next date; the series goes on from there.</string>
     <string name="edit_note_hint">With a day, the note becomes an appointment.</string>
@@ -119,8 +130,8 @@
     <string name="channel_confirm">Confirmations</string>
     <string name="update_text">Version %1$s is available.</string>
     <string name="update_get">Update now</string>
-    <string name="update_downloading">Downloading version %1$s …</string>
-    <string name="update_downloading_percent">Downloading version %1$s … %2$d %%</string>
+    <string name="update_downloading">Downloading version %1$s&#160;…</string>
+    <string name="update_downloading_percent">Downloading version %1$s&#160;… %2$d %%</string>
     <string name="update_installing">The phone now asks whether to update Merks. Tap “Update” there.</string>
     <string name="update_download_failed">The download did not work. Check your internet connection, or get the file with the browser.</string>
     <string name="update_get_browser">Download with the browser</string>
@@ -129,14 +140,14 @@
     <string name="update_allow_go">Continue</string>
     <string name="update_not_allowed">Without that permission, Merks cannot install the update itself.</string>
     <string name="update_installed">Installed: version %1$s</string>
-    <string name="update_checking">Checking …</string>
+    <string name="update_checking">Checking&#160;…</string>
     <string name="update_none">You have the latest version (%1$s).</string>
     <string name="update_failed">The check did not work. Check your internet connection.</string>
 
     <string name="settings_compact">Small display while speaking</string>
     <string name="settings_pause">Pauses while speaking</string>
     <string name="settings_pause_hint">How long Merks waits for you to go on after a pause, before it saves. All the way left it is off: Merks then listens until you tap “Done speaking”.</string>
-    <string name="pause_off">Off – until I tap “Done speaking”</string>
+    <string name="pause_off">Off: until I tap “Done speaking”</string>
     <string name="pause_off_short">Off</string>
     <string name="pause_seconds_short">%1$s s</string>
     <plurals name="pause_seconds">
@@ -164,10 +175,10 @@
     <string name="settings_model_title">Model</string>
     <string name="settings_model_label">Leave empty for the default. Key and model are checked as soon as you leave a field.</string>
     <string name="settings_model_hint" translatable="false">claude-haiku-5-5</string>
-    <string name="ai_model_reset">Invalid entry (“%1$s”) – reset to Haiku 5.5.</string>
+    <string name="ai_model_reset">Invalid entry (“%1$s”), reset to Haiku 5.5.</string>
     <string name="ai_default_gone">Anthropic no longer offers the default model Haiku 5.5. Please enter another model.</string>
     <string name="ai_model_adjusted">Took “%1$s” as “%2$s”.</string>
-    <string name="ai_checking">Checking …</string>
+    <string name="ai_checking">Checking&#160;…</string>
     <string name="ai_model_valid">✓ Model “%1$s” works with your key.</string>
     <string name="ai_key_invalid">Anthropic does not accept this key. Please check it.</string>
     <string name="ai_model_unchecked">Couldn\'t check right now (no internet?). “%1$s” stays as entered.</string>
@@ -177,7 +188,7 @@
     <string name="ai_status_ok">Last AI request (%1$s): worked.</string>
     <string name="ai_status_failed">Last AI request (%1$s): failed, the built-in rules stepped in.</string>
     <string name="ai_test_no_key">Please enter a key first to test.</string>
-    <string name="ai_test_running">Testing …</string>
+    <string name="ai_test_running">Testing&#160;…</string>
     <string name="ai_test_ok">Works with %1$s.\nExample “%2$s” understood as: %3$s, %4$s</string>
     <string name="ai_test_sample">Tomorrow at 10 dentist</string>
     <string name="ai_test_failed">Test failed:\n%1$s</string>
@@ -262,7 +273,7 @@
     <string name="file_short">File</string>
     <string name="file_widget_description">One tap, then pick a picture, PDF or calendar file to read</string>
     <string name="widget_pick_file">A big button: one tap, then pick a picture or a file</string>
-    <string name="photo_reading">Reading the photo …</string>
+    <string name="photo_reading">Reading the photo&#160;…</string>
     <string name="photo_reading_ai">The AI is reading it.</string>
     <string name="photo_what">What</string>
     <string name="photo_default_title">Appointment</string>
@@ -344,6 +355,9 @@
     <string name="show_others_failed">This phone does not allow a calendar of Merks\'s own.</string>
     <string name="settings_leads">Remind me of appointments</string>
     <string name="settings_leads_hint">All-day appointments notify you at 8 in the morning.</string>
+    <string name="settings_birthday_leads">Remind me of birthdays</string>
+    <string name="settings_birthday_leads_hint">For everything on the “Birthdays” tab, whatever is set for appointments.</string>
+    <string name="settings_birthday_time">Time of day for birthdays</string>
     <string name="lead_week">1 week before</string>
     <string name="lead_day">1 day before</string>
     <string name="lead_eve">the evening before at 6 pm</string>
@@ -353,6 +367,7 @@
     <string name="lead_min_15">15 minutes before</string>
     <string name="lead_start">when it starts</string>
     <string name="lead_90">1½ hours before</string>
+    <string name="lead_same_day">on the day itself</string>
     <plurals name="lead_minutes">
         <item quantity="one">%1$d minute before</item>
         <item quantity="other">%1$d minutes before</item>
@@ -383,7 +398,7 @@
     <string name="calendar_permission_needed">Without access to the calendar, appointments stay in Merks only.</string>
     <string name="settings_import">Import appointments</string>
     <string name="settings_import_hint">From Google Calendar and other calendars on the phone, with birthdays and series. Can be done again later, without duplicates.</string>
-    <string name="import_reading">Reading the calendars …</string>
+    <string name="import_reading">Reading the calendars&#160;…</string>
     <string name="import_choose">Which calendars?</string>
     <string name="import_go">Import</string>
     <plurals name="import_calendar_count">
@@ -440,8 +455,8 @@
     <string name="photo_title_file">Appointment from a file</string>
     <string name="photo_title_text">Appointment from a text</string>
     <string name="photo_title_birthdays">List of birthdays</string>
-    <string name="photo_reading_file">Reading the file …</string>
-    <string name="photo_reading_text">Reading the text …</string>
+    <string name="photo_reading_file">Reading the file&#160;…</string>
+    <string name="photo_reading_text">Reading the text&#160;…</string>
     <string name="photo_pick_other">Choose another file</string>
     <string name="photo_tip_file">Tip: a sharp, straight photo of the letter itself reads best. A calendar file (.ics) is taken over exactly.</string>
     <string name="photo_text_title_file">Text read</string>
@@ -561,7 +576,7 @@
     <string name="countdown_hours_minutes">in %1$d hr %2$d min</string>
     <string name="photo_other_dates">Other dates, not marked</string>
     <string name="photo_title_screen">From the screen</string>
-    <string name="photo_reading_screen">Reading the screen …</string>
+    <string name="photo_reading_screen">Reading the screen&#160;…</string>
     <string name="photo_tip_screen">Merks reads what was on the screen when you pressed. If the appointment was not all there, scroll to it and press and hold the bar again.</string>
     <string name="photo_text_title_screen">Text on the screen</string>
     <string name="photo_copy">Copy</string>
@@ -616,7 +631,15 @@
     <!-- Adding in the notes and birthdays tabs, making a birthday of an entry -->
     <string name="birthday_of">%1$s’s birthday</string>
     <string name="turning">turns %1$d</string>
-    <string name="birthday_new_hint">Say whose birthday it is and when, e.g. “Ronny on February 14”</string>
+    <string name="birthday_turns_on">Turns %1$d on %2$s.</string>
+    <string name="birthday_turns_today">Turns %1$d today.</string>
+    <string name="born_example">e.g. 1956</string>
+    <string name="born_bad">Four digits, please, e.g. 1956.</string>
+    <string name="born_ahead">That is still to come.</string>
+    <string name="born_no_leap">There was no February 29 in %1$d.</string>
+    <string name="born_remove">Leave out</string>
+    <string name="born_add">Add year of birth</string>
+    <string name="birthday_new_hint">Say whose birthday it is and when, e.g. “Ronny on February 14, 1985”</string>
     <string name="birthday_not_understood">Whose birthday, and when?</string>
     <string name="answer_found">In Merks:</string>
     <string name="answer_none">There is nothing about that in Merks.</string>
@@ -635,7 +658,8 @@
     <string name="write_note_example">e.g. Buy bread and milk</string>
     <string name="write_birthday_title">New birthday</string>
     <string name="write_birthday_what">Whose birthday, and when?</string>
-    <string name="write_birthday_example">e.g. Ronny February 14</string>
+    <string name="write_birthday_what_short">Who, and when?</string>
+    <string name="write_birthday_example">e.g. Ronny February 14, 1985</string>
     <string name="write_birthday_needs_day">A birthday needs its day: write it in or tap “Day”.</string>
     <string name="write_birthday_every_year">Comes back every year and shows with what is coming up a week before.</string>
     <string name="write_birthday_who">Whose birthday is it? Write the name in.</string>

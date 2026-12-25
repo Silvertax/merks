@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.View
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -30,7 +31,7 @@ enum class Mascot(private val art: MascotArt) {
 
     enum class Face { IDLE, BLINK, HAPPY }
 
-    private val bitmaps = HashMap<Face, Bitmap>()
+    private val bitmaps = ConcurrentHashMap<Face, Bitmap>()
 
     /** One face as a picture of [SIZE] x [SIZE] pixels, made once. */
     fun bitmap(face: Face): Bitmap = bitmaps.getOrPut(face) {
@@ -46,7 +47,7 @@ enum class Mascot(private val art: MascotArt) {
         }
     }
 
-    private val framed = HashMap<Int, Bitmap>()
+    private val framed = ConcurrentHashMap<Int, Bitmap>()
 
     /**
      * The mascot as a widget picture of [px] x [px] screen pixels, the mascot taking up about [fill] of it

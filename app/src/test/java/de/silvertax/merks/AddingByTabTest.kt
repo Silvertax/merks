@@ -143,7 +143,7 @@ class AddingByTabTest {
 
     @Test fun aNameAndADaySaidAmongTheBirthdaysIsABirthday() {
         val record = recordBirthday()
-        assertEquals("Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar“", detail(record))
+        assertEquals("Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar 1985“", detail(record))
         say("Ronny 14. Februar")
         waitFor { Db(app).all().isNotEmpty() }
         val e = Db(app).all().single()
@@ -173,7 +173,7 @@ class AddingByTabTest {
         say("Ronny")
         // Read first ("Einen Moment …"), then asked again.
         waitFor { status(record) == "Wessen Geburtstag, und wann?" }
-        assertEquals("Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar“", detail(record))
+        assertEquals("Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar 1985“", detail(record))
         assertTrue(Db(app).all().isEmpty())
     }
 

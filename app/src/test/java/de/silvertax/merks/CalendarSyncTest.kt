@@ -30,7 +30,8 @@ import java.time.ZoneOffset
 class CalendarSyncTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val zone = ZoneId.systemDefault()
-    private val day = LocalDate.now().plusDays(5)
+    // Early in a month: its fifth Wednesday or its 31st is kept as the last one, which some tests are not about.
+    private val day = generateSequence(LocalDate.now().plusDays(5)) { it.plusDays(1) }.first { it.dayOfMonth <= 22 }
     private lateinit var phone: PhoneCalendar
     private fun ms(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
     private fun utc(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()

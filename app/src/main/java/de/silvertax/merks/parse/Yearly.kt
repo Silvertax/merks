@@ -73,6 +73,60 @@ object Yearly {
     /** The name alone, from a sentence that says someone has birthday then; else [title] as it is. */
     fun whose(title: String): String = whose.firstNotNullOfOrNull { it.find(title.trim())?.groupValues?.get(1) }?.trim() ?: title
 
+    /**
+     * What a text says about a birth beside the day of it: the [year] ("Jahrgang 1944", "ist 1950 geboren"), or
+     * the age reached on the day ([turns], "wird 80"). [rest] is the text without it.
+     */
+    class Birth(val year: Int?, val turns: Int?, val rest: String)
+
+    private const val YEAR = "((?:19|20)\\d{2})(?!\\d)"
+
+    private val birthYears = listOf(
+        "(?:(?:und|er|sie)\\s+)*(?:(?:ist|wurde|war)\\s+)?(?:im\\s+jahre?\\s+)?$YEAR\\s+geboren(?!\\p{L})",
+        "(?:(?:und|er|sie)\\s+)*(?:(?:ist|wurde|war)\\s+)?geboren\\s+(?:im\\s+jahre?\\s+|in\\s+)?$YEAR",
+        "(?:(?:und|er|sie|das|ist|war)\\s+)*(?:geburtsjahr|jahrgang)\\s*(?:(?:ist|war|:)\\s*)?$YEAR",
+        "(?:(?:and|he|she)\\s+)*(?:(?:is|was)\\s+)?born\\s+(?:in\\s+)?(?:the\\s+year\\s+)?$YEAR",
+        "(?:(?:and|the|his|her)\\s+)*(?:year\\s+of\\s+birth|birth\\s+year)\\s*(?:(?:is|was|:)\\s*)?$YEAR",
+        // As on a list: "Ronny (1985)", "Ronny *1985".
+        "[(*]+\\s*$YEAR\\s*\\)?",
+    ).map { Regex("(?<![\\p{L}\\d])$it", RegexOption.IGNORE_CASE) }
+
+    // With nothing after it that the number could count: "wird 50 Kilometer laufen" is no age.
+    private val ages = listOf(
+        "(?:(?:und|er|sie)\\s+)*wird\\s+(?:(?:dann|da|schon|(?:dieses|nächstes)\\s+jahr)\\s+)*(\\d{1,3})(?:\\s+jahre?(?:\\s+alt)?)?",
+        "(?:(?:and|he|she)\\s+)*(?:turns|(?:is\\s+)?turning|will\\s+(?:be|turn))\\s+(\\d{1,3})(?:\\s+years?(?:\\s+old)?)?",
+    ).map { Regex("(?<![\\p{L}\\d])$it(?=\\s*(?:$|[,;.!]|(?:und|and)\\s))", RegexOption.IGNORE_CASE) }
+
+    /** What [text] says about a birth, or null when it says nothing. */
+    fun birth(text: String): Birth? {
+        val year = birthYears.firstNotNullOfOrNull { it.find(text) }
+        val age = if (year == null) ages.firstNotNullOfOrNull { it.find(text) } else null
+        val m = year ?: age ?: return null
+        val rest = text.removeRange(m.range).replace(Regex("\\s+"), " ").trim(' ', ',', ';', ':', '.', '-')
+            .replace(Regex("[\\s,]+(?:und|and)$", RegexOption.IGNORE_CASE), "")
+        val n = m.groupValues[1].toInt()
+        return if (year != null) Birth(n, null, rest) else if (n in 1..130) Birth(null, n, rest) else null
+    }
+
+    private val yearAlone = Regex("^(?:(?:das|im|in|es|ist|war|the|it|is|was|jahre?|year)\\s+)*$YEAR$", RegexOption.IGNORE_CASE)
+
+    /**
+     * What [said] about a birthday that is there already says about its year, and only about that: "Geburtsjahr
+     * 1946", "Oma ist 1946 geboren", "wird 80", or the year alone. Null when it is about something else, too.
+     */
+    fun birthOnly(said: String, title: String): Birth? {
+        val text = said.trim().trimEnd('.', '!', '?', ' ')
+        yearAlone.find(text)?.let { return Birth(it.groupValues[1].toInt(), null, "") }
+        val birth = birth(text) ?: return null
+        // Whose it is may be said along: a word of the title, or one that only points at it.
+        val known = person(title) + fillers + setOf("er", "sie", "es", "he", "she", "bitte", "please", "also", "so")
+        return birth.takeIf { b -> words(b.rest).all { it in known || it.removeSuffix("s") in known } }
+    }
+
+    /** Whose day [title] is about, for telling whether two titles mean the same: "Omas Geburtstag" and "Geburtstag Oma" are both "oma". */
+    fun person(title: String): Set<String> =
+        words(title).filter { it !in days && it !in fillers }.map { if (it.length > 2) it.removeSuffix("s") else it }.toSet()
+
     /** Whether [title] names such a day itself, so the entry repeats yearly. */
     fun isDay(title: String): Boolean {
         if (title.any { it.isDigit() }) return false

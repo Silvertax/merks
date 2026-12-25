@@ -307,8 +307,7 @@ class ScreenshotRender {
             (161 to 110) to "9_next_2x1_tall",
             (161 to 180) to "9_next_2x2",
         )) {
-            val look = NextWidget.lookFor(size.first.toFloat(), size.second.toFloat(), app.resources.configuration.fontScale)
-            val v = NextWidget.views(app, next, now, look).apply(app, null)
+            val v = NextWidget.views(app, next, now, size.first.toFloat(), size.second.toFloat()).apply(app, null)
             val w = (size.first * density).toInt()
             val h = (size.second * density).toInt()
             v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
@@ -638,11 +637,10 @@ class ScreenshotRender {
         }
         val next = Glance.nextUp(app)
         val now = System.currentTimeMillis()
-        val fs = app.resources.configuration.fontScale
-        place(AllInOneWidget.views(app, next, now, AllInOneWidget.lookFor(379f, 216f, fs)).apply(app, null), 16, 112, 379, 216)
+        place(AllInOneWidget.views(app, next, now, 379f, 216f).apply(app, null), 16, 112, 379, 216)
         place(SpeakWidget().views(app, ButtonWidget.shapeFor(88f, 106f)).apply(app, null), 16, 344, 88, 106)
         place(PhotoWidget().views(app, ButtonWidget.shapeFor(88f, 106f)).apply(app, null), 113, 344, 88, 106)
-        place(NextWidget.views(app, next, now, NextWidget.lookFor(185f, 106f, fs)).apply(app, null), 210, 344, 185, 106)
+        place(NextWidget.views(app, next, now, 185f, 106f).apply(app, null), 210, 344, 185, 106)
         val card = listeningNow().also { idle(400) }.window.decorView
         canvas.save()
         canvas.translate(0f, (bmp.height - card.height).toFloat())
@@ -670,8 +668,8 @@ class ScreenshotRender {
         val next = Glance.nextUp(app)
         val now = System.currentTimeMillis()
         fun button(w: ButtonWidget, label: String, x: Int, y: Int) = WidgetShot("$label ${x}x$y", x, y) { w.views(it, ButtonWidget.shapeFor(x.toFloat(), y.toFloat())) }
-        fun upNext(x: Int, y: Int) = WidgetShot("Up next ${x}x$y", x, y) { NextWidget.views(it, next, now, NextWidget.lookFor(x.toFloat(), y.toFloat())) }
-        fun all(x: Int, y: Int) = WidgetShot("All in one ${x}x$y", x, y) { AllInOneWidget.views(it, next, now, AllInOneWidget.lookFor(x.toFloat(), y.toFloat())) }
+        fun upNext(x: Int, y: Int) = WidgetShot("Up next ${x}x$y", x, y) { NextWidget.views(it, next, now, x.toFloat(), y.toFloat()) }
+        fun all(x: Int, y: Int) = WidgetShot("All in one ${x}x$y", x, y) { AllInOneWidget.views(it, next, now, x.toFloat(), y.toFloat()) }
         val rows = listOf(
             listOf(button(SpeakWidget(), "Speak", 64, 64), button(SpeakWidget(), "Speak", 78, 107), button(PhotoWidget(), "Photo", 78, 107), button(FileWidget(), "File", 78, 107), button(SpeakWidget(), "Speak", 150, 70), button(SpeakWidget(), "Speak", 150, 150), button(FileWidget(), "File", 150, 150)),
             listOf(upNext(140, 50), upNext(140, 70), upNext(140, 100), upNext(150, 210), upNext(236, 107), upNext(315, 150), upNext(315, 220)),
@@ -680,8 +678,8 @@ class ScreenshotRender {
             // Two low rows, as on many Xiaomi home screens.
             listOf(all(160, 165), all(236, 160), all(345, 170), all(394, 160)),
             listOf(
-                WidgetShot("Up next, nothing planned", 236, 107) { NextWidget.views(it, emptyList(), now, NextWidget.lookFor(236f, 107f)) },
-                WidgetShot("All in one, nothing planned", 315, 107) { AllInOneWidget.views(it, emptyList(), now, AllInOneWidget.lookFor(315f, 107f)) },
+                WidgetShot("Up next, nothing planned", 236, 107) { NextWidget.views(it, emptyList(), now, 236f, 107f) },
+                WidgetShot("All in one, nothing planned", 315, 107) { AllInOneWidget.views(it, emptyList(), now, 315f, 107f) },
                 WidgetShot("Up next in the widget list", 236, 107) { android.widget.RemoteViews(app.packageName, R.layout.widget_next_preview) },
                 WidgetShot("All in one in the widget list", 315, 214) { android.widget.RemoteViews(app.packageName, R.layout.widget_all_preview) },
             ),
@@ -748,7 +746,7 @@ class ScreenshotRender {
                 (if (dark) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
             val c = app.createConfigurationContext(config)
             fun speak(x: Int, y: Int) = WidgetShot("Speak ${x}x$y", x, y) { SpeakWidget().views(it, ButtonWidget.shapeFor(x.toFloat(), y.toFloat())) }
-            fun all(x: Int, y: Int) = WidgetShot("All in one ${x}x$y", x, y) { AllInOneWidget.views(it, next, now, AllInOneWidget.lookFor(x.toFloat(), y.toFloat())) }
+            fun all(x: Int, y: Int) = WidgetShot("All in one ${x}x$y", x, y) { AllInOneWidget.views(it, next, now, x.toFloat(), y.toFloat()) }
             listOf(
                 listOf(speak(64, 64), speak(78, 107), speak(150, 70), speak(150, 150), all(150, 80), all(394, 107)),
                 listOf(all(160, 220), all(315, 214), all(394, 214), all(345, 170)),
@@ -778,10 +776,10 @@ class ScreenshotRender {
             Prefs.setOled(app, oled)
             val what = "$accent $theme" + if (oled) " OLED" else ""
             listOf(
-                WidgetShot("All in one, $what", 315, 214) { AllInOneWidget.views(it, next, now, AllInOneWidget.lookFor(315f, 214f)) },
+                WidgetShot("All in one, $what", 315, 214) { AllInOneWidget.views(it, next, now, 315f, 214f) },
                 WidgetShot("Speak", 78, 107) { SpeakWidget().views(it, ButtonWidget.shapeFor(78f, 107f)) },
                 WidgetShot("File", 78, 107) { FileWidget().views(it, ButtonWidget.shapeFor(78f, 107f)) },
-                WidgetShot("Up next", 236, 107) { NextWidget.views(it, next, now, NextWidget.lookFor(236f, 107f)) },
+                WidgetShot("Up next", 236, 107) { NextWidget.views(it, next, now, 236f, 107f) },
             ).map { draw(app, it) }
         }
         drawSheet(drawn, false, "19_widgets_colours")

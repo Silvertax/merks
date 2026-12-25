@@ -10,12 +10,12 @@
     <string name="widget_app_settings">App-Einstellungen</string>
     <string name="widget_manual">Lange auf eine freie Stelle des Startbildschirms drücken, „Widgets“ wählen, „Merks“ suchen und „%1$s“ hinzufügen.</string>
     <string name="empty_title">Noch nichts gemerkt</string>
-    <string name="empty_text">Tippe auf „Sprechen“ und sag einfach, was du dir merken willst – zum Beispiel „Morgen um 10 Zahnarzt“. Oder fotografiere eine Terminkarte oder einen Brief.</string>
+    <string name="empty_text">Tippe auf „Sprechen“ und sag einfach, was du dir merken willst, zum Beispiel „Morgen um 10 Zahnarzt“. Oder fotografiere eine Terminkarte oder einen Brief.</string>
     <string name="empty_import">Termine aus dem Kalender übernehmen</string>
 
-    <string name="listening">Ich höre zu …</string>
+    <string name="listening">Ich höre zu&#160;…</string>
     <string name="stop">Fertig gesprochen</string>
-    <string name="working">Einen Moment …</string>
+    <string name="working">Einen Moment&#160;…</string>
     <string name="retry">Nochmal sprechen</string>
     <string name="done">Fertig</string>
     <string name="undo">Rückgängig</string>
@@ -32,6 +32,7 @@
     <string name="left_out_label">Fällt einmal aus</string>
     <string name="edit_voice">Per Sprache ändern</string>
     <string name="edit_hint">Was ändert sich bei „%1$s“? Z. B. „Freitag um 10“, „Heißt Fenster putzen“ oder „Notiz: Eimer mitnehmen“</string>
+    <string name="edit_hint_birthday">Was ändert sich bei „%1$s“? Z. B. „Geburtsjahr 1956“, „Am 4. März“ oder „Notiz: mag Tulpen“</string>
     <string name="err_no_change">Daraus konnte ich keine Änderung machen.</string>
     <string name="said_plain">Gesprochen</string>
     <string name="read_from_photo_plain">Vom Foto gelesen</string>
@@ -51,6 +52,7 @@
     <string name="saved_appointment_local">Termin gemerkt (nicht im Kalender)</string>
     <string name="saved_reminder">Ich erinnere dich</string>
     <string name="saved_note">Notiz gemerkt</string>
+    <string name="saved_birthday">Geburtstag gemerkt</string>
 
     <string name="err_nothing">Ich habe nichts verstanden.</string>
     <string name="err_silence">Ich habe nichts gehört.</string>
@@ -71,6 +73,7 @@
     <string name="kind_appointment">Termin</string>
     <string name="kind_reminder">Erinnerung</string>
     <string name="kind_note">Notiz</string>
+    <string name="kind_birthday">Geburtstag</string>
     <string name="said">Gesagt: „%1$s“</string>
     <string name="note_add">Notiz dazu sprechen</string>
     <string name="note_add_short">Notiz dazu</string>
@@ -80,12 +83,20 @@
     <string name="note_attach_title">Zu welchem gehört das?</string>
     <string name="note_attached">Bei „%1$s“ notiert</string>
     <string name="edit_note_field">Notiz, z. B. was du mitbringen musst</string>
+    <string name="edit_note_field_short">Notiz</string>
+    <string name="edit_note_field_birthday">Notiz, z. B. eine Geschenkidee</string>
     <string name="close">Schließen</string>
     <string name="edit_write">Schriftlich ändern</string>
     <string name="edit_title">Eintrag ändern</string>
+    <string name="edit_birthday_title">Geburtstag ändern</string>
     <string name="edit_text">Text</string>
+    <string name="edit_birthday_name">Name</string>
     <string name="edit_when">Wann</string>
     <string name="edit_date">Tag</string>
+    <string name="edit_born">Geburtsjahr</string>
+    <string name="edit_born_none">Noch nicht eingetragen</string>
+    <string name="edit_born_hint">Damit steht immer dabei, wie alt jemand wird.</string>
+    <string name="edit_as_appointment">Wie einen Termin bearbeiten</string>
     <string name="edit_time">Uhrzeit</string>
     <string name="edit_no_date">Kein Tag</string>
     <string name="edit_no_time">Ohne Uhrzeit (ganztägig)</string>
@@ -93,7 +104,7 @@
     <string name="edit_end">Bis</string>
     <string name="edit_no_end">Ohne Ende</string>
     <string name="edit_one_day">Nur an diesem Tag</string>
-    <string name="edit_end_change">Ändern …</string>
+    <string name="edit_end_change">Ändern&#160;…</string>
     <string name="edit_remind">Erinnern</string>
     <string name="edit_remind_default">Wie eingestellt: %1$s</string>
     <string name="edit_remind_as_set">Wie eingestellt</string>
@@ -101,7 +112,7 @@
     <string name="edit_save">Speichern</string>
     <string name="edit_empty">Bitte einen Text eingeben.</string>
     <string name="edit_repeat">Wiederholen</string>
-    <string name="edit_repeat_end">Ende festlegen …</string>
+    <string name="edit_repeat_end">Ende festlegen&#160;…</string>
     <string name="repeat_never">Nie</string>
     <string name="edit_series_day">Der gewählte Tag ist das nächste Mal, die Serie geht von dort aus weiter.</string>
     <string name="edit_note_hint">Mit einem Tag wird aus der Notiz ein Termin.</string>
@@ -117,8 +128,8 @@
     <string name="channel_confirm">Bestätigungen</string>
     <string name="update_text">Version %1$s ist verfügbar.</string>
     <string name="update_get">Jetzt aktualisieren</string>
-    <string name="update_downloading">Lade Version %1$s herunter …</string>
-    <string name="update_downloading_percent">Lade Version %1$s herunter … %2$d %%</string>
+    <string name="update_downloading">Lade Version %1$s herunter&#160;…</string>
+    <string name="update_downloading_percent">Lade Version %1$s herunter&#160;… %2$d %%</string>
     <string name="update_installing">Das Handy fragt jetzt, ob es Merks aktualisieren soll. Dort auf „Aktualisieren“ tippen.</string>
     <string name="update_download_failed">Das Herunterladen hat nicht geklappt. Prüfe die Internetverbindung oder hol die Datei mit dem Browser.</string>
     <string name="update_get_browser">Mit dem Browser herunterladen</string>
@@ -127,14 +138,14 @@
     <string name="update_allow_go">Weiter</string>
     <string name="update_not_allowed">Ohne diese Erlaubnis kann Merks das Update nicht selbst installieren.</string>
     <string name="update_installed">Installiert: Version %1$s</string>
-    <string name="update_checking">Suche …</string>
+    <string name="update_checking">Suche&#160;…</string>
     <string name="update_none">Du hast die neueste Version (%1$s).</string>
     <string name="update_failed">Die Suche hat nicht geklappt. Prüfe die Internetverbindung.</string>
 
     <string name="settings_compact">Kleine Anzeige beim Aufnehmen</string>
     <string name="settings_pause">Pausen beim Sprechen</string>
     <string name="settings_pause_hint">So lange wartet Merks nach einer Pause, ob du weitersprichst, bevor es speichert. Ganz links ist es aus: Dann hört Merks zu, bis du auf „Fertig gesprochen“ tippst.</string>
-    <string name="pause_off">Aus – bis ich auf „Fertig gesprochen“ tippe</string>
+    <string name="pause_off">Aus: bis ich auf „Fertig gesprochen“ tippe</string>
     <string name="pause_off_short">Aus</string>
     <string name="pause_seconds_short">%1$s s</string>
     <plurals name="pause_seconds">
@@ -161,10 +172,10 @@
 
     <string name="settings_model_title">Modell</string>
     <string name="settings_model_label">Leer lassen für den Standard. Schlüssel und Modell werden geprüft, sobald du ein Feld verlässt.</string>
-    <string name="ai_model_reset">Eingabe ungültig („%1$s“) – zurückgesetzt auf Haiku 5.5.</string>
+    <string name="ai_model_reset">Eingabe ungültig („%1$s“), zurückgesetzt auf Haiku 5.5.</string>
     <string name="ai_default_gone">Das Standardmodell Haiku 5.5 wird von Anthropic nicht mehr angeboten. Bitte ein anderes Modell eintragen.</string>
     <string name="ai_model_adjusted">„%1$s“ als „%2$s“ übernommen.</string>
-    <string name="ai_checking">Prüfe …</string>
+    <string name="ai_checking">Prüfe&#160;…</string>
     <string name="ai_model_valid">✓ Modell „%1$s“ funktioniert mit deinem Schlüssel.</string>
     <string name="ai_key_invalid">Der Schlüssel wird von Anthropic nicht akzeptiert. Bitte prüfen.</string>
     <string name="ai_model_unchecked">Konnte gerade nicht prüfen (kein Internet?). „%1$s“ bleibt eingetragen.</string>
@@ -174,7 +185,7 @@
     <string name="ai_status_ok">Letzte KI-Anfrage (%1$s): hat geklappt.</string>
     <string name="ai_status_failed">Letzte KI-Anfrage (%1$s): fehlgeschlagen, die festen Regeln sind eingesprungen.</string>
     <string name="ai_test_no_key">Zum Testen bitte erst einen Schlüssel eintragen.</string>
-    <string name="ai_test_running">Teste …</string>
+    <string name="ai_test_running">Teste&#160;…</string>
     <string name="ai_test_ok">Funktioniert mit %1$s.\nBeispiel „%2$s“ verstanden als: %3$s, %4$s</string>
     <string name="ai_test_sample">Morgen um 10 Zahnarzt</string>
     <string name="ai_test_failed">Test fehlgeschlagen:\n%1$s</string>
@@ -257,7 +268,7 @@
     <string name="file_short">Datei</string>
     <string name="file_widget_description">Ein Tipp, dann ein Bild, PDF oder eine Kalenderdatei auswählen und lesen lassen</string>
     <string name="widget_pick_file">Ein großer Knopf: ein Tipp, dann ein Bild oder eine Datei auswählen</string>
-    <string name="photo_reading">Ich lese das Foto …</string>
+    <string name="photo_reading">Ich lese das Foto&#160;…</string>
     <string name="photo_reading_ai">Die KI liest es gerade.</string>
     <string name="photo_what">Was</string>
     <string name="photo_default_title">Termin</string>
@@ -339,6 +350,9 @@
     <string name="show_others_failed">Das Handy erlaubt keinen eigenen Kalender für Merks.</string>
     <string name="settings_leads">Erinnern an Termine</string>
     <string name="settings_leads_hint">Ganztägige Termine melden sich um 8 Uhr morgens.</string>
+    <string name="settings_birthday_leads">Erinnern an Geburtstage</string>
+    <string name="settings_birthday_leads_hint">Für alles im Reiter „Geburtstage“, unabhängig von den Zeiten für Termine.</string>
+    <string name="settings_birthday_time">Uhrzeit bei Geburtstagen</string>
     <string name="lead_week">1 Woche vorher</string>
     <string name="lead_day">1 Tag vorher</string>
     <string name="lead_eve">am Vorabend um 18 Uhr</string>
@@ -348,6 +362,7 @@
     <string name="lead_min_15">15 Minuten vorher</string>
     <string name="lead_start">zu Beginn</string>
     <string name="lead_90">1½ Stunden vorher</string>
+    <string name="lead_same_day">am Tag selbst</string>
     <plurals name="lead_minutes">
         <item quantity="one">%1$d Minute vorher</item>
         <item quantity="other">%1$d Minuten vorher</item>
@@ -378,7 +393,7 @@
     <string name="calendar_permission_needed">Ohne Zugriff auf den Kalender bleiben die Termine nur in Merks.</string>
     <string name="settings_import">Termine übernehmen</string>
     <string name="settings_import_hint">Aus dem Google-Kalender und anderen Kalendern auf dem Handy, mit Geburtstagen und Serien. Geht auch später noch einmal, ohne doppelte Termine.</string>
-    <string name="import_reading">Die Kalender werden gelesen …</string>
+    <string name="import_reading">Die Kalender werden gelesen&#160;…</string>
     <string name="import_choose">Welche Kalender übernehmen?</string>
     <string name="import_go">Übernehmen</string>
     <plurals name="import_calendar_count">
@@ -432,8 +447,8 @@
     <string name="photo_title_file">Termin aus Datei</string>
     <string name="photo_title_text">Termin aus Text</string>
     <string name="photo_title_birthdays">Geburtstagsliste</string>
-    <string name="photo_reading_file">Ich lese die Datei …</string>
-    <string name="photo_reading_text">Ich lese den Text …</string>
+    <string name="photo_reading_file">Ich lese die Datei&#160;…</string>
+    <string name="photo_reading_text">Ich lese den Text&#160;…</string>
     <string name="photo_pick_other">Andere Datei wählen</string>
     <string name="photo_tip_file">Tipp: Ein scharfes, gerades Foto vom Brief selbst liest sich am besten. Eine Kalenderdatei (.ics) wird genau übernommen.</string>
     <string name="photo_text_title_file">Gelesener Text</string>
@@ -553,7 +568,7 @@
     <string name="countdown_hours_minutes">in %1$d Std. %2$d Min.</string>
     <string name="photo_other_dates">Sonstiges, nicht markiert</string>
     <string name="photo_title_screen">Termin vom Bildschirm</string>
-    <string name="photo_reading_screen">Ich lese den Bildschirm …</string>
+    <string name="photo_reading_screen">Ich lese den Bildschirm&#160;…</string>
     <string name="photo_tip_screen">Merks liest, was beim Drücken auf dem Bildschirm stand. War der Termin nicht ganz zu sehen, scrolle hin und drücke noch einmal lange auf die Leiste.</string>
     <string name="photo_text_title_screen">Text auf dem Bildschirm</string>
     <string name="photo_copy">Kopieren</string>
@@ -608,7 +623,15 @@
     <!-- Adding in the notes and birthdays tabs, making a birthday of an entry -->
     <string name="birthday_of">Geburtstag %1$s</string>
     <string name="turning">wird %1$d</string>
-    <string name="birthday_new_hint">Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar“</string>
+    <string name="birthday_turns_on">Wird %1$d am %2$s.</string>
+    <string name="birthday_turns_today">Wird heute %1$d.</string>
+    <string name="born_example">z. B. 1956</string>
+    <string name="born_bad">Bitte vier Ziffern, z. B. 1956.</string>
+    <string name="born_ahead">Das liegt noch in der Zukunft.</string>
+    <string name="born_no_leap">%1$d gab es keinen 29. Februar.</string>
+    <string name="born_remove">Weglassen</string>
+    <string name="born_add">Geburtsjahr eintragen</string>
+    <string name="birthday_new_hint">Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar 1985“</string>
     <string name="birthday_not_understood">Wessen Geburtstag, und wann?</string>
     <string name="answer_found">Das steht in Merks:</string>
     <string name="answer_none">Dazu steht nichts in Merks.</string>
@@ -627,7 +650,8 @@
     <string name="write_note_example">z. B. Brot und Milch kaufen</string>
     <string name="write_birthday_title">Neuer Geburtstag</string>
     <string name="write_birthday_what">Wer hat wann Geburtstag?</string>
-    <string name="write_birthday_example">z. B. Ronny 14. Februar</string>
+    <string name="write_birthday_what_short">Wer und wann?</string>
+    <string name="write_birthday_example">z. B. Ronny 14. Februar 1985</string>
     <string name="write_birthday_needs_day">Ein Geburtstag braucht seinen Tag: schreib ihn dazu oder tippe auf „Tag“.</string>
     <string name="write_birthday_every_year">Kommt jedes Jahr wieder und steht eine Woche vorher bei den Terminen.</string>
     <string name="write_birthday_who">Wessen Geburtstag ist es? Schreib den Namen dazu.</string>

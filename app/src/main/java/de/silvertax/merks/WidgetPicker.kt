@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -42,7 +43,9 @@ class WidgetPicker(private val activity: AppCompatActivity) {
         )
         val tones = Appearance.tones(a)
         // Cards to tap, each with its picture, name and what it does: a list of long lines read like a text.
-        val pad = (24 * a.resources.displayMetrics.density).toInt()
+        // With a large display size or in large print what it does gets the whole width of the card.
+        val short = a.resources.configuration.let { it.screenWidthDp / it.fontScale } < 350
+        val pad = ((if (short) 16 else 24) * a.resources.displayMetrics.density).toInt()
         val rows = LinearLayout(a).apply {
             id = R.id.widget_choices
             orientation = LinearLayout.VERTICAL
@@ -52,6 +55,8 @@ class WidgetPicker(private val activity: AppCompatActivity) {
             setPadding(pad, pad / 6, pad, pad / 2)
             addView(TextView(a).apply {
                 setText(R.string.widget_pick_intro)
+                // In line with the title above it.
+                if (short) setPadding(pad / 2, 0, pad / 2, 0)
                 val look = android.util.TypedValue()
                 a.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
                 androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
@@ -77,7 +82,13 @@ class WidgetPicker(private val activity: AppCompatActivity) {
             }
             row.findViewById<TextView>(R.id.choice_title).text = c.name
             val text = a.getString(c.text)
-            row.findViewById<TextView>(R.id.choice_text).text = text
+            row.findViewById<TextView>(R.id.choice_text).also { v ->
+                v.text = text
+                if (short) {
+                    row.findViewById<ViewGroup>(R.id.choice_words).removeView(v)
+                    row.findViewById<ViewGroup>(R.id.choice_box).addView(v)
+                }
+            }
             row.contentDescription = a.getString(R.string.widget_pick_add, c.name, text)
             row.setOnClickListener {
                 dialog.dismiss()
@@ -85,7 +96,7 @@ class WidgetPicker(private val activity: AppCompatActivity) {
             }
             rows.addView(row)
         }
-        dialog.show()
+        dialog.open()
     }
 
     /**
@@ -129,7 +140,7 @@ class WidgetPicker(private val activity: AppCompatActivity) {
                 }
             }
         }
-        dialog.show()
+        dialog.open()
     }
 
     companion object {

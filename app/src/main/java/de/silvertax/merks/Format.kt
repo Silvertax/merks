@@ -144,6 +144,18 @@ object Format {
     fun turning(ctx: Context, e: Entry, start: Long): String? =
         Plan.turning(e, start, ZoneId.systemDefault())?.let { Lang.context(ctx).getString(R.string.turning, it) }
 
+    /** The same for its next date. */
+    fun turning(ctx: Context, e: Entry): String? =
+        Plan.currentStart(e, System.currentTimeMillis(), ZoneId.systemDefault())?.let { turning(ctx, e, it) }
+
+    /** "Wird 81 am 3. März." for someone born in [year] whose birthday is on [day] (its year does not matter); null before the first one. */
+    fun age(ctx: Context, day: LocalDate, year: Int): String? {
+        val c = Lang.context(ctx)
+        val next = Store.nextDate(day)
+        val n = (next.year - year).takeIf { it in 1..130 } ?: return null
+        return if (next == LocalDate.now()) c.getString(R.string.birthday_turns_today, n) else c.getString(R.string.birthday_turns_on, n, dayAndMonth(ctx, day))
+    }
+
     /**
      * How long until it starts, for "Up next": "in 45 Min.", "in 1 Std. 30 Min.", "in 5 Std.", "Morgen", "in 4 Tagen",
      * "Jetzt" while it is going on; for a whole day "Heute", "Morgen", "in 4 Tagen".
@@ -246,12 +258,16 @@ object Format {
         }
     }
 
-    /** One time to remind, in minutes before the start: "2 Stunden vorher", "am Vorabend um 18 Uhr", "zu Beginn". */
-    fun lead(ctx: Context, minutes: Int): String {
+    /**
+     * One time to remind, in minutes before the start: "2 Stunden vorher", "am Vorabend um 18 Uhr", "zu Beginn";
+     * of a [wholeDay], which has no hour to count back from, "am Tag selbst".
+     */
+    fun lead(ctx: Context, minutes: Int, wholeDay: Boolean = false): String {
         val c = Lang.context(ctx)
         fun some(id: Int, n: Int) = c.resources.getQuantityString(id, n, n)
         return when {
             minutes == de.silvertax.merks.parse.Ahead.EVE -> c.getString(R.string.lead_eve)
+            wholeDay && minutes < de.silvertax.merks.parse.Ahead.DAY -> c.getString(R.string.lead_same_day)
             minutes == 0 -> c.getString(R.string.lead_start)
             minutes % de.silvertax.merks.parse.Ahead.WEEK == 0 -> some(R.plurals.lead_weeks, minutes / de.silvertax.merks.parse.Ahead.WEEK)
             minutes % de.silvertax.merks.parse.Ahead.DAY == 0 -> some(R.plurals.lead_days, minutes / de.silvertax.merks.parse.Ahead.DAY)
@@ -261,12 +277,12 @@ object Format {
         }
     }
 
-    /** "Erinnert 2 Stunden vorher und am Vorabend um 18 Uhr", "Erinnert nicht"; null for as the settings say. */
-    fun leads(ctx: Context, remind: List<Int>?): String? {
+    /** "Erinnert 2 Stunden vorher, am Vorabend um 18 Uhr", "Erinnert nicht"; null for as the settings say. */
+    fun leads(ctx: Context, remind: List<Int>?, wholeDay: Boolean = false): String? {
         val c = Lang.context(ctx)
         if (remind == null) return null
         if (remind.isEmpty()) return c.getString(R.string.reminds_not)
-        return c.getString(R.string.reminds, android.text.TextUtils.join(", ", remind.map { lead(ctx, it) }))
+        return c.getString(R.string.reminds, remind.map { lead(ctx, it, wholeDay) }.distinct().joinToString(", "))
     }
 
     /** Date line for the list; [start] is the occurrence to show (the next one for a series). */
@@ -281,9 +297,28 @@ object Format {
         return if (e.repeat != null) "$text · ${repeatText(ctx, e.repeat, start)}" else text
     }
 
+    /**
+     * The date an entry is confirmed with: its first one; on a birthday the day of birth, or the next one when its
+     * year is not known, since the series may begin in a year that says nothing (see Store.saveAll).
+     */
+    private fun firstShown(e: Entry): Long? {
+        val start = e.start ?: return null
+        if (!Plan.hasAge(e)) return start
+        val zone = ZoneId.systemDefault()
+        val year = Plan.birthYear(e, zone) ?: return Plan.currentStart(e, System.currentTimeMillis(), zone)
+        return java.time.MonthDay.from(zoned(start)).atYear(year).atTime(zoned(start).toLocalTime()).atZone(zone).toInstant().toEpochMilli()
+    }
+
+    /** When it is, for the confirmation; on a birthday "14. Februar 1946 · wird 81", the weekday of a birth says nothing. */
+    fun confirmed(ctx: Context, e: Entry): String {
+        val first = firstShown(e)
+        val age = turning(ctx, e) ?: return whenText(ctx, e, first)
+        return dayOfBirth(ctx, zoned(first!!).toLocalDate()) + " · " + age
+    }
+
     /** One line for the confirmation, e.g. "13.11.26, 10:00 Uhr Zahnarzt bei Neupert". */
     fun oneLine(ctx: Context, e: Entry): String {
-        val start = e.start ?: return e.title
+        val start = firstShown(e) ?: return e.title
         val t = zoned(start)
         val date = when {
             !e.allDay -> shortDate(ctx, t) + ", " + clock(ctx, e, t)
@@ -343,10 +378,9 @@ object Format {
     /**
      * "When" beside a widget's date tile, which already shows the day: "Heute, 18:00 Uhr", "Morgen",
      * "Morgen, 10:00–11:00", "10:00–11:00 Uhr", "Ganztägig", or "bis Fr., 20. Nov." for days off that have
-     * already begun. In larger print ([tight]) shorter, "Morgen, 10:00", and in very large print ([bare])
-     * only the time.
+     * already begun. With less room ([tight]) shorter, "Morgen, 10:00".
      */
-    fun tileWhen(ctx: Context, e: Entry, start: Long, now: Long, tight: Boolean = false, bare: Boolean = false): String {
+    private fun tileWhen(ctx: Context, e: Entry, start: Long, now: Long, tight: Boolean = false): String {
         val c = Lang.context(ctx)
         val t = zoned(start)
         val days = ChronoUnit.DAYS.between(zoned(now).toLocalDate(), t.toLocalDate())
@@ -359,13 +393,44 @@ object Format {
         val end = endOf(e, t)
         val time = when {
             e.allDay -> null
-            bare -> return startClock(ctx, start)
             tight && day != null -> startClock(ctx, start)
             // With the day in front there is no room for all of it: "Uhr" goes, or the end where the hours are longer.
             day != null && end != null -> if (Lang.isGerman(ctx) || DateFormat.is24HourFormat(ctx)) clocks(ctx, e, start) else time(ctx, t)
             else -> clock(ctx, e, t)
         }
         return listOfNotNull(day, time).joinToString(", ").ifEmpty { c.getString(R.string.widget_all_day) }
+    }
+
+    /**
+     * "When" for a widget, the longest way to say it first, so it can take the first that fits:
+     * "Mo., 28. Dez., 10:00 Uhr", "28.12., 10:00 Uhr", "28.12., 10:00", "Mo 10:00". Beside the date tile
+     * ([tile]), which says the day, "Morgen, 10:00 Uhr", "Morgen, 10:00", "10:00".
+     */
+    fun whens(ctx: Context, e: Entry, start: Long, now: Long, tile: Boolean): List<String> {
+        val days = ChronoUnit.DAYS.between(zoned(now).toLocalDate(), zoned(start).toLocalDate())
+        val clock = startClock(ctx, start)
+        if (tile) {
+            if (days < 0) return listOf(compactDay(ctx, e, start, now), compactDay(ctx, e, start, now, short = true)).distinct()
+            val said = tileWhen(ctx, e, start, now)
+            // How old someone turns, where there is room for it.
+            val age = turning(ctx, e, start)?.let { if (days < 2) "$said · $it" else it.replaceFirstChar { c -> c.titlecase(Lang.locale(ctx)) } }
+            return (if (e.allDay) listOfNotNull(age, said) else listOf(said, tileWhen(ctx, e, start, now, tight = true), clock)).distinct()
+        }
+        val long = compactWhen(ctx, e, start, now)
+        val short = compactWhen(ctx, e, start, now, short = true)
+        val age = turning(ctx, e, start)?.takeIf { e.allDay }
+        if (e.allDay || begunBefore(e, start, now)) return listOfNotNull(age?.let { "$long · $it" }, age?.let { "$short · $it" }, long, short).distinct()
+        return listOfNotNull(
+            long,
+            short,
+            compactDay(ctx, e, start, now, short = true) + ", " + clock,
+            // The weekday alone says it only for the days ahead; for today the time alone does.
+            when (days) {
+                0L -> clock
+                in 1L..6L -> tileWeekday(ctx, start) + " " + clock
+                else -> null
+            },
+        ).distinct()
     }
 
     /** The time of a later entry in a widget, short: "10:00" / "10:00 AM"; nothing for all-day entries. */
@@ -442,6 +507,7 @@ object Format {
     fun savedLabel(ctx: Context, e: Entry): Int = when {
         e.kind == Kind.REMINDER -> R.string.saved_reminder
         e.kind == Kind.NOTE -> R.string.saved_note
+        Plan.hasAge(e) -> R.string.saved_birthday
         e.calendarEventId != null -> R.string.saved_appointment
         // Not in the calendar on purpose: nothing to point out.
         Prefs.ownCalendar(ctx) -> R.string.saved_appointment_own

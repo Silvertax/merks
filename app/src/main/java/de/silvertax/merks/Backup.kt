@@ -15,7 +15,7 @@ object Backup {
 
     /** The settings that go along: what was chosen on the settings screen, nothing the app keeps for itself. */
     private val SETTINGS = listOf(
-        "theme", "oled", "accent", "mixed_accents", "compact", "pause", "leads", "eve_before",
+        "theme", "oled", "accent", "mixed_accents", "compact", "pause", "leads", "eve_before", "birthday_leads", "birthday_time",
         "own_calendar", "show_to_others", "lang", "model", "next_up", "auto_updates", "mascot", "mascot_widget",
     )
 
@@ -106,8 +106,14 @@ object Backup {
         return missing.size
     }
 
-    /** What makes an entry the same one: what it is, its text and its time. */
-    private fun key(e: Entry) = listOf(e.kind, e.title.trim().lowercase(), e.start, e.repeat?.unit, e.note.orEmpty().trim().takeIf { e.start == null })
+    /**
+     * What makes an entry the same one: what it is, its text and its time; of a birthday the day and month, whatever
+     * year its series begins with.
+     */
+    private fun key(e: Entry): List<Any?> {
+        val at = if (Plan.isBirthday(e)) java.time.MonthDay.from(java.time.Instant.ofEpochMilli(e.start!!).atZone(java.time.ZoneId.systemDefault())) else e.start
+        return listOf(e.kind, e.title.trim().lowercase(), at, e.repeat?.unit, e.note.orEmpty().trim().takeIf { e.start == null })
+    }
 
     /** The entries of [content] in the time zone of this phone, oldest first. */
     private fun here(content: Content): List<Entry> {

@@ -297,6 +297,12 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- After the size of the print was changed in the phone's settings, for the widgets. Only the system may start it. -->
+        <service
+            android:name=".PrintWatch"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false" />

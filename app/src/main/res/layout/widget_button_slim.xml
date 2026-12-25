@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Speak" or "Photo" two narrow cells wide and one high: a smaller button than in widget_button_wide, for the sake of the word. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/w_card"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="9dp"
+    android:paddingVertical="6dp">
+
+    <ImageView
+        android:id="@+id/widget_icon"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:adjustViewBounds="true"
+        android:background="@drawable/w_circle_primary"
+        android:importantForAccessibility="no"
+        android:maxWidth="48dp"
+        android:maxHeight="48dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/w_speak_glyph" />
+
+    <!-- Shrinks instead of cutting the word off, and grows little, so "Sprechen" and "Datei" one below the other look alike. -->
+    <TextView
+        android:id="@+id/widget_label"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="9dp"
+        android:layout_weight="1"
+        android:autoSizeMaxTextSize="20dp"
+        android:autoSizeMinTextSize="4sp"
+        android:autoSizeTextType="uniform"
+        android:fontFamily="sans-serif"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:text="@string/speak"
+        android:textColor="@color/w_on_surface"
+        android:textStyle="bold" />
+</LinearLayout>
