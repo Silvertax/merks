@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  # For the files of a finished build, see "Take the finished files".
+  actions: read
 
 jobs:
   build:
@@ -18,12 +20,6 @@ jobs:
         with:
           # Full history and tags, for the release notes.
           fetch-depth: 0
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          # 21: the simulated Android 15 in the tests needs it; the app itself still targets Java 17.
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
 
       # A release tag must match the version inside the app, otherwise the update notice lies.
       - name: Check tag against app version
@@ -38,8 +34,30 @@ jobs:
             echo "::warning::CHANGELOG.md has no section for $version; the release notes list the commit messages instead."
           fi
 
+      # What a release needs was built and tested when its commit came to main. Those files are taken, so the
+      # release has them within a minute. Without them (a tag on another commit, a build not done yet) all of it
+      # is built here, as for any push.
+      - name: Take the finished files
+        id: finished
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if bash .github/finished-build.sh "$(git rev-parse HEAD)"; then
+            echo "files=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # 21: the simulated Android 15 in the tests needs it; the app itself still targets Java 17.
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.finished.outputs.files != 'yes'
+
       # The whole suite on the GitHub version; for the Play version what differs.
       - name: Unit tests
+        if: steps.finished.outputs.files != 'yes'
         env:
           MERKS_PATTERNS: ${{ runner.temp }}/patterns.jsonl
         run: |
@@ -49,13 +67,14 @@ jobs:
       # The tests run on the JDK's engine for text patterns, phones on another one: a pattern only the JDK
       # understands would close the app there.
       - name: Check the text patterns with Android's engine
+        if: steps.finished.outputs.files != 'yes'
         run: python3 tools/patterns/check.py "$RUNNER_TEMP/patterns.jsonl"
 
       # Without the signing secrets the APK is built with a throwaway debug key.
       - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        if: env.KEYSTORE_BASE64 != ''
+        if: env.KEYSTORE_BASE64 != '' && steps.finished.outputs.files != 'yes'
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/merks.jks"
           echo "MERKS_KEYSTORE=$RUNNER_TEMP/merks.jks" >> "$GITHUB_ENV"
@@ -63,6 +82,7 @@ jobs:
       # merks.apk: the version on GitHub. merks-play.aab: the bundle to upload to Google Play, signed with
       # the same key (Play's upload key), without the updater.
       - name: Build APK and Play bundle
+        if: steps.finished.outputs.files != 'yes'
         env:
           MERKS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           MERKS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -75,14 +95,13 @@ jobs:
       # merks-screen-search.zip: the module for rooted phones that hands the long press on the bar at the
       # bottom to Merks. Its overlay is signed with the same key, or a throwaway one without the secrets.
       - name: Build root module
+        if: steps.finished.outputs.files != 'yes'
         env:
           MERKS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           MERKS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           MERKS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          # For a release also merks-screen-search.json, which the root managers ask for updates.
-          case "$GITHUB_REF" in refs/tags/*) export MERKS_RELEASE_TAG="$GITHUB_REF_NAME" ;; esac
           sh root/screen-search/build.sh "$ANDROID_HOME/platforms/android-36/android.jar" "$tools" merks-screen-search.zip
 
       # A release must carry the real key, otherwise it does not install over the app people have.
@@ -103,16 +122,19 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v4
+        if: steps.finished.outputs.files != 'yes'
         with:
           name: merks-apk
           path: merks.apk
 
       - uses: actions/upload-artifact@v4
+        if: steps.finished.outputs.files != 'yes'
         with:
           name: merks-play
           path: merks-play.aab
 
       - uses: actions/upload-artifact@v4
+        if: steps.finished.outputs.files != 'yes'
         with:
           name: merks-screen-search
           path: merks-screen-search.zip
@@ -123,6 +145,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Works for a pushed tag and for a release drafted in the GitHub UI.
         run: |
+          # What the root managers ask for updates of the module.
+          sh root/screen-search/update-json.sh "$GITHUB_REF_NAME" merks-screen-search.json
           bash .github/release-notes.sh "$GITHUB_REF_NAME" > notes.md
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" merks.apk merks-play.aab merks-screen-search.zip merks-screen-search.json --clobber
