@@ -83,7 +83,7 @@ class NotesWidget : AppWidgetProvider() {
             setTextViewText(R.id.note_text, e.title.take(LONGEST))
             setOnClickFillInIntent(R.id.note_row, Intent().putExtra(MainActivity.EXTRA_ENTRY, e.id))
             WidgetTheme.paint(ctx, this) {
-                text(R.id.note_dot) { accent }
+                background(R.id.note_text) { tile }
                 text(R.id.note_text) { onSurface }
             }
         }
@@ -98,7 +98,7 @@ class NotesWidget : AppWidgetProvider() {
                 // The number only where it is not cut short.
                 val headings = if (count == 0) listOf(name) else listOf(texts.getString(R.string.notes_count, name, count), name)
                 val icon = !low && (w <= 0f || w >= WIDE_MIN_W)
-                val room = if (w <= 0f) 10_000f else if (low) w - 81f else w - 76f - (if (icon) 28f else 0f)
+                val room = if (w <= 0f) 10_000f else if (low) w - 84f else w - 76f - (if (icon) 28f else 0f)
                 val ruler = Ruler(ctx)
                 val (heading, size) = ruler.choose(headings, if (low) 13f else 16f, room)
                 setTextViewText(R.id.notes_title, heading)

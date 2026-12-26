@@ -1,0 +1,4 @@
+• Neues Aussehen für die ganze App, angelehnt an einen Kalender: links der Tag, daneben farbige Blöcke für Termine, Erinnerungen und Geburtstage
+• Es passt viel mehr auf den Bildschirm, auch mit großer Schrift
+• Details, Sprechen und Fotos im selben Stil, „Speichern“ ist immer in Sicht
+• Widgets mit denselben farbigen Blöcken, größere zeigen bis zu sechs Einträge

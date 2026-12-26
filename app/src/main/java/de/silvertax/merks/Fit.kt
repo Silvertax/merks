@@ -17,7 +17,6 @@ import androidx.appcompat.app.AlertDialog
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.textview.MaterialTextView
 
 /** Room for large print where there is little of it. */
@@ -45,16 +44,6 @@ object Fit {
         }
     }
 
-    /** The label of a [field]: [long] where it fits into the line, else [short]; what is too long for it is cut off there. */
-    fun label(field: TextInputLayout, long: Int, short: Int) {
-        val res = field.resources
-        // The edge of the screen and of the field, on both sides.
-        val room = (res.configuration.screenWidthDp - 72) * res.displayMetrics.density
-        val text = res.getString(long)
-        val wide = field.editText?.paint?.measureText(text) ?: 0f
-        field.hint = if (wide <= room) text else res.getString(short)
-    }
-
     /**
      * The size in px, [full] at most, in which [text] needs no more than [lines] lines of [room] px, with every
      * word in one piece.
@@ -71,6 +60,17 @@ object Fit {
             return p.textSize
         }
         return full * .4f
+    }
+
+    // A line can end after a dash as well.
+    private val BREAKS = Regex("\\s+|(?<=[-–])")
+
+    /** The size in px, [full] at most, in which each word of [text] fits into [room]; one that is far too long is broken after all. */
+    fun words(text: CharSequence, paint: TextPaint, full: Float, room: Int): Float {
+        if (text.isBlank() || room <= 0) return full
+        val p = TextPaint(paint).apply { textSize = full }
+        val widest = text.split(BREAKS).maxOf { p.measureText(it) }
+        return if (widest <= room) full else full * (room / widest * .98f).coerceAtLeast(.6f)
     }
 }
 
@@ -126,16 +126,31 @@ fun wholeTimes(vararg views: TextView) = views.forEach { it.transformationMethod
 
 /** Keeps in mind what a text was last fitted for, as setting its size asks for another round of measuring. */
 private class Fitted(private val view: TextView, private val lines: Int) {
-    private val full = view.textSize
+    /** The size where there is room for it, in px. */
+    var full = view.textSize
+        set(value) {
+            field = value
+            best = value
+            last = null
+        }
+
+    /** The size it can have where it stands. */
+    var best = full
+        private set
     private var last: Pair<String, Int>? = null
 
     fun into(room: Int) {
         val now = view.text.toString() to room
         if (now == last) return
         last = now
-        val size = Fit.size(now.first, view.paint, full, room, lines)
-        if (kotlin.math.abs(view.textSize - size) > .5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        best = Fit.size(now.first, view.paint, full, room, lines)
+        view.size(best)
     }
+}
+
+/** Sets the size of the print, in px, if it is another one. */
+private fun TextView.size(px: Float) {
+    if (kotlin.math.abs(textSize - px) > .5f) setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
 }
 
 private fun View.room(widthMeasureSpec: Int, left: Int, right: Int): Int? =
@@ -156,12 +171,62 @@ class OneLine @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nul
     }
 }
 
-/** A large button: its words on two lines at most and none broken; for that, very large print gets a little smaller. */
+/** A text of several lines with each of its words in one piece: where one is longer than the line, all of it gets a little smaller. */
+class WholeWords @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : MaterialTextView(ctx, attrs) {
+    private var full = textSize
+    private var last: Pair<String, Int>? = null
+
+    override fun setTextAppearance(resId: Int) {
+        super.setTextAppearance(resId)
+        full = textSize
+        last = null
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        room(widthMeasureSpec, compoundPaddingLeft, compoundPaddingRight)?.let { room ->
+            // As it is seen: with what is kept together, see [Together].
+            val seen = transformationMethod?.getTransformation(text, this) ?: text
+            val now = seen.toString() to room
+            if (now != last) {
+                last = now
+                size(Fit.words(seen, paint, full, room))
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
+/** A large button: its words on two lines at most (or on one, as maxLines says) and none broken; for that, very large print gets a little smaller. */
 class FitButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : MaterialButton(ctx, attrs) {
-    private val fitted = Fitted(this, 2)
+    private val fitted = Fitted(this, if (maxLines == 1) 1 else 2)
+
+    /** The size its words can have in the room they have, in px. */
+    val best: Float get() = fitted.best
+
+    /** Its words as large as [px], or as there is room for. */
+    fun large(px: Float) {
+        fitted.full = px
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         room(widthMeasureSpec, compoundPaddingLeft, compoundPaddingRight)?.let { fitted.into(it) }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
+/** Large buttons one below the other: where one of them has to get smaller for its words, all of them do. */
+class ButtonStack @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : LinearLayout(ctx, attrs) {
+    init {
+        orientation = VERTICAL
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val shown = (0 until childCount).mapNotNull { getChildAt(it) as? FitButton }.filter { it.visibility != GONE }
+        val size = shown.minOfOrNull { it.best } ?: return
+        if (shown.all { kotlin.math.abs(it.textSize - size) <= .5f }) return
+        shown.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_PX, size) }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }
@@ -203,6 +268,60 @@ class RoomLayout @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             onRoom?.invoke(height / resources.displayMetrics.density)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
+/**
+ * What there is to read, the first child, and the buttons that go with it, the second: the buttons at the bottom, in
+ * sight, and all of the height above them for the words. Low and wide, as with the phone held sideways, both
+ * stand side by side instead, as there the buttons left nothing for the words. Either one scrolls where it is too much.
+ */
+class WordsAndButtons @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : ViewGroup(ctx, attrs) {
+    private var beside = false
+
+    private fun shows(v: View): Boolean =
+        v.visibility == VISIBLE && (v !is ViewGroup || (0 until v.childCount).any { shows(v.getChildAt(it)) })
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val density = resources.displayMetrics.density
+        val words = getChildAt(0)
+        val buttons = getChildAt(1)
+        val wide = MeasureSpec.getSize(widthMeasureSpec)
+        val high = MeasureSpec.getSize(heightMeasureSpec)
+        fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
+        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        beside = wide >= 560 * density && high < 480 * density && shows(buttons)
+        if (beside) {
+            buttons.measure(exactly(wide * 2 / 5), MeasureSpec.makeMeasureSpec(high, MeasureSpec.AT_MOST))
+            words.measure(exactly(wide - buttons.measuredWidth), exactly(high))
+        } else {
+            buttons.measure(exactly(wide), free)
+            var room = buttons.measuredHeight
+            // The words keep two fifths of the height, if they need them.
+            if (room > high * 3 / 5) {
+                words.measure(exactly(wide), free)
+                room = minOf(room, maxOf(high * 3 / 5, high - words.measuredHeight))
+            }
+            buttons.measure(exactly(wide), exactly(room))
+            words.measure(exactly(wide), exactly(high - room))
+        }
+        setMeasuredDimension(wide, high)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val words = getChildAt(0)
+        val buttons = getChildAt(1)
+        val top = b - t - buttons.measuredHeight
+        if (!beside) {
+            words.layout(0, 0, words.measuredWidth, words.measuredHeight)
+            buttons.layout(0, top, buttons.measuredWidth, b - t)
+        } else if (layoutDirection == LAYOUT_DIRECTION_RTL) {
+            buttons.layout(0, top, buttons.measuredWidth, b - t)
+            words.layout(buttons.measuredWidth, 0, r - l, b - t)
+        } else {
+            words.layout(0, 0, words.measuredWidth, b - t)
+            buttons.layout(words.measuredWidth, top, r - l, b - t)
+        }
     }
 }
 
@@ -267,8 +386,88 @@ open class ButtonRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet
     override fun checkLayoutParams(p: LayoutParams?) = p is MarginLayoutParams
 }
 
+/**
+ * The ways in on the main screen, "Speak" first and the group of the others second: in one line where there is room
+ * for both, "Speak" at its end, where the thumb is, its microphone beside the word or, like the symbols of the
+ * others, above it. Where even that does not fit, in large print or on a small phone, "Speak" gets all of the line
+ * and the others one below it, instead of losing their words. In the details of an entry the same for "Change by
+ * voice" and what else can be done with it.
+ */
+class SpeakBar @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : ViewGroup(ctx, attrs) {
+    private enum class Way { BESIDE, ABOVE, BELOW }
+
+    private val density = resources.displayMetrics.density
+    private val gap = (8 * density).toInt()
+    private var way = Way.BESIDE
+    private val speak get() = getChildAt(0) as FitButton
+    private val others get() = getChildAt(1)
+
+    /** The size of the word as the print is set, whatever it had to be since. */
+    private fun word(sp: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
+
+    private fun choose(room: Int): Way {
+        fun wide(sp: Float) = TextPaint(speak.paint).apply { textSize = word(sp) }.measureText(speak.text.toString())
+        val left = room - gap - others.measuredWidth
+        return when {
+            wide(BESIDE_SP) + (26 + 8 + 2 * 15) * density <= left -> Way.BESIDE
+            wide(ABOVE_SP) + 2 * 12 * density <= left -> Way.ABOVE
+            else -> Way.BELOW
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
+        others.measure(free, free)
+        val now = choose(room)
+        if (now != way || speak.tag == null) {
+            way = now
+            speak.tag = now
+            val above = now == Way.ABOVE
+            speak.iconGravity = if (above) MaterialButton.ICON_GRAVITY_TEXT_TOP else MaterialButton.ICON_GRAVITY_TEXT_START
+            speak.iconPadding = ((if (above) 3 else if (now == Way.BESIDE) 8 else 12) * density).toInt()
+            speak.iconSize = ((if (now == Way.BELOW) 28 else 26) * density).toInt()
+            speak.setPadding((12 * density).toInt(), 0, ((if (above) 12 else 15) * density).toInt(), 0)
+            speak.large(word(if (above) ABOVE_SP else if (now == Way.BESIDE) BESIDE_SP else BELOW_SP))
+        }
+        val high: Int
+        if (way == Way.BELOW) {
+            speak.measure(exactly(room), free)
+            others.measure(exactly(room), free)
+            high = speak.measuredHeight + gap + others.measuredHeight
+        } else {
+            // What is left over goes to both.
+            val needed = others.measuredWidth
+            speak.measure(free, free)
+            val left = room - gap - needed - speak.measuredWidth
+            high = maxOf(others.measuredHeight, speak.measuredHeight)
+            others.measure(exactly(needed + maxOf(0, left / 2)), exactly(high))
+            speak.measure(exactly(room - gap - others.measuredWidth), exactly(high))
+        }
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), high + paddingTop + paddingBottom)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        fun View.at(x: Int, y: Int) = layout(x, y, x + measuredWidth, y + measuredHeight)
+        if (way == Way.BELOW) {
+            speak.at(paddingLeft, paddingTop)
+            others.at(paddingLeft, paddingTop + speak.measuredHeight + gap)
+        } else {
+            others.at(paddingLeft, paddingTop)
+            speak.at(paddingLeft + others.measuredWidth + gap, paddingTop)
+        }
+    }
+
+    private companion object {
+        const val BESIDE_SP = 18f
+        const val ABOVE_SP = 17f
+        const val BELOW_SP = 20f
+    }
+}
+
 /** A heading and what goes with it at the other end of its line; below it where there is no room for both. */
-class HeadRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : ButtonRow(ctx, attrs) {
+open class HeadRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : ButtonRow(ctx, attrs) {
     override fun shift(line: Int, i: Int, count: Int, wide: Int, room: Int): Int = if (i > 0 && i == count - 1) room - wide else 0
 }
 

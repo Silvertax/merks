@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 
 /**
  * The colours of the home screen widgets, so they look like the app: light or dark as chosen in its
@@ -29,8 +30,13 @@ object WidgetTheme {
         val onTonal: Int,
         val amber: Int,
         val onAmber: Int,
+        val birthday: Int,
+        val onBirthday: Int,
         val accent: Int,
-    )
+    ) {
+        /** Under a note, a shade off the card. */
+        val tile: Int get() = ColorUtils.blendARGB(surface, outline, .5f)
+    }
 
     /** The colours of the light or, with [dark], the dark look, in [accent], with OLED as chosen. */
     fun colors(ctx: Context, dark: Boolean, accent: String = Appearance.base(ctx)): Colors {
@@ -53,6 +59,8 @@ object WidgetTheme {
             onTonal = t.color(R.attr.merksWidgetOnTonal),
             amber = themed.getColor(R.color.w_amber),
             onAmber = themed.getColor(R.color.w_on_amber),
+            birthday = t.color(R.attr.merksBirthday),
+            onBirthday = t.color(R.attr.merksOnBirthday),
             accent = t.color(R.attr.merksWidgetAccent),
         )
     }
@@ -120,19 +128,28 @@ object WidgetTheme {
         fun text(id: Int, slot: Int = 0, pick: Colors.() -> Int) =
             rv.setColorInt(id, "setTextColor", light(slot).pick(), dark(slot).pick())
 
-        /** Amber when switched off (a reminder), the accent's tonal colour otherwise; see drawable/w_badge.xml. */
-        private fun badgeList(c: Colors, on: Colors.() -> Int, off: Colors.() -> Int) = ColorStateList(
-            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(c.off(), c.on()),
-        )
+        /** With several colours mixed. */
+        private val mixed get() = lights.size > 1
 
-        fun badge(id: Int, slot: Int = 0) = rv.setColorStateList(
-            id, "setBackgroundTintList", badgeList(light(slot), { tonal }, { amber }), badgeList(dark(slot), { tonal }, { amber }),
-        )
+        /** The ground of a block and what is written on it, in the colours of the app's list (see EntryBlock); null: nothing planned. */
+        private fun Colors.on(kind: Block.Look?): Pair<Int, Int> = when (kind) {
+            null, Block.Look.NOTE -> outline to onSurface
+            Block.Look.REMINDER -> amber to onAmber
+            Block.Look.BIRTHDAY -> if (mixed) tonal to onTonal else birthday to onBirthday
+            else -> tonal to onTonal
+        }
 
-        fun badgeText(id: Int, slot: Int = 0) = rv.setColorStateList(
-            id, "setTextColor", badgeList(light(slot), { onTonal }, { onAmber }), badgeList(dark(slot), { onTonal }, { onAmber }),
-        )
+        fun block(id: Int, kind: Block.Look?, slot: Int = 0) = background(id, slot) { on(kind).first }
+
+        /** What is written on such a block; the lesser words [quiet]. */
+        fun ink(kind: Block.Look?, slot: Int, vararg ids: Int, quiet: Boolean = false) =
+            ids.forEach { id -> text(id, slot) { on(kind).second.let { if (quiet) ColorUtils.setAlphaComponent(it, 0xD0) else it } } }
+
+        /** A button besides "Speak", as in the app: quiet, or in the mixed mode in a colour of its own. */
+        fun button(id: Int, icon: Int, slot: Int) {
+            background(id, slot) { if (mixed) tonal else outline }
+            image(icon, slot) { if (mixed) onTonal else onSurfaceVariant }
+        }
 
         /** The card every widget sits on. */
         fun card() = background(android.R.id.background) { surface }

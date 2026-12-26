@@ -19,6 +19,7 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.doAfterTextChanged
 import de.silvertax.merks.parse.Kind
 
 /**
@@ -59,6 +60,10 @@ class RecordActivity : MerksActivity() {
     private lateinit var status: TextView
     private lateinit var spoken: TextView
     private lateinit var detail: TextView
+
+    /** What was understood, saved or found, as it stands in the list. */
+    private lateinit var found: BlockList
+    private val tones by lazy { Appearance.tones(this) }
     private lateinit var stop: Button
     private lateinit var retry: Button
     private lateinit var done: Button
@@ -95,7 +100,13 @@ class RecordActivity : MerksActivity() {
         mic = findViewById(R.id.mic)
         words = findViewById(R.id.words)
         wholeTimes(spoken, detail)
-        if (compact) fitSheet()
+        // What has nothing to say takes no room.
+        for (v in listOf(spoken, detail)) {
+            v.visibility = View.GONE
+            v.doAfterTextChanged { v.visibility = if (it.isNullOrEmpty()) View.GONE else View.VISIBLE }
+        }
+        found = findViewById(R.id.found)
+        found.over = compact
         mascot = findViewById(R.id.mascot)
         mascot.mascot = Prefs.mascot(this)
 
@@ -126,11 +137,6 @@ class RecordActivity : MerksActivity() {
         start(intent)
     }
 
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig)
-        if (compact) fitSheet()
-    }
-
     private fun px(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 
     /** The microphone with its ring in a frame of [frame] dp. */
@@ -152,13 +158,6 @@ class RecordActivity : MerksActivity() {
         val frame = if (room >= 700) 200 else if (room >= 450) 140 else 96
         microphone(frame, frame * 67 / 100, frame * 62 / 100)
         findViewById<View>(R.id.mic_frame).updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = px(if (room >= 700) 40 else 0) }
-    }
-
-    /** On the small sheet: the microphone smaller where the lines are short, with a large display size or in large print. */
-    private fun fitSheet() {
-        val short = resources.configuration.let { it.screenWidthDp / it.fontScale } < 340
-        if (short) microphone(60, 42, 40) else microphone(88, 60, 56)
-        words.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = px(if (short) 8 else 12) }
     }
 
     /** While speaking, the latest words stay in sight, however much was said before. */
@@ -267,7 +266,19 @@ class RecordActivity : MerksActivity() {
 
     private fun show(vararg visible: View) {
         for (b in listOf(stop, retry, done, undo, change, note, keep)) b.visibility = if (b in visible) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.after).visibility = if (listOf(undo, change, note).any { it in visible }) View.VISIBLE else View.GONE
     }
+
+    /** Fills [found]: each entry behind its day; a note, without one, is a tile of its own. */
+    private fun showFound(entries: List<Pair<Entry, Long?>>, block: (Entry, Long?) -> Block = { e, start -> Block.of(this, e, start, near = true) }) =
+        found.show(entries.map { (e, start) -> BlockList.item(this, e, start, tones, block(e, start)) })
+
+    /** The date that counts for [e]: the next one, or the one it has when that is over. */
+    private fun dateOf(e: Entry): Long? = Plan.upcoming(e, System.currentTimeMillis(), java.time.ZoneId.systemDefault())?.start ?: e.start
+
+    /** [e] as it was saved or will be; a birthday with its day of birth, to see whether that was understood. */
+    private fun savedBlock(e: Entry, start: Long?, look: Block.Look = Block.look(e)) =
+        Block.of(this, e, start, look, near = true, more = if (Format.turning(this, e) != null) Format.confirmed(this, e) else Block.more(this, e, start))
 
     /** Only language and region, e.g. "de-DE": recognisers stumble over extras such as "-u-fw-mon". */
     private fun speechTag(): String {
@@ -385,6 +396,7 @@ class RecordActivity : MerksActivity() {
         mic.setImageResource(R.drawable.ic_mic)
         status.setText(R.string.listening)
         spoken.text = ""
+        found.show(emptyList())
         // The latest words while they are coming; what was saved is shown whole.
         if (compact) spoken.maxLines = SPOKEN_LINES
         words.scrollTo(0, 0)
@@ -569,7 +581,8 @@ class RecordActivity : MerksActivity() {
         }
         status.text = answer.heading
         spoken.text = getString(R.string.quoted, text)
-        detail.text = answer.lines.joinToString("\n")
+        showFound(answer.found)
+        detail.text = answer.more.orEmpty()
         words.scrollTo(0, 0)
         tell(answer.heading, answer.lines.joinToString(". "))
         keep.setOnClickListener {
@@ -662,6 +675,7 @@ class RecordActivity : MerksActivity() {
         atRest()
         ring(0f)
         status.text = message
+        found.show(emptyList())
         detail.text = hint
         show(retry, done)
         tell(message, hint)
@@ -797,42 +811,39 @@ class RecordActivity : MerksActivity() {
         status.text = resources.getQuantityString(R.plurals.saved_several, entries.size, entries.size)
         spoken.text = ""
         showSaved()
-        detail.text = entries.joinToString("\n") { Format.oneLine(this, it) }
-        tell(status.text.toString(), detail.text.toString())
+        showFound(entries.map { it to dateOf(it) }.sortedBy { it.second ?: Long.MAX_VALUE }) { e, start -> savedBlock(e, start) }
+        detail.text = ""
+        tell(status.text.toString(), entries.joinToString(". ") { Format.oneLine(this, it) })
         show(done, undo)
         closeLater(entries.size)
     }
 
     /**
-     * While speaking: the day and time understood so far, read with the built-in rules, so they are seen
-     * before anything is saved. A note has none; without a date the hint stays.
+     * While speaking: what was understood so far, read with the built-in rules, as the block it will be in the list,
+     * so it is seen before anything is saved. Several in one go stand below each other, so it is seen that they are
+     * kept apart. A note has no day to show; without a date the hint stays.
      */
     private fun showUnderstood() {
         if (noteFor != null || taking == Taking.NOTE) return
         val text = said.text.trim()
-        val read = when {
-            text.isEmpty() -> null
-            changing != null -> understoodChange(changing!!, text)
-            // A birthday: whose, and the day it comes back on.
-            taking == Taking.BIRTHDAY -> Store.readAllByRules(this, text).mapNotNull { Store.asBirthday(this, it) }.joinToString("\n") { b ->
-                listOfNotNull(getString(R.string.quoted, b.title), Format.understood(this, b, System.currentTimeMillis())).joinToString(" · ")
-            }.ifEmpty { null }
-            else -> {
-                // A question: the answer is there while it is still being asked.
-                Answers.to(this, text)?.let { a ->
-                    detail.text = a.text
-                    return
-                }
-                val found = Store.readAllByRules(this, text)
-                // Several in one go: each with its name, so it is seen that they are kept apart.
-                if (found.size == 1) Format.understood(this, found.single(), System.currentTimeMillis())
-                else found.joinToString("\n") { p -> listOfNotNull(Format.understood(this, p, System.currentTimeMillis()), getString(R.string.quoted, p.title)).joinToString(" · ") }
-            }
+        changing?.let { old ->
+            val read = if (text.isEmpty()) null else understoodChange(old, text)
+            detail.text = read?.let { getString(R.string.understood, it) } ?: changeHint(old)
+            return
         }
-        detail.text = read?.let { getString(R.string.understood, it) }
-            ?: changing?.let { changeHint(it) }
-            ?: getString(R.string.birthday_new_hint).takeIf { taking == Taking.BIRTHDAY }
-            ?: ""
+        // A question: the answer is there while it is still being asked.
+        if (taking == Taking.ANYTHING) Answers.to(this, text)?.let { a ->
+            showFound(a.found)
+            detail.text = if (a.found.isEmpty()) a.heading else a.more.orEmpty()
+            return
+        }
+        val read = if (text.isEmpty()) emptyList() else Store.readAllByRules(this, text)
+        val now = System.currentTimeMillis()
+        // A birthday: whose, and the day it comes back on.
+        val shown = (if (taking == Taking.BIRTHDAY) read.mapNotNull { Store.asBirthday(this, it) } else read)
+            .filter { it.start != null }.map { Format.preview(it, now) }
+        showFound(shown.map { it to dateOf(it) }) { e, start -> savedBlock(e, start) }
+        detail.text = if (taking == Taking.BIRTHDAY && shown.isEmpty()) getString(R.string.birthday_new_hint) else ""
     }
 
     /**
@@ -875,16 +886,19 @@ class RecordActivity : MerksActivity() {
                 Scheduler.Confirm.LEFT_OUT -> R.string.left_out_label
             },
         )
-        spoken.text = e.title
+        // One date less: which one, in words. Everything else is shown as it stands in the list now, or stood there.
+        val gone = how == Scheduler.Confirm.LEFT_OUT
+        spoken.text = if (gone) e.title else ""
         showSaved()
+        if (gone) found.show(emptyList())
+        else showFound(listOf(e to dateOf(e))) { it, start -> savedBlock(it, start, if (how == Scheduler.Confirm.REMOVED) Block.Look.DONE else Block.look(it)) }
         // With another appointment at the same time, or a time that is over, said right away, in the colour of a warning.
         detail.text = when (how) {
-            Scheduler.Confirm.NOTED -> Store.tidyNote(added.orEmpty())
+            Scheduler.Confirm.NOTED, Scheduler.Confirm.REMOVED -> ""
             Scheduler.Confirm.LEFT_OUT -> added.orEmpty()
             else -> {
-                val shown = android.text.SpannableStringBuilder(Format.confirmed(this, e))
-                Format.leads(this, e.remind, e.allDay)?.let { shown.append(if (shown.isEmpty()) "" else "\n").append(it) }
-                Store.warning(this, e)?.takeIf { how != Scheduler.Confirm.REMOVED }?.let { warning ->
+                val shown = android.text.SpannableStringBuilder(Format.leads(this, e.remind, e.allDay).orEmpty())
+                Store.warning(this, e)?.let { warning ->
                     val color = com.google.android.material.color.MaterialColors.getColor(detail, com.google.android.material.R.attr.colorError)
                     if (shown.isNotEmpty()) shown.append("\n")
                     shown.append(warning, android.text.style.ForegroundColorSpan(color), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -892,7 +906,7 @@ class RecordActivity : MerksActivity() {
                 shown
             }
         }
-        tell(status.text.toString(), e.title, detail.text.toString())
+        tell(status.text.toString(), e.title, if (gone || how == Scheduler.Confirm.NOTED) added.orEmpty() else Format.confirmed(this, e), detail.text.toString().takeIf { !gone }.orEmpty())
         // A note goes with an appointment or a reminder, not with a note.
         when {
             how == Scheduler.Confirm.REMOVED -> show(done, undo)

@@ -11,7 +11,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.ShapeAppearanceModel
 import com.google.android.material.R as M
 
 /**
@@ -26,6 +28,14 @@ class RowGroup @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private val corners = FloatArray(8)
     private val tile = Path()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MaterialColors.getColor(ctx, ground(ctx), 0) }
+
+    /** In a dialog, whose ground is not that of the screens. */
+    var over = false
+        set(value) {
+            field = value
+            fill.color = MaterialColors.getColor(context, ground(context, over = value), 0)
+            invalidate()
+        }
 
     init {
         orientation = VERTICAL
@@ -66,12 +76,59 @@ class RowGroup @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     }
 
     companion object {
-        /** The colour of the tiles, as an attribute: white on the light paper, a step lighter than the ground when dark or black. */
-        internal fun ground(ctx: Context, dark: Boolean = Appearance.isDark(ctx)): Int = when {
+        /**
+         * The colour of the tiles, as an attribute: white on the light paper, a step lighter than the ground when dark
+         * or black, and one more on what opens [over] a screen, a dialog or a sheet.
+         */
+        internal fun ground(ctx: Context, dark: Boolean = Appearance.isDark(ctx), over: Boolean = false): Int = when {
             !dark -> M.attr.colorSurfaceContainerLowest
-            Prefs.oled(ctx) -> M.attr.colorSurfaceContainerHigh
-            else -> M.attr.colorSurfaceContainer
+            Prefs.oled(ctx) -> if (over) M.attr.colorSurfaceContainerHighest else M.attr.colorSurfaceContainerHigh
+            else -> if (over) M.attr.colorSurfaceContainerHigh else M.attr.colorSurfaceContainer
         }
+    }
+}
+
+/**
+ * Small buttons side by side, close to one another and all as wide, as a [RowGroup] has its rows one below the
+ * other: round at both ends, slight corners between. One that is hidden leaves no gap. None of their words is cut:
+ * in large print all of them get smaller together.
+ */
+class TileRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : LinearLayout(ctx, attrs) {
+    private val density = resources.displayMetrics.density
+    private var shown: List<View> = emptyList()
+
+    init {
+        orientation = HORIZONTAL
+        isBaselineAligned = false
+        isMeasureWithLargestChildEnabled = true
+        dividerDrawable = GradientDrawable().apply { setSize((3 * density).toInt(), 0) }
+        showDividers = SHOW_DIVIDER_MIDDLE
+    }
+
+    override fun onFinishInflate() {
+        super.onFinishInflate()
+        Fit.alike((0 until childCount).map { getChildAt(it) as TextView })
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val now = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
+        if (now != shown) {
+            shown = now
+            now.forEachIndexed { i, tile ->
+                val start = if (i == 0) ROUND else SLIGHT
+                val end = if (i == now.size - 1) ROUND else SLIGHT
+                (tile as? MaterialButton)?.shapeAppearanceModel = ShapeAppearanceModel.builder()
+                    .setTopLeftCornerSize(start * density).setBottomLeftCornerSize(start * density)
+                    .setTopRightCornerSize(end * density).setBottomRightCornerSize(end * density)
+                    .build()
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private companion object {
+        const val ROUND = 28f
+        const val SLIGHT = 8f
     }
 }
 

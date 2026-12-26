@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- All in one: the lower lane, a long button to speak with its word, and two short ones with the picture only. -->
+<!-- All in one: the lower lane, a long button to speak with its word, and two short ones close together with the picture only. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/all_buttons"
@@ -56,8 +56,8 @@
         android:id="@+id/all_photo"
         android:layout_width="48dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="10dp"
-        android:background="@drawable/w_pill_tonal"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/w_tile_start"
         android:contentDescription="@string/photo">
 
         <ImageView
@@ -67,15 +67,15 @@
             android:layout_gravity="center"
             android:importantForAccessibility="no"
             android:src="@drawable/w_ic_camera"
-            android:tint="@color/w_on_tonal" />
+            android:tint="@color/w_on_surface_variant" />
     </FrameLayout>
 
     <FrameLayout
         android:id="@+id/all_file"
         android:layout_width="48dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="10dp"
-        android:background="@drawable/w_pill_tonal"
+        android:layout_marginStart="3dp"
+        android:background="@drawable/w_tile_end"
         android:contentDescription="@string/file_widget">
 
         <ImageView
@@ -85,6 +85,6 @@
             android:layout_gravity="center"
             android:importantForAccessibility="no"
             android:src="@drawable/w_ic_file"
-            android:tint="@color/w_on_tonal" />
+            android:tint="@color/w_on_surface_variant" />
     </FrameLayout>
 </LinearLayout>

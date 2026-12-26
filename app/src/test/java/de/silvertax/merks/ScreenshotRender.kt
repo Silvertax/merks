@@ -127,8 +127,8 @@ class ScreenshotRender {
     @Test fun mainDark() = main(true, true, "2_main_dark")
     @Test fun mainEmpty() = main(false, false, "3_main_empty")
 
-    /** The end of the list: the notes without a date, each with its tick, and a note just taken off. */
-    @Test fun mainNotes() {
+    /** The end of the list, and the way to the widgets below it. */
+    @Test fun mainEnd() {
         night(false)
         sampleEntries()
         Store.save(app, Parsed(Kind.NOTE, t("Milch und Brot kaufen", "Buy milk and bread"), null, null, false), "x")
@@ -136,7 +136,7 @@ class ScreenshotRender {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val list = main.findViewById<android.widget.ListView>(R.id.list)
         list.setSelection(list.adapter.count - 1)
-        shotActivity(main, "23_main_notes")
+        shotActivity(main, "23_main_end")
     }
 
     /** The app in another accent colour, as chosen in the settings. */
@@ -155,7 +155,7 @@ class ScreenshotRender {
         main(true, true, "20_main_red_dark")
     }
 
-    /** With a widget on the home screen: "Speak" and the three tiles only. */
+    /** With a widget on the home screen: nothing about them at the end of the list. */
     @Test fun mainRedDarkWithWidget() {
         Prefs.setAccent(app, Appearance.RED)
         shadowOf(android.appwidget.AppWidgetManager.getInstance(app)).createWidget(SpeakWidget::class.java, R.layout.widget_speak)
@@ -384,13 +384,13 @@ class ScreenshotRender {
         }
     }
 
-    /** "Put on the home screen": the widgets as cards to tap, in the plain colour, red at night, and mixed. */
+    /** "Put on the home screen": the widgets as tiles to tap, in the plain colour, red at night, and mixed. */
     private fun widgetPicker(nightMode: Boolean, accent: String, name: String) {
         night(nightMode)
         Prefs.setAccent(app, accent)
         Prefs.setAskedPermissions(app)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        main.findViewById<View>(R.id.add_widget).performClick()
+        main.wayToTheWidgets()!!.performClick()
         idle(400)
         val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         shot(dialog.window!!.decorView, name, android.graphics.Color.parseColor(if (nightMode) "#101418" else "#FFFFFF"))
@@ -470,10 +470,7 @@ class ScreenshotRender {
         Store.addNote(app, hair, t("Bild vom Schnitt zeigen", "Show the picture of the cut"))
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         idle(400)
-        val list = main.findViewById<android.widget.ListView>(R.id.list)
-        (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
-            .first { it.findViewById<android.widget.TextView>(R.id.title).text.toString() == hair.title }
-            .findViewById<View>(R.id.card).performClick()
+        main.entryRow(hair.title).findViewById<View>(R.id.card).performClick()
         idle(400)
         val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
         val screen = main.window.decorView
@@ -502,10 +499,7 @@ class ScreenshotRender {
         val hair = Store.save(app, Parsed(Kind.APPOINTMENT, t("Friseur Haarscharf", "Hairdresser"), day.atTime(10, 30), null, false), t("Übermorgen um halb 11 Friseur Haarscharf", "The day after tomorrow at 10:30 hairdresser"))
         Store.addNote(app, hair, t("Bild vom Schnitt zeigen", "Show the picture of the cut"))
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val list = main.findViewById<android.widget.ListView>(R.id.list)
-        (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
-            .first { it.findViewById<android.widget.TextView>(R.id.title).text.toString() == hair.title }
-            .findViewById<View>(R.id.card).performClick()
+        main.entryRow(hair.title).findViewById<View>(R.id.card).performClick()
         idle(400)
         val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         shot(dialog.window!!.decorView, "26_sheet_overlap_light", Color.WHITE)

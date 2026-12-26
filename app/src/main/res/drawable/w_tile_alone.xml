@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long "Photo" button with its word, in the all-in-one widget. -->
+<!-- A small button on its own. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/w_ripple">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/w_tonal" />
+            <solid android:color="@color/w_outline" />
             <corners android:radius="100dp" />
         </shape>
     </item>

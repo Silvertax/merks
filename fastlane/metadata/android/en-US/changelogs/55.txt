@@ -1,0 +1,4 @@
+• A new look for the whole app, laid out like a calendar: the day on the left, beside it coloured blocks for appointments, reminders and birthdays
+• Much more fits on the screen, in large print too
+• Details, speaking and photos in the same style, with "Save" always in sight
+• Widgets with the same coloured blocks; larger ones show up to six entries

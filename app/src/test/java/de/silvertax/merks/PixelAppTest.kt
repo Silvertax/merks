@@ -68,7 +68,7 @@ class PixelAppTest(private val dpi: Int, private val print: Float) {
         val yearly = Repeat(RepeatUnit.YEAR, 1)
         val dentist = Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt bei Doktor Mustermann", today.plusDays(1).atTime(10, 0), null, false), "x")
         Store.addNote(app, dentist, "Versichertenkarte mitnehmen")
-        for (i in 2L..5L) Store.save(app, Parsed(Kind.APPOINTMENT, "Termin $i", today.plusDays(i).atTime(9, 0), null, false), "x")
+        for (i in 2L..5L) Store.save(app, Parsed(Kind.APPOINTMENT, if (i == 3L) "Jahreshauptversammlung" else "Termin $i", today.plusDays(i).atTime(9, 0), null, false), "x")
         Store.save(app, Parsed(Kind.APPOINTMENT, "Geburtstag Oma Hildegard", today.plusDays(9).atStartOfDay(), null, true, yearly), "x")
         Store.save(app, Parsed(Kind.NOTE, "Glühbirne fürs Bad", null, null, false), "x")
     }
@@ -82,6 +82,13 @@ class PixelAppTest(private val dpi: Int, private val print: Float) {
     private fun assertWhole(what: String, root: View) {
         root as ViewGroup
         for (v in views(root)) {
+            // Words that someone wrote may be cut short at the end, but not broken.
+            if (v is WholeWords && v.isShown) v.layout?.let { l ->
+                for (line in 0 until minOf(l.lineCount, v.maxLines) - 1) {
+                    val end = l.text[l.getLineEnd(line) - 1]
+                    assertTrue("$what, $dpi dpi, print $print: „${v.text}“ broken", end.isWhitespace() || end in "-–")
+                }
+            }
             // What is typed scrolls.
             if (v !is TextView || v is android.widget.EditText || !v.isShown || v.text.isNullOrEmpty() || v.id in written) continue
             val layout = v.layout ?: continue
@@ -117,6 +124,76 @@ class PixelAppTest(private val dpi: Int, private val print: Float) {
             val all = m.window.decorView.height
             assertTrue("tab $tab, $dpi dpi, print $print: list ${list.height} of $all px", list.height >= all * .4f)
         }
+    }
+
+    private fun right(v: View, root: View): Int = Rect(0, 0, v.width, v.height).also { (root as ViewGroup).offsetDescendantRectToMyCoords(v, it) }.right
+
+    /** Several entries are seen at once, also in large print; and the tabs, the blocks and the buttons end in one line. */
+    @Test fun theListShowsSeveralEntriesInLine() {
+        entries()
+        val m = main(0)
+        val root = m.window.decorView
+        val list = m.findViewById<ListView>(R.id.list)
+        val rows = (0 until list.childCount).map { list.getChildAt(it) }.filter { it.findViewById<View>(R.id.card) != null }
+        val whole = rows.count { it.bottom <= list.height }
+        val least = if (print < 1.2f) 5 else if (print < 1.5f) 2 else 1
+        assertTrue("$dpi dpi, print $print: $whole entries of ${list.height} px", whole >= least)
+        val edges = listOf(m.findViewById(R.id.from_file), if (print < 1.2f) m.findViewById(R.id.speak) else m.findViewById(R.id.from_file), rows[0].findViewById(R.id.card), m.findViewById<View>(R.id.tabs))
+            .drop(1).map { right(it, root) }
+        assertTrue("$dpi dpi, print $print: $edges", edges.max() - edges.min() <= 2)
+        // "Up next" only where it fits beside the countdown, which alone says enough.
+        val soon = rows[0].findViewById<View>(R.id.hero_countdown)
+        val label = rows[0].findViewById<View>(R.id.hero_label)
+        assertTrue(soon.isShown)
+        assertEquals("$dpi dpi, print $print", print < 1.5f, label.isShown)
+        if (label.isShown) assertTrue("$dpi dpi, print $print", label.top < soon.bottom && soon.top < label.bottom && label.right <= soon.left)
+        // What is behind the days begins in one line too.
+        assertEquals(1, rows.map { it.findViewById<View>(R.id.card).left }.distinct().size)
+    }
+
+    /** Held sideways, what there is to read stands beside its buttons, and both can be seen. */
+    @Test fun sidewaysTheWordsStandBesideTheButtons() {
+        val phone = PixelHome(dpi, 4).context(app, print).resources.configuration
+        RuntimeEnvironment.setQualifiers("de-rDE-w${phone.screenHeightDp - 65}dp-h${phone.screenWidthDp - 41}dp-land-${dpi}dpi")
+        RuntimeEnvironment.setFontScale(print)
+        val model = PhotoModel().apply {
+            stage = PhotoModel.Stage.NOTHING
+            find = de.silvertax.merks.parse.PhotoFind("Rechnung", "Danke für Ihren Einkauf", emptyList(), text = "Danke für Ihren Einkauf")
+        }
+        val photo = Robolectric.buildActivity(PhotoActivity::class.java).setup(Bundle().also { model.save(it) }).get().also { idle() }
+        val service = ComponentName("com.example.speech", "com.example.speech.Recognizer")
+        shadowOf(app.packageManager).addServiceIfNotPresent(service)
+        shadowOf(app.packageManager).addIntentFilterForService(service, IntentFilter(RecognitionService.SERVICE_INTERFACE))
+        Prefs.setCompact(app, false)
+        val record = Robolectric.buildActivity(RecordActivity::class.java).setup().get().also { idle() }
+        for ((a, button) in listOf(photo to R.id.retake, record to R.id.stop)) {
+            val root = a.window.decorView as ViewGroup
+            fun at(id: Int) = a.findViewById<View>(id).let { v -> Rect(0, 0, v.width, v.height).also { root.offsetDescendantRectToMyCoords(v, it) } }
+            val said = at(R.id.status)
+            val tapped = at(button)
+            val where = "${a.javaClass.simpleName}, $dpi dpi, print $print: $said, $tapped of ${root.width}x${root.height}"
+            assertTrue(where, said.right <= tapped.left)
+            assertTrue(where, said.height() > 0 && said.bottom <= root.height && tapped.bottom <= root.height)
+            assertWhole("sideways, ${a.javaClass.simpleName}", root)
+        }
+        // And the details of an entry keep some room for what they say.
+        entries()
+        val e = Db(app).all().first { it.title.startsWith("Zahnarzt") }
+        Robolectric.buildActivity(MainActivity::class.java, MainActivity.entryIntent(app, e.id)).setup()
+        val sheet = dialog()
+        val change = sheet.findViewById<View>(R.id.change_entry)
+        val edit = sheet.findViewById<View>(R.id.edit_entry)
+        assertTrue(change.isShown && edit.isShown)
+        if (print < 1.5f) assertTrue("one line for the buttons", IntArray(2).also { change.getLocationInWindow(it) }[0] > IntArray(2).also { edit.getLocationInWindow(it) }[0])
+    }
+
+    /** The widgets on offer, and the ways to read the screen. */
+    @Test fun theChoicesFit() {
+        val picker = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        picker.wayToTheWidgets()!!.performClick()
+        assertWhole("widgets", dialog())
+        settings(SettingsActivity.Page.WIDGETS).findViewById<View>(R.id.row_screen).performClick()
+        assertWhole("ways to read the screen", dialog())
     }
 
     /** A letter with several dates on a photo, and the notices above the list. */

@@ -141,7 +141,7 @@ class AddingByTabTest {
 
     @Test fun aNameAndADaySaidAmongTheBirthdaysIsABirthday() {
         val record = recordBirthday()
-        assertEquals("Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar 1985“", detail(record))
+        assertEquals("Sag, wer wann Geburtstag hat, z.\u00A0B. „Ronny am 14. Februar 1985“", detail(record))
         say("Ronny 14. Februar")
         waitFor { Db(app).all().isNotEmpty() }
         val e = Db(app).all().single()
@@ -153,6 +153,21 @@ class AddingByTabTest {
         assertEquals(14, day(e).dayOfMonth)
         assertTrue(Plan.isBirthday(e))
         assertEquals("Ronny 14. Februar", e.raw)
+    }
+
+    /** While it is being said: the day it comes back on in front, and the year that was understood on the block. */
+    @Test fun aBirthdayBeingSaidShowsItsNextDayAndTheYear() {
+        val record = recordBirthday()
+        val words = android.os.Bundle().apply { putStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf("Oma Hildegard 14. Februar 1948")) }
+        shadowOf(org.robolectric.shadows.ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnPartialResults(words)
+        idleMain()
+        val next = LocalDate.now().let { today -> LocalDate.of(today.year, 2, 14).let { if (it.isBefore(today)) it.plusYears(1) else it } }
+        val item = record.findViewById<BlockList>(R.id.found).items.single()
+        assertEquals("Geburtstag Oma Hildegard", item.block.title.toString())
+        assertEquals(next, item.day)
+        assertEquals("14. Februar 1948 · wird ${next.year - 1948}", item.block.more.toString())
+        // The hint has done its part.
+        assertEquals(View.GONE, record.findViewById<View>(R.id.detail).visibility)
     }
 
     @Test fun aBirthdayWithATimeIsStillTheWholeDay() {
@@ -171,7 +186,7 @@ class AddingByTabTest {
         say("Ronny")
         // Read first ("Einen Moment …"), then asked again.
         waitFor { status(record) == "Wessen Geburtstag, und wann?" }
-        assertEquals("Sag, wer wann Geburtstag hat, z. B. „Ronny am 14. Februar 1985“", detail(record))
+        assertEquals("Sag, wer wann Geburtstag hat, z.\u00A0B. „Ronny am 14. Februar 1985“", detail(record))
         assertTrue(Db(app).all().isEmpty())
     }
 
@@ -262,10 +277,8 @@ class AddingByTabTest {
         val ronny = Store.save(app, Parsed(Kind.APPOINTMENT, "Ronny", LocalDate.now().plusMonths(2).atStartOfDay(), null, true), "Ronny")
         val visit = Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", LocalDate.now().plusDays(3).atTime(10, 0), null, false), "Zahnarzt")
         val main = main()
-        val list = main.findViewById<ListView>(R.id.list)
         fun open(title: String): com.google.android.material.bottomsheet.BottomSheetDialog {
-            (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
-                .first { it.findViewById<TextView>(R.id.title).text == title }.findViewById<View>(R.id.card).performClick()
+            main.entryRow(title).findViewById<View>(R.id.card).performClick()
             return ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         }
         // An appointment at a time is not someone's day.
@@ -274,9 +287,9 @@ class AddingByTabTest {
         visitSheet.dismiss()
 
         val sheet = open(ronny.title)
-        val button = sheet.findViewById<TextView>(R.id.birthday_entry)!!
+        val button = sheet.findViewById<IconRow>(R.id.birthday_entry)!!
         assertEquals(View.VISIBLE, button.visibility)
-        assertEquals("Als Geburtstag eintragen", button.text.toString())
+        assertEquals("Als Geburtstag eintragen", (button.getChildAt(1) as TextView).text.toString())
         button.performClick()
         idleMain()
         val e = Db(app).get(ronny.id)!!
@@ -285,8 +298,8 @@ class AddingByTabTest {
         assertTrue(e.allDay)
         assertTrue(Plan.isBirthday(e))
         // Two months off: no longer among what is coming up, but with the birthdays.
-        assertFalse((0 until list.adapter.count).any { (list.adapter.getItem(it) as Entry).id == ronny.id })
+        assertEquals(listOf("Zahnarzt"), main.entryTitles())
         main.tap(2)
-        assertEquals(listOf("Geburtstag Ronny"), (0 until list.adapter.count).map { (list.adapter.getItem(it) as Entry).title })
+        assertEquals(listOf("Geburtstag Ronny"), main.entryTitles())
     }
 }

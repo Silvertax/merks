@@ -53,7 +53,7 @@ class MainScreenTest {
     }
 
     private fun MainActivity.list() = findViewById<ListView>(R.id.list)
-    private fun MainActivity.rows(): List<View> = list().let { l -> (l.headerViewsCount until l.adapter.count).map { l.adapter.getView(it, null, l) } }
+    private fun MainActivity.rows(): List<View> = entryRows()
     private fun View.title() = findViewById<TextView>(R.id.title).text.toString()
     private fun MainActivity.titles() = rows().map { it.title() }
     private fun MainActivity.row(title: String) = rows().first { it.title() == title }
@@ -316,15 +316,14 @@ class MainScreenTest {
         assertEquals(View.VISIBLE, main.findViewById<View>(R.id.today_date).visibility)
     }
 
-    /** Small phone: the list has room for more than the next thing, and the way to the widgets waits in the settings. */
+    /** Small phone: the list has room for more than the next thing, and the way to the widgets is at its end. */
     @Config(qualifiers = "de-rDE-w320dp-h568dp")
     @Test fun aSmallPhoneLeavesRoomForTheList() {
         // Nothing in it yet: how to get a widget is said with the welcome, not below the buttons.
-        fun widgetHints(main: MainActivity) = listOf(R.id.add_widget, R.id.empty_widget).map { main.findViewById<View>(it).visibility == View.VISIBLE }
-        assertEquals(listOf(false, true), widgetHints(start().get()))
+        assertEquals(R.id.empty_widget, start().get().wayToTheWidgets()!!.id)
         appointment("Zahnarzt", today.plusDays(2).atTime(10, 0))
         val main = start().get()
-        assertEquals(listOf(false, false), widgetHints(main))
+        assertEquals(R.id.add_widget, main.wayToTheWidgets()!!.id)
         assertTrue("list ${main.list().height}", main.list().height > 160)
     }
 

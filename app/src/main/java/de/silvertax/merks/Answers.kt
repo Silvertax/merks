@@ -13,8 +13,11 @@ import java.time.ZoneId
  * nothing is saved, and nothing leaves the phone.
  */
 object Answers {
-    /** [heading] says what was found, or that nothing was; [lines] the entries, soonest first. */
-    data class Answer(val heading: String, val lines: List<String>) {
+    /**
+     * [heading] says what was found, or that nothing was; [lines] the entries, soonest first, in words, and [found]
+     * the entries themselves, each with its date (null for a note); [more] how many there are besides those.
+     */
+    data class Answer(val heading: String, val lines: List<String>, val found: List<Pair<Entry, Long?>> = emptyList(), val more: String? = null) {
         val text get() = (listOf(heading) + lines).joinToString("\n")
     }
 
@@ -33,10 +36,11 @@ object Answers {
         }
         if (found.isEmpty()) return Answer(nothing(ctx, q), emptyList())
         val oneDay = q.words.isEmpty() && q.from != null && q.from == q.to
-        val lines = found.take(MOST).map { (e, start) -> line(ctx, e, start, oneDay) }
+        val named = found.take(MOST)
+        val lines = named.map { (e, start) -> line(ctx, e, start, oneDay) }
         val more = (found.size - MOST).takeIf { it > 0 }?.let { c.resources.getQuantityString(R.plurals.answer_more, it, it) }
         val heading = if (oneDay) Format.dayText(ctx, q.from!!) + ":" else c.getString(R.string.answer_found)
-        return Answer(heading, lines + listOfNotNull(more))
+        return Answer(heading, lines + listOfNotNull(more), named, more)
     }
 
     /** What is about the words asked for, best first; dates still to come, or a note when no date has them. */

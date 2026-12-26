@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/w_card"
     android:orientation="vertical"
-    android:paddingHorizontal="14dp"
+    android:paddingHorizontal="12dp"
     android:paddingVertical="8dp">
 
     <!-- The upper lane takes what the buttons leave, so they are always whole, whatever the size of the print. -->

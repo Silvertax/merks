@@ -8,31 +8,32 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical"
-    android:paddingStart="20dp"
-    android:paddingTop="20dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="12dp">
+    android:paddingHorizontal="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
+        android:clipChildren="false"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        tools:ignore="InefficientWeight">
+        android:orientation="horizontal">
 
-        <!-- The ring grows with the voice, so one can see that the app is listening. Smaller where the lines are short. -->
+        <!-- The ring grows with the voice, so one can see that the app is listening. -->
         <FrameLayout
             android:id="@+id/mic_frame"
-            android:layout_width="88dp"
-            android:layout_height="88dp"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="-6dp"
             android:clipChildren="false">
 
             <View
                 android:id="@+id/pulse"
-                android:layout_width="60dp"
-                android:layout_height="60dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center"
                 android:alpha="0.25"
                 android:background="@drawable/circle_bg"
@@ -40,54 +41,25 @@
 
             <ImageView
                 android:id="@+id/mic"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:layout_gravity="center"
                 android:background="@drawable/circle_bg"
                 android:backgroundTint="?attr/colorPrimary"
                 android:importantForAccessibility="no"
-                android:padding="14dp"
+                android:padding="10dp"
                 android:src="@drawable/ic_mic"
                 app:tint="?attr/colorOnPrimary" />
         </FrameLayout>
 
-        <ScrollView
-            android:id="@+id/words"
+        <TextView
+            android:id="@+id/status"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:fadingEdgeLength="20dp"
-            android:requiresFadingEdge="vertical"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceTitleLarge"
-                    android:textColor="?attr/colorOnSurface" />
-
-                <TextView
-                    android:id="@+id/spoken"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:maxLines="3"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-
-                <TextView
-                    android:id="@+id/detail"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textColor="?attr/colorPrimary" />
-            </LinearLayout>
-        </ScrollView>
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:textAppearance="?attr/textAppearanceTitleLarge"
+            android:textColor="?attr/colorOnSurface" />
 
         <!-- The mascot listens along and cheers when something is saved. -->
         <de.silvertax.merks.MascotView
@@ -98,67 +70,47 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- As many side by side as fit, the others in a line below them. -->
-    <de.silvertax.merks.ButtonRow
+    <ScrollView
+        android:id="@+id/words"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp">
+        android:layout_weight="1"
+        android:fadingEdgeLength="20dp"
+        android:requiresFadingEdge="vertical"
+        tools:ignore="InefficientWeight">
 
-        <Button
-            android:id="@+id/keep"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/answer_keep"
-            android:visibility="gone" />
+            android:orientation="vertical"
+            android:paddingBottom="12dp">
 
-        <Button
-            android:id="@+id/undo"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/undo"
-            android:visibility="gone" />
+            <TextView
+                android:id="@+id/spoken"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:maxLines="3"
+                android:textAppearance="@style/TextAppearance.Merks.Heard"
+                android:textColor="?attr/colorOnSurface" />
 
-        <Button
-            android:id="@+id/change"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/change"
-            android:visibility="gone" />
+            <!-- What was understood, saved or found, as it stands in the list. -->
+            <de.silvertax.merks.BlockList
+                android:id="@+id/found"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:visibility="gone" />
 
-        <Button
-            android:id="@+id/note"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/note_add_short"
-            android:visibility="gone" />
+            <TextView
+                android:id="@+id/detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+    </ScrollView>
 
-        <Button
-            android:id="@+id/retry"
-            style="@style/Widget.Merks.Button.Tonal"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="@string/retry"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/done"
-            style="@style/Widget.Material3.Button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="@string/done"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/stop"
-            style="@style/Widget.Merks.Button.Tonal"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/stop" />
-    </de.silvertax.merks.ButtonRow>
+    <include layout="@layout/record_buttons" />
 </LinearLayout>

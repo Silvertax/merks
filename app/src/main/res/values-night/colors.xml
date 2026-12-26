@@ -8,6 +8,9 @@
     <color name="m_on_secondary">#462B00</color>
     <color name="m_secondary_container">#5E3C00</color>
     <color name="m_on_secondary_container">#FFDDB0</color>
+    <!-- Birthdays: a rose as calm as the other two. -->
+    <color name="m_birthday">#69264A</color>
+    <color name="m_on_birthday">#FFD9E3</color>
     <color name="m_background">#141312</color>
     <color name="m_on_background">#E8E4DD</color>
     <color name="m_surface">#141312</color>
@@ -32,6 +35,7 @@
     <color name="w_on_surface">#E6ECEB</color>
     <color name="w_on_surface_variant">#B4C0BE</color>
     <color name="w_outline">#33403E</color>
+    <color name="w_tile">#283231</color>
     <color name="w_primary">#7FD8CB</color>
     <color name="w_on_primary">#00382F</color>
     <color name="w_tonal">#12463F</color>

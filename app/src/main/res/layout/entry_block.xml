@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a block says; see EntryBlock for its colours. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseCompoundDrawables"
+    tools:parentTag="com.google.android.material.card.MaterialCardView">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="12dp">
+
+        <LinearLayout
+            android:id="@+id/texts"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingVertical="10dp">
+
+            <!-- Only on what comes next: "Up next", and how long until it starts. -->
+            <de.silvertax.merks.NextHead
+                android:id="@+id/hero_head"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/hero_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/next_up_label"
+                    android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+                <TextView
+                    android:id="@+id/hero_countdown"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/chip_bg"
+                    android:paddingHorizontal="9dp"
+                    android:paddingVertical="1dp"
+                    android:textAppearance="?attr/textAppearanceTitleSmall" />
+            </de.silvertax.merks.NextHead>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <de.silvertax.merks.WholeWords
+                    android:id="@+id/title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="3"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <!-- Where there is no line below the title that could have it. -->
+                <ImageView
+                    android:id="@+id/title_symbol"
+                    style="@style/Merks.BlockSymbol"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/when_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <de.silvertax.merks.WordRow
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1">
+
+                    <de.silvertax.merks.WholeWords
+                        android:id="@+id/entry_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="10dp"
+                        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                    <TextView
+                        android:id="@+id/sub"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium" />
+                </de.silvertax.merks.WordRow>
+
+                <!-- What it is, where the colour alone would have to say it: a bell, a cake. -->
+                <ImageView
+                    android:id="@+id/kind_symbol"
+                    style="@style/Merks.BlockSymbol"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+
+            <!-- What goes with it, e.g. what to bring. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/note_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/note_symbol"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_note" />
+
+                <TextView
+                    android:id="@+id/entry_note"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="4"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+            </de.silvertax.merks.IconRow>
+        </LinearLayout>
+
+        <!-- What goes with one tap: a note without a date, a reminder that rang. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/note_done"
+            style="@style/Widget.Merks.Tick"
+            android:layout_marginStart="6dp"
+            android:visibility="gone" />
+    </LinearLayout>
+</merge>

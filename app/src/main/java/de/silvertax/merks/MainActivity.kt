@@ -46,6 +46,9 @@ class MainActivity : MerksActivity() {
     private var starts: Map<Long, Long?> = emptyMap()
     private var heads: Map<Int, String> = emptyMap()
 
+    /** The day each of them stands under; none for a note. */
+    private var days: List<LocalDate?> = emptyList()
+
     /** What comes next, as the widgets have it: the first card, larger, with how long until it starts. */
     private var hero: Entry? = null
 
@@ -71,21 +74,17 @@ class MainActivity : MerksActivity() {
     private lateinit var notices: View
     private lateinit var noticeHead: android.widget.FrameLayout
 
-    /**
-     * Whether a line of the list holds the title beside the time: not with large print or on a small phone,
-     * where the time goes below it. In widths of a letter, so to say: the room divided by the size of the print.
-     */
-    private val wideLines by lazy {
-        val c = resources.configuration
-        val list = if (sideways) c.screenWidthDp * 3 / 5 else c.screenWidthDp
-        // "10:00 AM" is wider than "10:00".
-        list / c.fontScale >= (if (Lang.isGerman(this) || android.text.format.DateFormat.is24HourFormat(this)) 350 else 380)
-    }
+    /** Short lines, with large print or on a small phone: in widths of a letter, so to say, the room divided by the size of the print. */
+    private val shortLines by lazy { resources.configuration.let { (if (sideways) it.screenWidthDp * 3 / 5 else it.screenWidthDp) / it.fontScale < 340 } }
 
-    /** Little room between the header and the big buttons, see [fitRoom]. */
+    /** The hint at the end of the list that Merks has widgets, until one is on the home screen. */
+    internal lateinit var widgetHint: View
+        private set
+
+    /** Little room between the header and the buttons, see [fitRoom]. */
     private var low = false
 
-    /** Plenty of it: also for the hint about the widgets below the buttons. */
+    /** Plenty of it: also for a big picture in an empty tab. */
     private var roomy = false
 
     /** Held sideways, with the buttons beside the list (see layout-w560dp-land). */
@@ -106,11 +105,19 @@ class MainActivity : MerksActivity() {
         findViewById<RoomLayout>(R.id.main_root)?.onRoom = ::fitRoom
         val slot = findViewById<ViewGroup>(R.id.notices_slot)
         notices = layoutInflater.inflate(R.layout.main_notices, slot, false).also { slot.addView(it) }
-        noticeHead = android.widget.FrameLayout(this)
         list = findViewById(R.id.list)
         empty = findViewById(R.id.empty)
-        // Short lines: more of the width for the cards.
-        if (!wideLines) list.setPadding(px(10), list.paddingTop, px(10), list.paddingBottom)
+        // Short lines: closer to the edges, all of it alike.
+        val side = px(if (shortLines) 10 else 16)
+        if (shortLines) {
+            list.setPaddingRelative(px(6), list.paddingTop, side, list.paddingBottom)
+            for (id in listOf(R.id.notices_slot, R.id.empty_words, R.id.buttons)) findViewById<View>(id).run { setPaddingRelative(side, paddingTop, side, paddingBottom) }
+            findViewById<View>(R.id.tabs).updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = side; marginEnd = side }
+            findViewById<View>(R.id.header).run { setPaddingRelative(px(14), paddingTop, px(2), paddingBottom) }
+        }
+        // The notices above the list are as wide as the tabs and the buttons.
+        noticeHead = android.widget.FrameLayout(this).apply { setPaddingRelative(side - list.paddingStart, 0, side - list.paddingEnd, 0) }
+        widgetHint = layoutInflater.inflate(R.layout.main_hint, list, false)
         list.adapter = adapter
         tab = savedInstanceState?.getString(STATE_TAB)?.let { name -> Tab.entries.find { it.name == name } }
             ?: tabFrom(intent) ?: Tab.AGENDA
@@ -140,13 +147,12 @@ class MainActivity : MerksActivity() {
             startActivity(SettingsActivity.intent(this))
         }
         widgets = WidgetPicker(this)
-        findViewById<View>(R.id.add_widget).setOnClickListener { widgets.show() }
+        widgetHint.findViewById<View>(R.id.add_widget).setOnClickListener { widgets.show() }
         findViewById<View>(R.id.empty_widget).setOnClickListener { widgets.show() }
         // "Type" on the app icon (long press): typing right away, then back to this list with the entry in it.
         if (savedInstanceState == null && intent?.action == ACTION_WRITE) startActivity(EditActivity.newIntent(this))
         tones = Appearance.tones(this)
         if (tones.size > 1) mixButtons()
-        Fit.alike(listOf(findViewById(R.id.photo), findViewById(R.id.write), findViewById(R.id.from_file)))
         // Everything that is coming up as a text, e.g. for the family chat.
         // From the notes or the birthdays tab: those.
         findViewById<View>(R.id.share).setOnClickListener {
@@ -236,41 +242,39 @@ class MainActivity : MerksActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
-    /** The three tabs: symbol, how many, name; the number beside the symbol, as a count. */
+    /**
+     * The three tabs, tiles side by side as the rows of the settings are one below the other: round at both ends,
+     * slight corners between. The one shown is round all over, in the app's colour.
+     */
     private fun setUpTabs() {
-        val selected = MaterialColors.getColor(tabs, M.attr.colorPrimary)
-        val other = MaterialColors.getColor(tabs, M.attr.colorOnSurfaceVariant)
-        fun states(on: Int, off: Int) = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()), intArrayOf(on, off))
-        val ink = states(selected, other)
-        val pill = states(selected, MaterialColors.getColor(tabs, M.attr.colorSurfaceContainerHighest))
-        val pillText = states(MaterialColors.getColor(tabs, M.attr.colorOnPrimary), other)
-        // The symbol and its number grow a little with large print, as far as there is room for them.
-        val grow = resources.configuration.fontScale.coerceIn(1f, 1.35f) * resources.displayMetrics.density
+        fun colour(attr: Int) = MaterialColors.getColor(tabs, attr)
+        val density = resources.displayMetrics.density
+        fun tile(colour: Int, start: Float, end: Float) = android.graphics.drawable.GradientDrawable().apply {
+            setColor(colour)
+            cornerRadii = floatArrayOf(start, start, end, end, end, end, start, start).map { it * density }.toFloatArray()
+        }
+        val selected = intArrayOf(android.R.attr.state_selected)
+        val ink = ColorStateList(arrayOf(selected, intArrayOf()), intArrayOf(colour(M.attr.colorOnPrimaryContainer), colour(M.attr.colorOnSurfaceVariant)))
         for (t in Tab.entries) {
             val view = layoutInflater.inflate(R.layout.tab_main, tabs, false)
-            view.findViewById<View>(R.id.tab_top).updateLayoutParams { height = (24 * grow).toInt() }
-            view.findViewById<ImageView>(R.id.tab_icon).apply {
-                setImageResource(tabIcon(t))
-                imageTintList = ink
-                updateLayoutParams {
-                    width = (24 * grow).toInt()
-                    height = width
-                }
+            val first = t.ordinal == 0
+            val last = t.ordinal == Tab.entries.size - 1
+            view.background = android.graphics.drawable.StateListDrawable().apply {
+                addState(selected, tile(colour(M.attr.colorPrimaryContainer), 24f, 24f))
+                addState(intArrayOf(android.R.attr.state_pressed), tile(colour(M.attr.colorSurfaceContainerHighest), if (first) 24f else 8f, if (last) 24f else 8f))
+                addState(intArrayOf(), tile(colour(M.attr.colorSurfaceContainer), if (first) 24f else 8f, if (last) 24f else 8f))
+                setEnterFadeDuration(120)
+                setExitFadeDuration(120)
             }
+            if (!last) view.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginEnd = px(TAB_GAP) }
             view.findViewById<TextView>(R.id.tab_label).apply {
                 setText(tabName(t))
                 setTextColor(ink)
             }
-            view.findViewById<TextView>(R.id.tab_count).apply {
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 12 * grow)
-                minWidth = (20 * grow).toInt()
-                updateLayoutParams { height = (20 * grow).toInt() }
-                backgroundTintList = pill
-                setTextColor(pillText)
-            }
+            view.findViewById<TextView>(R.id.tab_count).setTextColor(ink)
             tabs.addTab(tabs.newTab().setCustomView(view).setTag(t).setContentDescription(tabName(t)), t == tab)
         }
-        Fit.alike(Tab.entries.map { tabs.getTabAt(it.ordinal)!!.customView!!.findViewById(R.id.tab_label) })
+        tabs.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ -> if (right - left != oldRight - oldLeft) tabs.post { fitTabs() } }
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(chosen: TabLayout.Tab) {
                 val t = chosen.tag as? Tab ?: return
@@ -289,6 +293,30 @@ class MainActivity : MerksActivity() {
                 if (entries.isNotEmpty()) list.smoothScrollToPosition(0)
             }
         })
+    }
+
+    /**
+     * Each tab as wide as its name needs, and the names as large as the print is set, all alike, as far as they fit
+     * side by side: in large print they get smaller, and the numbers beside them give way first.
+     */
+    private fun fitTabs() {
+        if (tabs.width == 0) return
+        val views = Tab.entries.map { tabs.getTabAt(it.ordinal)!!.customView!! }
+        val labels = views.map { it.findViewById<TextView>(R.id.tab_label) }
+        val counts = views.map { it.findViewById<TextView>(R.id.tab_count) }
+        val full = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
+        val names = labels.map { l -> android.text.TextPaint(l.paint).apply { textSize = full }.measureText(l.text.toString()) }
+        val numbers = counts.map { c -> if (c.text.isNullOrEmpty()) 0f else c.paint.measureText(c.text.toString()) + px(6) }
+        val room = tabs.width - 2 * px(TAB_GAP) - 3f * 2 * px(TAB_SIDE)
+        val numbered = names.sum() + numbers.sum() <= room
+        val size = full * (room / names.sum()).coerceAtMost(1f)
+        views.indices.forEach { i ->
+            counts[i].visibility = if (numbered && !counts[i].text.isNullOrEmpty()) View.VISIBLE else View.GONE
+            if (kotlin.math.abs(labels[i].textSize - size) > .5f) labels[i].setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
+            (views[i].parent as View).updateLayoutParams<LinearLayout.LayoutParams> {
+                weight = names[i] * size / full + (if (numbered) numbers[i] else 0f) + 2 * px(TAB_SIDE)
+            }
+        }
     }
 
     /**
@@ -312,29 +340,24 @@ class MainActivity : MerksActivity() {
         tabs.getTabAt(t.ordinal)?.takeIf { !it.isSelected }?.select()
     }
 
-    private fun tabIcon(t: Tab) = when (t) {
-        Tab.AGENDA -> R.drawable.ic_event
-        Tab.NOTES -> R.drawable.ic_note
-        Tab.BIRTHDAYS -> R.drawable.ic_cake
-    }
-
     private fun tabName(t: Tab) = when (t) {
         Tab.AGENDA -> R.string.tab_agenda
         Tab.NOTES -> R.string.tab_notes
         Tab.BIRTHDAYS -> R.string.tab_birthdays
     }
 
-    /** How many are in each tab: beside the symbol, and read out with the name. */
+    /** How many are in each tab: beside the name where there is room, and read out with it. */
     private fun showCounts(counts: Map<Tab, Int>) {
         for (t in Tab.entries) {
             val n = counts[t] ?: 0
             val item = tabs.getTabAt(t.ordinal) ?: continue
             item.customView?.findViewById<TextView>(R.id.tab_count)?.apply {
-                text = java.text.NumberFormat.getIntegerInstance(Lang.locale(this@MainActivity)).format(n)
+                text = if (n > 0) java.text.NumberFormat.getIntegerInstance(Lang.locale(this@MainActivity)).format(n) else null
                 visibility = if (n > 0) View.VISIBLE else View.GONE
             }
             item.contentDescription = if (n > 0) resources.getQuantityString(R.plurals.tab_description, n, getString(tabName(t)), n) else getString(tabName(t))
         }
+        fitTabs()
     }
 
     /** Where [e] is found: the notes, the first tab, or with the birthdays when that is still more than a week off. */
@@ -477,56 +500,41 @@ class MainActivity : MerksActivity() {
         reload()
         showOpenEntry()
         Glance.refresh(this)
-        showWidgetHint()
         ticker.postDelayed(tick, 60_000L)
     }
 
     /**
-     * "Put on the home screen": only until a widget is there; then it waits in the settings, out of the way.
-     * There too when the list needs the room, on a small screen or with large print; while there is nothing
-     * in the list yet, it goes with the welcome then.
+     * "Put on the home screen": only until a widget is there; then it waits in the settings, out of the way. At the
+     * end of what is coming up, so that it takes no room from it; with the welcome while there is nothing in the app.
      */
     private fun showWidgetHint() {
         val none = !WidgetPicker.anyPlaced(this)
-        val below = none && (roomy || (all.isEmpty() && !low))
-        findViewById<View>(R.id.add_widget).visibility = if (below) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.empty_widget).visibility = if (none && !below && all.isEmpty()) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.empty_widget).visibility = if (none && all.isEmpty()) View.VISIBLE else View.GONE
+        val here = none && tab == Tab.AGENDA && entries.isNotEmpty()
+        if (here && list.footerViewsCount == 0) list.addFooterView(widgetHint, null, false)
+        if (!here && list.footerViewsCount > 0) list.removeFooterView(widgetHint)
     }
 
     private fun px(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 
     /**
-     * The [height] there is, in dp, decides how large the header, the tabs and the buttons are: with a large
-     * display size or in large print the list between them would show a single appointment otherwise. Held
-     * sideways the buttons stand beside the list, with sizes of their own (see dimens.xml).
+     * The [height] there is, in dp, decides how high the header and the buttons are: with a large display size or in
+     * large print the list between them needs all the room it can get. Held sideways the buttons stand beside the
+     * list, with sizes of their own (see dimens.xml).
      */
     private fun fitRoom(height: Float) {
         val print = resources.configuration.fontScale.coerceIn(1f, 1.5f)
         low = height < 270 + 410 * print
         roomy = height / print >= 700
-        fun View.around(top: Int, bottom: Int) = setPaddingRelative(paddingStart, px(top), paddingEnd, px(bottom))
-        findViewById<View>(R.id.header).around(if (low) 6 else 16, if (low) 0 else 8)
-        for (t in Tab.entries) {
-            val view = tabs.getTabAt(t.ordinal)?.customView ?: continue
-            view.around(if (low) 3 else 6, if (low) 5 else 8)
-            view.findViewById<View>(R.id.tab_label).updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = px(if (low) 1 else 4) }
+        findViewById<View>(R.id.header).run {
+            minimumHeight = px(if (low) 56 else 60)
+            setPaddingRelative(paddingStart, px(4), paddingEnd, 0)
         }
-        findViewById<View>(R.id.buttons).around(if (low) 4 else 8, if (low) 6 else 12)
-        findViewById<MaterialButton>(R.id.speak).apply {
-            minHeight = px(if (low) 62 else 76)
+        findViewById<View>(R.id.buttons).run { setPaddingRelative(paddingStart, px(if (low) 6 else 8), paddingEnd, px(if (low) 6 else 12)) }
+        for (id in listOf(R.id.speak, R.id.photo, R.id.write, R.id.from_file)) findViewById<MaterialButton>(id).run {
+            minHeight = px(if (low) 58 else 64)
             minimumHeight = minHeight
-            insetTop = px(if (low) 3 else 6)
-            insetBottom = insetTop
         }
-        findViewById<View>(R.id.tiles).updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = px(if (low) 6 else 10) }
-        for (id in listOf(R.id.photo, R.id.write, R.id.from_file)) findViewById<MaterialButton>(id).apply {
-            minHeight = px(if (low) 60 else 80)
-            minimumHeight = minHeight
-            around(if (low) 5 else 12, if (low) 5 else 12)
-            iconSize = px(if (low) 24 else 28)
-            iconPadding = px(if (low) 2 else 6)
-        }
-        showWidgetHint()
         showMascot()
     }
 
@@ -536,34 +544,61 @@ class MainActivity : MerksActivity() {
         super.onPause()
     }
 
-    /** "Heute ist Sonntag" over "13. Dezember": the day at a glance, as on a day clock. */
+    /** "Sonntag, 13. Dezember": the day at a glance; where the line is too short for that, the weekday above the date. */
     private fun showToday() {
         val today = java.time.LocalDate.now()
         shownDay = today
-        findViewById<TextView>(R.id.today_weekday).text = getString(R.string.today_is, Format.weekday(this, today))
         val date = findViewById<TextView>(R.id.today_date)
-        date.text = Format.dayAndMonth(this, today)
-        // The date before the logo, where there is not room for both: with a large display size, in large print.
         val c = resources.configuration
-        val beside = 20 + 40 + 12 + 2 * 56 + 8 + (if (entries.isNotEmpty() && Prefs.mascot(this) != null) 52 else 0)
+        val beside = 20 + 8 + 2 * 48 + (if (entries.isNotEmpty() && Prefs.mascot(this) != null) 48 else 0)
         val room = px((if (sideways) c.screenWidthDp * 2 / 5 else c.screenWidthDp) - beside)
-        val size = resources.displayMetrics.let { android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 24f, it) }
-        val wide = android.text.TextPaint(date.paint).apply { textSize = size }.measureText(date.text.toString())
-        val logo = wide * .8f <= room
-        findViewById<View>(R.id.logo).visibility = if (logo) View.VISIBLE else View.GONE
-        (date.parent as View).updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = px(if (logo) 12 else 0) }
+        // The same for every day of the year, whatever its name: otherwise the header would be higher on some.
+        val oneLine = longestDay * .8f <= room
+        findViewById<TextView>(R.id.today_weekday).run {
+            visibility = if (oneLine) View.GONE else View.VISIBLE
+            text = Format.weekday(this@MainActivity, today)
+        }
+        date.text = if (oneLine) Format.weekdayAndDate(this, today) else Format.dayAndMonth(this, today)
+    }
+
+    /** How wide the longest day is, "Donnerstag, 24. September" or so, in the full size of the header. */
+    private val longestDay by lazy {
+        val paint = android.text.TextPaint(findViewById<TextView>(R.id.today_date).paint).apply {
+            textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 24f, resources.displayMetrics)
+        }
+        val monday = LocalDate.of(2024, 1, 1)
+        val weekday = (0L..6L).map { Format.weekday(this, monday.plusDays(it)) }.maxBy { paint.measureText(it) }
+        val date = (1..12).map { Format.dayAndMonth(this, LocalDate.of(2024, it, 28)) }.maxBy { paint.measureText(it) }
+        paint.measureText("$weekday, $date")
     }
 
     /**
-     * The mascot chosen in the settings: in the header, or, when the list is empty, big in place of the
-     * logo (and only there, not twice). Where there is little room, the words come first: no big picture.
+     * The mascot chosen in the settings: in the header, or, when the list is empty, big above the words (and only
+     * there, not twice). Without one, there stands the app's mark for the welcome, and in an empty tab its symbol.
+     * Where there is little room, the words come first: no big picture.
      */
     private fun showMascot() {
         val m = Prefs.mascot(this)
         val big = entries.isEmpty() && (roomy || (!low && all.isNotEmpty()))
         findViewById<MascotView>(R.id.mascot).mascot = m.takeIf { !big }
         findViewById<MascotView>(R.id.empty_mascot).mascot = m.takeIf { big }
-        findViewById<View>(R.id.empty_logo).visibility = if (m == null && big) View.VISIBLE else View.GONE
+        findViewById<ImageView>(R.id.empty_picture).run {
+            visibility = if (m == null && big) View.VISIBLE else View.GONE
+            val welcome = all.isEmpty()
+            setImageResource(
+                when {
+                    welcome -> R.drawable.ic_logo
+                    tab == Tab.AGENDA -> R.drawable.ic_event
+                    tab == Tab.NOTES -> R.drawable.ic_note
+                    else -> R.drawable.ic_cake
+                },
+            )
+            imageTintList = if (welcome) null else ColorStateList.valueOf(MaterialColors.getColor(this, M.attr.colorOnPrimaryContainer))
+            background = if (welcome) null else androidx.core.content.ContextCompat.getDrawable(context, R.drawable.circle_bg)
+            backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(this, M.attr.colorPrimaryContainer))
+            val around = if (welcome) 0 else px(24)
+            setPadding(around, around, around, around)
+        }
     }
 
     private fun reload() {
@@ -599,7 +634,8 @@ class MainActivity : MerksActivity() {
                 // What rang and is not ticked off yet comes right after it, before the rest of the day.
                 val (over, rest) = upcoming.filter { it.id != hero?.id }.partition { Plan.isOver(it, now, zone) }
                 val (rang, missed) = over.partition { it.kind == Kind.REMINDER }
-                entries = listOfNotNull(hero) + rang + missed + rest + all.filter { it.done && it.start != null && Plan.inAgenda(it, now, zone) }
+                val done = all.filter { it.done && it.start != null && Plan.inAgenda(it, now, zone) }.sortedBy { starts[it.id] }
+                entries = listOfNotNull(hero) + rang + missed + rest + done
                 // A heading where a new part of the list begins: today, tomorrow, this week, next week,
                 // later, ticked off. So a date further away is seen to be further away. Only with two
                 // parts or more; the card for what comes next has its own, and the one after it always gets one.
@@ -623,6 +659,7 @@ class MainActivity : MerksActivity() {
                     .associate { (i, m) -> i to Format.monthHeading(this, m!!, withYear = m.year != today.year) }
             }
         }
+        days = entries.map { dayOf(it, now, zone) }
         showToday()
         adapter.notifyDataSetChanged()
         val shareable = if (tab == Tab.AGENDA) upcoming else entries.filter { !it.done }
@@ -632,7 +669,15 @@ class MainActivity : MerksActivity() {
         list.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
         showReminderTrouble()
         placeNotices()
+        showWidgetHint()
         askAboutGone()
+    }
+
+    /** The day [e] stands under: the one it begins on, or today when it goes on since an earlier one. */
+    private fun dayOf(e: Entry, now: Long, zone: ZoneId): LocalDate? {
+        val day = Instant.ofEpochMilli(starts[e.id] ?: return null).atZone(zone).toLocalDate()
+        val today = LocalDate.now(zone)
+        return if (day.isBefore(today) && !e.done && !Plan.isOver(e, now, zone)) today else day
     }
 
     /** "Später im Dezember", "Januar 2027": the heading for what is further away than next week. */
@@ -673,7 +718,7 @@ class MainActivity : MerksActivity() {
                 iconTint = ColorStateList.valueOf(tone(i).onContainer)
             }
         }
-        for (id in listOf(R.id.add_widget, R.id.empty_widget)) findViewById<MaterialButton>(id).apply {
+        widgetHint.findViewById<MaterialButton>(R.id.add_widget).run {
             setTextColor(tone(4).primary)
             iconTint = ColorStateList.valueOf(tone(4).primary)
         }
@@ -702,8 +747,9 @@ class MainActivity : MerksActivity() {
     )
 
     /**
-     * An entry's details, from below: what kind it is, what and when large, its note and where it came
-     * from; below them what can be done with it, a row each, and "Done" at the bottom, where the thumb is.
+     * An entry's details, from below, laid out as the form it can be changed in: what it is, large, then a row each
+     * for when it is, how often, when it reminds, its note and where it came from; at the bottom, where the thumb is,
+     * what can be done with it.
      */
     @android.annotation.SuppressLint("InflateParams") // a sheet of its own, with no parent to fit into
     private fun details(e: Entry) {
@@ -714,59 +760,56 @@ class MainActivity : MerksActivity() {
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         sheet.behavior.skipCollapsed = true
         val start = starts[e.id]
-        wholeTimes(v.findViewById(R.id.entry_when), v.findViewById(R.id.entry_reminder), v.findViewById(R.id.entry_source))
+        val now = System.currentTimeMillis()
+        val birthday = Plan.hasAge(e)
+
+        /** A row with what [text] says, or none. */
+        fun say(row: Int, words: Int, text: CharSequence?) = v.findViewById<TextView>(words).also {
+            it.text = text
+            v.findViewById<View>(row).visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        wholeTimes(v.findViewById(R.id.entry_when), v.findViewById(R.id.entry_reminder), v.findViewById(R.id.entry_overlap), v.findViewById(R.id.entry_source))
         v.findViewById<TextView>(R.id.entry_title).text = e.title
-        v.findViewById<TextView>(R.id.entry_when).apply {
-            text = start?.let { listOfNotNull(Format.whenText(this@MainActivity, e, it), Format.turning(this@MainActivity, e, it)).joinToString(" · ") }
-            visibility = if (start == null) View.GONE else View.VISIBLE
+        v.findViewById<TextView>(R.id.entry_about).text =
+            listOfNotNull(if (birthday) getString(R.string.kind_birthday) else label(e), getString(R.string.is_done).takeIf { e.done }).joinToString(" · ")
+
+        // When it is, and below it how long until then; how often has a row of its own.
+        say(R.id.row_when, R.id.entry_when, start?.let { Format.whenText(this, e.copy(repeat = null), it) })
+        v.findViewById<ImageView>(R.id.when_icon).setImageResource(if (Plan.isBirthday(e)) R.drawable.ic_cake else R.drawable.ic_clock)
+        v.findViewById<TextView>(R.id.entry_soon).run {
+            text = start?.takeIf { !e.done }?.let { listOfNotNull(Format.turning(context, e, it), Format.countdown(context, e, it, now)) }
+                ?.joinToString(" · ")?.replaceFirstChar { it.titlecase(Lang.locale(context)) }
+            visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
-        v.findViewById<TextView>(R.id.entry_about).apply {
-            val birthday = Plan.hasAge(e)
-            text = listOfNotNull(if (birthday) getString(R.string.kind_birthday) else label(e), getString(R.string.is_done).takeIf { e.done }).joinToString(" · ")
-            val icon = when {
-                birthday -> R.drawable.ic_cake
-                e.kind == Kind.APPOINTMENT -> R.drawable.ic_event
-                e.kind == Kind.REMINDER -> R.drawable.ic_bell
-                else -> R.drawable.ic_note
-            }
-            withIcon(this, icon)
-        }
+        say(R.id.row_series, R.id.entry_series, start?.let { e.repeat?.let { r -> Format.repeatText(this, r, it) } }?.replaceFirstChar { it.titlecase(Lang.locale(this)) })
         // When it rings next, so nobody has to wonder; and when it cannot.
-        v.findViewById<TextView>(R.id.entry_reminder).apply {
-            val reminding = Prefs.reminding(this@MainActivity)
-            val at = Plan.nextTrigger(e, System.currentTimeMillis(), reminding, ZoneId.systemDefault())
-            val quiet = !Scheduler.canRemind(this@MainActivity)
-            text = when {
+        val reminding = Prefs.reminding(this)
+        val at = Plan.nextTrigger(e, now, reminding, ZoneId.systemDefault())
+        val quiet = at != null && !Scheduler.canRemind(this)
+        say(
+            R.id.row_reminder, R.id.entry_reminder,
+            when {
                 e.done || e.kind == Kind.NOTE -> null
-                at != null && quiet -> getString(R.string.reminders_off)
-                at != null -> getString(R.string.next_reminder, Format.dueText(this@MainActivity, e.copy(allDay = false), at, System.currentTimeMillis()))
+                quiet -> getString(R.string.reminders_off)
+                at != null -> getString(R.string.next_reminder, Format.dueText(this, e.copy(allDay = false), at, now))
                 e.remind?.isEmpty() == true -> getString(R.string.reminds_not)
                 e.kind == Kind.APPOINTMENT && e.remind == null && (if (Plan.isBirthday(e)) reminding.birthdays else reminding.usual).isEmpty() -> getString(R.string.reminds_not)
                 else -> null
-            }
-            visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
-            if (at != null && quiet) setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorError))
-            withIcon(this, R.drawable.ic_bell)
-        }
+            },
+        ).run { if (quiet) setTextColor(MaterialColors.getColor(this, M.attr.colorError)) }
         // Another appointment at the same time, so a double booking is noticed.
-        val overlap = if (e.done || start == null) null else
-            Store.overlapWarning(this, e.copy(start = start, end = e.end?.let { it - (e.start ?: it) + start }), all)
-        v.findViewById<TextView>(R.id.entry_overlap).apply {
-            text = overlap
-            visibility = if (overlap == null) View.GONE else View.VISIBLE
-        }
-        v.findViewById<TextView>(R.id.entry_note_text).apply {
-            text = e.note
-            visibility = if (e.note.isNullOrBlank()) View.GONE else View.VISIBLE
-        }
+        say(
+            R.id.row_overlap, R.id.entry_overlap,
+            if (e.done || start == null) null else Store.overlapWarning(this, e.copy(start = start, end = e.end?.let { it - (e.start ?: it) + start }), all),
+        )
+        say(R.id.row_note, R.id.entry_note_text, e.note)
         // Where it came from: what was said, the words on the photo, or in a file or message; the words
         // only when they say more than the title already does.
-        v.findViewById<TextView>(R.id.entry_source).apply {
-            val (icon, text) = source(e)
-            this.text = text
-            withIcon(this, icon)
-            setOnClickListener { maxLines = if (maxLines == 4) Int.MAX_VALUE else 4 }
-        }
+        val (icon, words) = source(e)
+        v.findViewById<ImageView>(R.id.source_icon).setImageResource(icon)
+        val origin = say(R.id.row_source, R.id.entry_source, words)
+        v.findViewById<View>(R.id.row_source).setOnClickListener { origin.maxLines = if (origin.maxLines == 3) Int.MAX_VALUE else 3 }
+
         fun action(id: Int, run: () -> Unit) = v.findViewById<View>(id).setOnClickListener {
             sheet.dismiss()
             run()
@@ -778,9 +821,9 @@ class MainActivity : MerksActivity() {
         v.findViewById<View>(R.id.birthday_entry).visibility =
             if (canBeBirthday(e)) View.VISIBLE else View.GONE
         action(R.id.birthday_entry) {
-            val birthday = Store.makeBirthday(this, e)
+            val made = Store.makeBirthday(this, e)
             reload()
-            snack(getString(R.string.made_birthday, birthday.title))
+            snack(getString(R.string.made_birthday, made.title))
                 .setAction(R.string.show_birthdays) {
                     select(Tab.BIRTHDAYS)
                     reload()
@@ -789,25 +832,27 @@ class MainActivity : MerksActivity() {
         }
         // A birthday without its year: it can be added right here, so it always says how old someone turns.
         v.findViewById<View>(R.id.born_entry).visibility =
-            if (Plan.hasAge(e) && Plan.birthYear(e, ZoneId.systemDefault()) == null) View.VISIBLE else View.GONE
+            if (birthday && Plan.birthYear(e, ZoneId.systemDefault()) == null) View.VISIBLE else View.GONE
         action(R.id.born_entry) { askBorn(e) }
         action(R.id.share_entry) { Share.send(this, Share.line(this, e, start)) }
         action(R.id.delete_entry) { delete(e) }
         // A note on its own can join one of the coming appointments instead, a birthday too (the present).
         val attachTo = coming.filter { it.kind != Kind.NOTE && it.id != e.id }
-        v.findViewById<MaterialButton>(R.id.note_entry).apply {
-            if (e.kind == Kind.NOTE) {
-                setText(R.string.note_attach)
-                setIconResource(R.drawable.ic_event)
-                visibility = if (attachTo.isEmpty()) View.GONE else View.VISIBLE
-            }
+        if (e.kind == Kind.NOTE) {
+            v.findViewById<TextView>(R.id.note_entry_text).setText(R.string.note_attach)
+            v.findViewById<ImageView>(R.id.note_entry_icon).setImageResource(R.drawable.ic_event)
+            v.findViewById<View>(R.id.note_entry).visibility = if (attachTo.isEmpty()) View.GONE else View.VISIBLE
+        } else if (!e.note.isNullOrBlank()) {
+            // Below the note that is there, which has the symbol.
+            v.findViewById<View>(R.id.note_entry_icon).visibility = View.INVISIBLE
         }
         action(R.id.note_entry) { if (e.kind == Kind.NOTE) attach(e, attachTo) else startActivity(RecordActivity.noteIntent(this, e.id)) }
         action(R.id.close_entry) {}
         // Single appointments and reminders can be ticked off; a series simply carries on.
-        v.findViewById<MaterialButton>(R.id.done_entry).apply {
+        v.findViewById<MaterialButton>(R.id.done_entry).run {
             visibility = if (e.start != null && e.repeat == null) View.VISIBLE else View.GONE
             setText(if (e.done) R.string.mark_open else R.string.action_done)
+            setIconResource(if (e.done) R.drawable.ic_undo else R.drawable.ic_check)
         }
         action(R.id.done_entry) { tick(e, !e.done) }
         shownEntry = e.id
@@ -879,16 +924,6 @@ class MainActivity : MerksActivity() {
             .open()
     }
 
-    /** [view] with a small [icon] in front, at the size of its line and in the colour of its text. */
-    private fun withIcon(view: TextView, icon: Int) {
-        val symbol = androidx.core.content.ContextCompat.getDrawable(this, icon)?.mutate()?.apply {
-            val size = (18 * resources.displayMetrics.density).toInt()
-            setBounds(0, 0, size, size)
-            setTint(view.currentTextColor)
-        }
-        view.setCompoundDrawablesRelative(symbol, null, null, null)
-    }
-
     /**
      * Where [e] came from, with a symbol: "Gesprochen", "Vom Foto gelesen: „…“". The words come along
      * only when they say more than the title; a calendar always by its name.
@@ -905,18 +940,6 @@ class MainActivity : MerksActivity() {
             e.raw.startsWith(Store.TYPED_MARK) -> R.drawable.ic_edit to words(Store.TYPED_MARK, R.string.written_plain, R.string.written)
             e.raw.startsWith(Store.CALENDAR_MARK) -> R.drawable.ic_event to getString(R.string.taken_from_calendar, e.raw.removePrefix(Store.CALENDAR_MARK))
             else -> R.drawable.ic_mic to words("", R.string.said_plain, R.string.said)
-        }
-    }
-
-    /** [text] with a small [icon] in front, in the colour of [view]'s text, e.g. the series' arrows. */
-    private fun withSymbol(view: TextView, icon: Int, text: String): CharSequence {
-        val size = (view.textSize * 1.1f).toInt()
-        val symbol = androidx.core.content.ContextCompat.getDrawable(this, icon)?.mutate() ?: return text
-        symbol.setBounds(0, 0, size, size)
-        symbol.setTint(view.currentTextColor)
-        return android.text.SpannableStringBuilder("\u2009 ").apply {
-            setSpan(android.text.style.ImageSpan(symbol, android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            append(text)
         }
     }
 
@@ -956,22 +979,6 @@ class MainActivity : MerksActivity() {
             .open()
     }
 
-    /**
-     * A card of the list; the time stands beside the title, or below it where the lines are short. There what
-     * goes with it gets the whole width, below the tile.
-     */
-    private fun newRow(parent: ViewGroup): View = layoutInflater.inflate(R.layout.item_entry, parent, false).also { v ->
-        if (wideLines) return@also
-        val time = v.findViewById<View>(R.id.entry_time)
-        (time.parent as ViewGroup).removeView(time)
-        time.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = 0 }
-        val texts = v.findViewById<ViewGroup>(R.id.texts)
-        texts.addView(time, 1)
-        val note = v.findViewById<View>(R.id.entry_note)
-        texts.removeView(note)
-        v.findViewById<ViewGroup>(R.id.card_box).addView(note)
-    }
-
     private val adapter = object : BaseAdapter() {
         override fun getCount() = entries.size
         override fun getItem(position: Int) = entries[position]
@@ -979,145 +986,79 @@ class MainActivity : MerksActivity() {
         override fun getItemId(position: Int) = entries.getOrNull(position)?.id ?: -1L
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val v = convertView ?: newRow(parent)
+            val v = convertView ?: layoutInflater.inflate(R.layout.item_entry, parent, false)
             val e = entries[position]
-            v.findViewById<TextView>(R.id.section).apply {
-                val head = heads[position]
+            val start = starts[e.id]
+            val day = days.getOrNull(position)
+            val isNote = e.start == null
+            val head = heads[position]
+            // The day stands at the first of its blocks.
+            val newDay = position == 0 || head != null || days.getOrNull(position - 1) != day
+            v.findViewById<DayMark>(R.id.badge).run {
+                if (isNote) visibility = View.GONE else show(day.takeIf { newDay })
+            }
+            v.findViewById<TextView>(R.id.section).run {
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, head != null)
                 text = head
                 visibility = if (head == null) View.GONE else View.VISIBLE
-                // The very first heading sits close under the top.
-                setPadding(paddingLeft, if (position == 0 && list.headerViewsCount == 0) 0 else (12 * resources.displayMetrics.density).toInt(), paddingRight, paddingBottom)
+                // In line with the blocks below it; the very first one close under the tabs.
+                updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = DayMark.width(this@MainActivity) + px(12) }
+                setPadding(0, px(if (position == 0) 2 else 14), 0, paddingBottom)
             }
-            val card = v.findViewById<com.google.android.material.card.MaterialCardView>(R.id.card)
-            card.setOnClickListener { details(e) }
-            val start = starts[e.id]
+            // Close together what is on the same day, a little apart what is not.
+            v.setPadding(0, px(if (position == 0 || head != null) 0 else if (isNote) 3 else if (newDay) 10 else 4), 0, 0)
+
+            val block = v.findViewById<EntryBlock>(R.id.card)
+            block.setOnClickListener { details(e) }
+            block.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = if (isNote && !shortLines) px(4) else 0 }
+            if (isNote) block.among(first = position == 0, last = position == entries.size - 1)
             val isHero = e.id == hero?.id && position == 0
-            // What comes next: its own heading and how long until it starts, a stronger frame, a larger title.
-            v.findViewById<View>(R.id.hero_head).visibility = if (isHero) View.VISIBLE else View.GONE
-            card.strokeWidth = ((if (isHero) 2 else 1) * resources.displayMetrics.density).toInt()
-            card.strokeColor = MaterialColors.getColor(card, if (isHero) M.attr.colorPrimary else M.attr.colorOutlineVariant)
-            if (isHero && start != null) {
-                v.findViewById<TextView>(R.id.hero_countdown).apply {
-                    text = Format.countdown(this@MainActivity, e, start, System.currentTimeMillis())
-                    backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(this, M.attr.colorPrimaryContainer))
-                    setTextColor(MaterialColors.getColor(this, M.attr.colorOnPrimaryContainer))
-                }
-            }
-            v.findViewById<TextView>(R.id.title).apply {
-                text = e.title
-                // A note is all text: more of it is read right here. Short lines hold less, so there are more of them.
-                maxLines = (if (e.start == null) 6 else 3) + (if (wideLines) 0 else 2)
-                val look = android.util.TypedValue()
-                theme.resolveAttribute(if (isHero) M.attr.textAppearanceTitleLarge else M.attr.textAppearanceTitleMedium, look, true)
-                androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
-                setTextColor(MaterialColors.getColor(this, M.attr.colorOnSurface))
-            }
-            // The time large beside it; the line below only says what the tile, the time and the heading do not.
-            val clock = start?.takeIf { !e.allDay && !e.done }?.let { if (wideLines) Format.startClock(this@MainActivity, it) else Format.clocks(this@MainActivity, e, it) }
-            v.findViewById<TextView>(R.id.entry_time).apply {
-                text = clock
-                visibility = if (clock == null) View.GONE else View.VISIBLE
-            }
-            v.findViewById<TextView>(R.id.sub).apply {
-                // A line of its own starts with a capital letter: "Ganztägig · ↻ wöchentlich", "↻ Täglich".
-                fun capital(s: String) = s.replaceFirstChar { it.titlecase(Lang.locale(this@MainActivity)) }
-                // Among the birthdays, which all come back every year: how long until it is there.
-                val birthday = tab == Tab.BIRTHDAYS && start != null
-                val line = android.text.SpannableStringBuilder(
-                    capital(if (birthday) listOfNotNull(Format.countdown(this@MainActivity, e, start!!, System.currentTimeMillis()), Format.turning(this@MainActivity, e, start)).joinToString(" · ") else Format.cardLine(this@MainActivity, e, start, endShown = !wideLines)),
-                )
-                if (e.repeat != null && !e.done && !birthday) {
-                    val repeat = Format.repeatText(this@MainActivity, e.repeat, start ?: e.start ?: 0L)
-                    if (line.isNotEmpty()) line.append(" · ")
-                    line.append(withSymbol(this, R.drawable.ic_repeat, if (line.isEmpty()) capital(repeat) else repeat))
-                }
-                text = line
-                visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
-            }
-            // Read out as one: the date is in the tile and the time beside it, which are not read on their own.
-            card.contentDescription = listOfNotNull(
+            val rang = e.kind == Kind.REMINDER && Plan.isOver(e, System.currentTimeMillis(), ZoneId.systemDefault())
+            val kind = Block.look(e)
+            val look = if (e.done) Block.Look.DONE else if (isHero) Block.Look.NEXT else kind
+            block.show(
+                Block.of(
+                    this@MainActivity, e, start, look,
+                    // The tick of one that rang says enough.
+                    symbol = if (e.done) R.drawable.ic_check else if (rang) null else Block.symbol(kind),
+                    more = if (tab == Tab.BIRTHDAYS && start != null) untilThen(e, start) else Block.more(this@MainActivity, e, start),
+                    soon = if (isHero && start != null) Format.countdown(this@MainActivity, e, start, System.currentTimeMillis()) else null,
+                ),
+                Block.tone(tones, kind, day.takeIf { !e.done }),
+                shortLines,
+            )
+            // Read out as one: the day in front of it is not read on its own.
+            block.contentDescription = listOfNotNull(
                 getString(R.string.next_up_label).takeIf { isHero },
                 e.title,
                 if (start != null) "${label(e)}, ${Format.whenText(this@MainActivity, e, start)}" else label(e),
                 e.note?.takeIf { it.isNotBlank() },
             ).joinToString(", ")
 
-            // Each kind has its own symbol and colour; done entries get a tick and step back.
-            val (icon, background, foreground) = when {
-                e.done -> Triple(R.drawable.ic_check, M.attr.colorSurfaceContainerHigh, M.attr.colorOnSurfaceVariant)
-                e.kind == Kind.APPOINTMENT ->
-                    Triple(R.drawable.ic_event, M.attr.colorPrimaryContainer, M.attr.colorOnPrimaryContainer)
-                e.kind == Kind.REMINDER ->
-                    Triple(R.drawable.ic_bell, M.attr.colorSecondaryContainer, M.attr.colorOnSecondaryContainer)
-                else -> Triple(R.drawable.ic_note, M.attr.colorSurfaceContainerHigh, M.attr.colorOnSurfaceVariant)
-            }
-            val badge = v.findViewById<View>(R.id.badge)
-            // A note has no symbol: in its own tab it says nothing, and its text gets the whole width.
-            val isNote = e.start == null
-            badge.visibility = if (isNote) View.GONE else View.VISIBLE
-            v.findViewById<View>(R.id.texts).updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                marginStart = if (isNote) 0 else (14 * resources.displayMetrics.density).toInt()
-            }
-            // What has a date shows it in place of the symbol, so the day is found without reading the lines.
-            val day = starts[e.id].takeIf { !e.done }
-            // Mixed colours: an appointment's tile in the colour of its day, the same as in the widgets.
-            val mixed = tones.takeIf { it.size > 1 && e.kind == Kind.APPOINTMENT && day != null }
-                ?.let { it[Math.floorMod(Appearance.slotOfDay(day!!), it.size)] }
-            val ink = mixed?.onContainer ?: MaterialColors.getColor(badge, foreground)
-            badge.backgroundTintList = ColorStateList.valueOf(mixed?.container ?: MaterialColors.getColor(badge, background))
-            v.findViewById<View>(R.id.badge_date).visibility = if (day != null) View.VISIBLE else View.GONE
-            v.findViewById<ImageView>(R.id.badge_icon).apply {
-                visibility = if (day != null) View.GONE else View.VISIBLE
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(ink)
-            }
-            if (day != null) {
-                v.findViewById<TextView>(R.id.badge_weekday).apply {
-                    text = Format.tileWeekday(this@MainActivity, day)
-                    setTextColor(ink)
-                }
-                v.findViewById<TextView>(R.id.badge_day).apply {
-                    text = Format.tileDay(day)
-                    setTextColor(ink)
-                }
-                v.findViewById<TextView>(R.id.badge_month).apply {
-                    text = Format.tileMonth(this@MainActivity, day)
-                    setTextColor(ink)
-                }
-            }
-            v.findViewById<TextView>(R.id.entry_note).apply {
-                text = e.note
-                visibility = if (e.note.isNullOrBlank()) View.GONE else View.VISIBLE
-                // A small note symbol in front, in the colour of the text; not for a note's own text.
-                val icon = if (isNote) {
-                    null
-                } else {
-                    androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_note)?.mutate()?.apply {
-                        val size = (18 * resources.displayMetrics.density).toInt()
-                        setBounds(0, 0, size, size)
-                        setTint(currentTextColor)
-                    }
-                }
-                setCompoundDrawablesRelative(icon, null, null, null)
-            }
             // What has no date, the notes, goes with one tap, as an appointment goes by itself once it is over.
             // So does a reminder that rang.
-            v.findViewById<View>(R.id.note_done).apply {
-                val plain = e.start == null && !e.done
-                val rang = e.kind == Kind.REMINDER && Plan.isOver(e, System.currentTimeMillis(), ZoneId.systemDefault())
+            block.tick.run {
+                val plain = isNote && !e.done
                 visibility = if (plain || rang) View.VISIBLE else View.GONE
                 contentDescription = getString(R.string.note_done, e.title)
                 setOnClickListener { if (plain) takeOff(e) else if (rang) tickOff(e) }
             }
-            card.alpha = if (e.done) 0.6f else 1f
             return v
         }
+
+        /** Among the birthdays, which all come back every year: how old someone turns, and how long until it is there. */
+        private fun untilThen(e: Entry, start: Long): String =
+            listOfNotNull(Format.turning(this@MainActivity, e, start), Format.countdown(this@MainActivity, e, start, System.currentTimeMillis()))
+                .joinToString(" · ").replaceFirstChar { it.titlecase(Lang.locale(this@MainActivity)) }
     }
 
     companion object {
         /** The "Type" shortcut on the app icon. */
         const val ACTION_WRITE = "de.silvertax.merks.action.WRITE"
+
+        /** Between the tabs, and on both sides of a name in one, in dp. */
+        private const val TAB_GAP = 3
+        private const val TAB_SIDE = 8
 
         /** So many appointments are named in the question about what was deleted in the phone's calendar. */
         private const val GONE_SHOWN = 8

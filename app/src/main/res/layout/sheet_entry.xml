@@ -1,210 +1,306 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    An entry's details, from below: what kind it is, what and when large, its note and where it came
-    from; then what can be done with it, one row each, and "Done" at the bottom, where the thumb is.
+    An entry's details, from below, laid out as the form it can be changed in: what it is, large, and below it a row
+    each for when it is, how often it comes back, when it reminds, its note and where it came from. At the bottom,
+    where the thumb is, what can be done with it; ticking it off is on top, where the form has "Save".
 -->
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fadingEdgeLength="28dp"
-    android:requiresFadingEdge="vertical">
+    android:orientation="vertical">
 
-    <LinearLayout
+    <!-- Scrolls where it is too much for the screen; what can be done with it stays in sight below. -->
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="20dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="20dp">
+        android:layout_weight="1"
+        android:fadingEdgeLength="24dp"
+        android:requiresFadingEdge="vertical"
+        tools:ignore="InefficientWeight">
 
-        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <!-- What kind it is, small, with closing at the other end. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="-8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:paddingBottom="8dp">
 
-            <TextView
-                android:id="@+id/entry_about"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="2dp"
-                android:layout_weight="1"
-                android:drawablePadding="8dp"
-                android:gravity="center_vertical"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <Button
-                android:id="@+id/close_entry"
-                style="@style/Widget.Material3.Button.IconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="-12dp"
-                android:contentDescription="@string/close"
-                app:icon="@drawable/ic_close"
-                app:iconTint="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/entry_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall"
-            android:textColor="?attr/colorOnSurface" />
-
-        <TextView
-            android:id="@+id/entry_when"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="?attr/colorPrimary"
-            android:visibility="gone" />
-
-        <!-- When it reminds next. -->
-        <TextView
-            android:id="@+id/entry_reminder"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:drawablePadding="8dp"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:visibility="gone" />
-
-        <!-- Another appointment at the same time. -->
-        <TextView
-            android:id="@+id/entry_overlap"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:drawablePadding="6dp"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorError"
-            android:visibility="gone"
-            app:drawableStartCompat="@drawable/ic_warning"
-            app:drawableTint="?attr/colorError" />
-
-        <!-- What goes with it, e.g. what to bring: set apart in a box of its own. -->
-        <TextView
-            android:id="@+id/entry_note_text"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/note_bg"
-            android:drawablePadding="12dp"
-            android:paddingStart="14dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="12dp"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textColor="?attr/colorOnSurface"
-            android:visibility="gone"
-            app:drawableStartCompat="@drawable/ic_note"
-            app:drawableTint="?attr/colorOnSurfaceVariant" />
-
-        <!-- Where it came from. The words read from a photo or file can be many: a few lines, and all of them on a tap. -->
-        <TextView
-            android:id="@+id/entry_source"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:drawablePadding="8dp"
-            android:ellipsize="end"
-            android:maxLines="4"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorOnSurfaceVariant" />
-
-        <!-- What can be done with it: one row each, with a symbol and a few plain words. -->
-        <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.Material3.CardView.Filled"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLowest"
-            app:cardCornerRadius="20dp"
-            app:strokeColor="?attr/colorOutlineVariant"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:id="@+id/entry_actions"
+            <com.google.android.material.bottomsheet.BottomSheetDragHandleView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp">
+                android:minHeight="0dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="2dp" />
 
-                <!-- A birthday whose year of birth is not known yet. -->
-                <Button
-                    android:id="@+id/born_entry"
-                    style="@style/Widget.Merks.Button.SheetRow"
-                    android:text="@string/born_add"
-                    android:visibility="gone"
-                    app:icon="@drawable/ic_cake" />
+            <!-- Closing at one end and ticking off at the other, with what kind it is between them. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/form_button"
+                android:paddingEnd="@dimen/form_side">
 
-                <!-- Anything said anew: another day or time, another name, a note, how often it comes back. -->
-                <Button
-                    android:id="@+id/change_entry"
-                    style="@style/Widget.Merks.Button.SheetRow"
-                    android:text="@string/edit_voice"
-                    app:icon="@drawable/ic_mic" />
+                <ImageButton
+                    android:id="@+id/close_entry"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/close"
+                    android:src="@drawable/ic_close"
+                    app:tint="?attr/colorOnSurface" />
 
-                <!-- The same by typing: for a word that was understood wrongly. -->
-                <Button
-                    android:id="@+id/edit_entry"
-                    style="@style/Widget.Merks.Button.SheetRow"
-                    android:text="@string/edit_write"
-                    app:icon="@drawable/ic_edit" />
+                <de.silvertax.merks.OneLine
+                    android:id="@+id/entry_about"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:textAppearance="?attr/textAppearanceTitleSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <!-- What goes with an appointment, e.g. what to bring; a note on its own can join one instead. -->
+                <!-- Single appointments and reminders can be ticked off; a series simply carries on. -->
                 <Button
-                    android:id="@+id/note_entry"
-                    style="@style/Widget.Merks.Button.SheetRow"
-                    android:text="@string/note_add"
-                    app:icon="@drawable/ic_note" />
-
-                <!-- A single day that is someone's: every year from now on, among the birthdays. -->
-                <Button
-                    android:id="@+id/birthday_entry"
-                    style="@style/Widget.Merks.Button.SheetRow"
-                    android:text="@string/make_birthday"
-                    android:visibility="gone"
-                    app:icon="@drawable/ic_cake" />
-
-                <Button
-                    android:id="@+id/share_entry"
-                    style="@style/Widget.Merks.Button.SheetRow"
-                    android:text="@string/share"
-                    app:icon="@drawable/ic_share" />
-
-                <!-- In the colour of a warning, so it is not tapped in passing. -->
-                <Button
-                    android:id="@+id/delete_entry"
-                    style="@style/Widget.Merks.Button.SheetRow.Danger"
-                    android:text="@string/delete"
-                    app:icon="@drawable/ic_delete" />
+                    android:id="@+id/done_entry"
+                    style="@style/Widget.Merks.Button.Tonal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/action_done"
+                    app:icon="@drawable/ic_check"
+                    app:iconGravity="textStart" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
 
-        <!-- Single appointments and reminders can be ticked off; a series simply carries on. -->
-        <Button
-            android:id="@+id/done_entry"
-            style="@style/Widget.Material3.Button.Icon"
-            android:layout_width="match_parent"
+            <de.silvertax.merks.WholeWords
+                android:id="@+id/entry_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/form_side"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="@dimen/form_side"
+                android:layout_marginBottom="8dp"
+                android:textAppearance="@style/TextAppearance.Merks.FormTitle"
+                android:textColor="?attr/colorOnSurface" />
+
+            <com.google.android.material.divider.MaterialDivider style="@style/Merks.FormRow.Line" />
+
+            <!-- When it is, and how long until then. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/row_when"
+                style="@style/Merks.DetailRow"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/when_icon"
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_clock" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/entry_when"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:id="@+id/entry_soon"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </de.silvertax.merks.IconRow>
+
+            <!-- A birthday whose year of birth is not known yet. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/born_entry"
+                style="@style/Merks.DetailRow.Tap"
+                android:visibility="gone">
+
+                <Space style="@style/Merks.DetailRow.Icon" />
+
+                <TextView
+                    style="@style/Merks.DetailRow.Text"
+                    android:text="@string/born_add"
+                    android:textColor="?attr/colorPrimary" />
+            </de.silvertax.merks.IconRow>
+
+            <!-- A single day that is someone's: every year from now on, among the birthdays. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/birthday_entry"
+                style="@style/Merks.DetailRow.Tap"
+                android:visibility="gone">
+
+                <ImageView
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_cake" />
+
+                <TextView
+                    style="@style/Merks.DetailRow.Text"
+                    android:text="@string/make_birthday"
+                    android:textColor="?attr/colorPrimary" />
+            </de.silvertax.merks.IconRow>
+
+            <de.silvertax.merks.IconRow
+                android:id="@+id/row_series"
+                style="@style/Merks.DetailRow"
+                android:visibility="gone">
+
+                <ImageView
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_repeat" />
+
+                <TextView
+                    android:id="@+id/entry_series"
+                    style="@style/Merks.DetailRow.Text" />
+            </de.silvertax.merks.IconRow>
+
+            <!-- Another appointment at the same time. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/row_overlap"
+                style="@style/Merks.DetailRow"
+                android:visibility="gone">
+
+                <ImageView
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_warning"
+                    app:tint="?attr/colorError" />
+
+                <TextView
+                    android:id="@+id/entry_overlap"
+                    style="@style/Merks.DetailRow.Text"
+                    android:textColor="?attr/colorError" />
+            </de.silvertax.merks.IconRow>
+
+            <!-- When it reminds next. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/row_reminder"
+                style="@style/Merks.DetailRow"
+                android:visibility="gone">
+
+                <ImageView
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_bell" />
+
+                <TextView
+                    android:id="@+id/entry_reminder"
+                    style="@style/Merks.DetailRow.Text" />
+            </de.silvertax.merks.IconRow>
+
+            <!-- What goes with it, e.g. what to bring. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/row_note"
+                style="@style/Merks.DetailRow"
+                android:visibility="gone">
+
+                <ImageView
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_note" />
+
+                <TextView
+                    android:id="@+id/entry_note_text"
+                    style="@style/Merks.DetailRow.Text"
+                    android:textIsSelectable="true" />
+            </de.silvertax.merks.IconRow>
+
+            <!-- Saying what goes with it; a note on its own can join an appointment instead. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/note_entry"
+                style="@style/Merks.DetailRow.Tap">
+
+                <ImageView
+                    android:id="@+id/note_entry_icon"
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_note" />
+
+                <TextView
+                    android:id="@+id/note_entry_text"
+                    style="@style/Merks.DetailRow.Text"
+                    android:text="@string/note_add"
+                    android:textColor="?attr/colorPrimary" />
+            </de.silvertax.merks.IconRow>
+
+            <!-- Where it came from. The words read from a photo or file can be many: a few lines, and all of them on a tap. -->
+            <de.silvertax.merks.IconRow
+                android:id="@+id/row_source"
+                style="@style/Merks.DetailRow.Tap">
+
+                <ImageView
+                    android:id="@+id/source_icon"
+                    style="@style/Merks.DetailRow.Icon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_mic" />
+
+                <TextView
+                    android:id="@+id/entry_source"
+                    style="@style/Merks.DetailRow.Text"
+                    android:ellipsize="end"
+                    android:maxLines="3"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </de.silvertax.merks.IconRow>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- What can be done with it: said anew, or the same by typing; sent to someone; taken away. -->
+    <de.silvertax.merks.SpeakBar
+        android:id="@+id/entry_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="12dp">
+
+        <de.silvertax.merks.FitButton
+            android:id="@+id/change_entry"
+            style="@style/Widget.Merks.Button.Speak"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:minHeight="56dp"
-            android:text="@string/action_done"
-            android:textSize="16sp"
-            app:icon="@drawable/ic_check"
-            app:iconGravity="textStart" />
-    </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+            android:maxLines="1"
+            android:text="@string/edit_voice"
+            app:icon="@drawable/ic_mic" />
+
+        <de.silvertax.merks.TileRow
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <Button
+                android:id="@+id/edit_entry"
+                style="@style/Widget.Merks.Button.Tile"
+                android:text="@string/edit_write"
+                app:icon="@drawable/ic_edit" />
+
+            <Button
+                android:id="@+id/share_entry"
+                style="@style/Widget.Merks.Button.Tile"
+                android:text="@string/share"
+                app:icon="@drawable/ic_share" />
+
+            <!-- In the colour of a warning, so it is not tapped in passing. -->
+            <Button
+                android:id="@+id/delete_entry"
+                style="@style/Widget.Merks.Button.Tile"
+                android:text="@string/delete"
+                android:textColor="?attr/colorError"
+                app:icon="@drawable/ic_delete"
+                app:iconTint="?attr/colorError" />
+        </de.silvertax.merks.TileRow>
+    </de.silvertax.merks.SpeakBar>
+</LinearLayout>

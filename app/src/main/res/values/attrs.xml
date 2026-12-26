@@ -13,4 +13,11 @@
     <attr name="merksWidgetTonal" format="color" />
     <attr name="merksWidgetOnTonal" format="color" />
     <attr name="merksWidgetAccent" format="color" />
+
+    <!-- A birthday in the list, apart from appointments (the app's colour) and reminders (amber). -->
+    <attr name="merksBirthday" format="color" />
+    <attr name="merksOnBirthday" format="color" />
+
+    <!-- The ground of what opens on top of a screen, a dialog or a sheet from below: see Theme.Merks.Look. -->
+    <attr name="merksOver" format="color" />
 </resources>

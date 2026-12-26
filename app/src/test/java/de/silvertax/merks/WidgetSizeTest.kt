@@ -62,7 +62,10 @@ class WidgetSizeTest {
     private fun views(v: View): List<View> = listOf(v) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { views(g.getChildAt(it)) } } ?: emptyList())
 
     /** What may be cut short at its end: what someone wrote. */
-    private val written = setOf(R.id.next_title, R.id.next_note, R.id.next_line2, R.id.next_line3, R.id.next_stack2_title, R.id.next_stack3_title)
+    private val written = setOf(
+        R.id.next_title, R.id.next_note, R.id.next_line2, R.id.next_line3, R.id.next_line4, R.id.next_line5, R.id.next_line6,
+        R.id.next_stack2_title, R.id.next_stack3_title, R.id.next_stack4_title, R.id.next_stack5_title, R.id.next_stack6_title,
+    )
 
     /** Every text and picture of [root] is whole: inside the widget, all of its lines, and to its last letter. */
     private fun assertWhole(what: String, root: ViewGroup) {
@@ -222,6 +225,28 @@ class WidgetSizeTest {
         for (steps in drawn.map { it.steps } + listOf(NotesWidget.STEPS, ButtonWidget.STEPS)) {
             assertTrue("${steps.size}", steps.size <= WidgetRoom.MOST)
             assertEquals(steps.first(), steps.minByOrNull { it.width * it.height })
+        }
+    }
+
+    /** A tall widget lists as many of the coming entries as fit, and all of its layouts together are little enough to be sent. */
+    @Test fun aFullWeekFits() {
+        for (i in 0L..7L) save(listOf("Zahnarzt", "Mülltonne rausstellen", "Tabletten", "Chor im Gemeindehaus")[(i % 4).toInt()], 1 + i / 2, 10 + (i % 2).toInt() * 6, if (i % 3 == 1L) Kind.REMINDER else Kind.APPOINTMENT)
+        val rows = listOf(R.id.next_line2, R.id.next_line3, R.id.next_line4, R.id.next_line5, R.id.next_line6)
+        val seen = HashMap<String, Int>()
+        everywhere(told = true) { what, widget, size, _, home, host ->
+            assertWhole(what, host)
+            if (home.columns == 4 && size.width > 300f) {
+                val n = rows.count { id -> host.findViewById<View>(id)?.let { shown(it) } == true }
+                seen.merge(widget.name, n) { a, b -> maxOf(a, b) }
+            }
+        }
+        assertEquals(mapOf("All in one" to 5, "Up next" to 5), seen)
+        val m = UpNextViews.Moment(PixelHome(720, 4).context(app, 1.3f), Glance.nextUp(app), now)
+        for (widget in drawn) {
+            val parcel = Parcel.obtain()
+            WidgetRoom.views(listOf(PixelHome(720, 4).dp(4, 3), SizeF(845f, 302f)), widget.steps) { w, h -> widget.draw(m, w, h) }.writeToParcel(parcel, 0)
+            assertTrue("${widget.name}: ${parcel.dataSize()} bytes", parcel.dataSize() < 400_000)
+            parcel.recycle()
         }
     }
 

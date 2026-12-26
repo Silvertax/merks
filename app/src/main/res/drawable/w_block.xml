@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What comes next in a widget: a block as in the app's list, here for an appointment. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/w_tonal" />
+    <corners android:radius="16dp" />
+</shape>

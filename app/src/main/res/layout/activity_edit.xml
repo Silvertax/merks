@@ -79,8 +79,7 @@
                 android:paddingBottom="8dp"
                 android:textAppearance="@style/TextAppearance.Merks.FormTitle"
                 android:textColor="?attr/colorOnSurface"
-                android:textColorHint="?attr/colorOutline"
-                android:theme="@style/ThemeOverlay.Merks.Typing" />
+                android:textColorHint="?attr/colorOutline" />
 
             <!-- How it will be saved, or what is missing in it. -->
             <TextView
@@ -409,8 +408,7 @@
                         android:inputType="textCapSentences|textMultiLine"
                         android:paddingTop="14dp"
                         android:paddingBottom="14dp"
-                        android:textColorHint="?attr/colorOnSurfaceVariant"
-                        android:theme="@style/ThemeOverlay.Merks.Typing" />
+                        android:textColorHint="?attr/colorOnSurfaceVariant" />
                 </de.silvertax.merks.IconRow>
             </LinearLayout>
 

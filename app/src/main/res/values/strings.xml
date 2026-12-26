@@ -12,8 +12,8 @@
     <string name="widget_app_settings">App settings</string>
     <string name="widget_manual">Long-press an empty spot on the home screen, choose “Widgets”, look for “Merks” and add “%1$s”.</string>
     <string name="empty_title">Nothing noted yet</string>
-    <string name="empty_text">Tap “Speak” and just say what you want to remember, for example “Tomorrow at 10 dentist”. Or take a photo of an appointment card or a letter.</string>
-    <string name="empty_import">Import appointments from your calendar</string>
+    <string name="empty_text">Tap “Speak” and say what you want to remember, for example “Tomorrow at 10 dentist”. Or take a photo of an appointment card or a letter.</string>
+    <string name="empty_import_hint">From Google Calendar and others.</string>
 
     <string name="listening">Listening&#160;…</string>
     <string name="stop">Done speaking</string>
@@ -84,10 +84,8 @@
     <string name="note_attach">Add to an appointment</string>
     <string name="note_attach_title">Which one does it go with?</string>
     <string name="note_attached">Noted with “%1$s”</string>
-    <string name="edit_note_field">Note, e.g. what to bring</string>
-    <string name="edit_note_field_short">Note</string>
     <string name="close">Close</string>
-    <string name="edit_write">Edit by typing</string>
+    <string name="edit_write">Edit</string>
     <string name="edit_title">Edit entry</string>
     <string name="edit_birthday_title">Edit birthday</string>
     <string name="edit_add_title">Add a title</string>
@@ -100,7 +98,6 @@
     <string name="edit_remove_remind">Remove “%1$s”</string>
     <string name="edit_add_note">Add a note</string>
     <string name="edit_add_note_birthday">Add a note or a gift idea</string>
-    <string name="edit_when">When</string>
     <string name="edit_date">Day</string>
     <string name="edit_born">Year of birth</string>
     <string name="edit_born_year">Born in %1$d</string>
@@ -287,9 +284,7 @@
     <string name="widget_pick_file">A big button: one tap, then pick a picture or a file</string>
     <string name="photo_reading">Reading the photo&#160;…</string>
     <string name="photo_reading_ai">The AI is reading it.</string>
-    <string name="photo_what">What</string>
     <string name="photo_default_title">Appointment</string>
-    <string name="photo_save">Add to calendar</string>
     <string name="photo_retake">Take another photo</string>
     <string name="photo_by_hand">Choose the date myself</string>
     <string name="photo_birthday_by_hand">Type a birthday</string>
@@ -430,8 +425,6 @@
     <string name="taken_from_calendar">Imported from the calendar “%1$s”</string>
     <string name="untitled_appointment">Appointment</string>
     <string name="saved_appointment_own">Appointment saved</string>
-    <string name="photo_save_own">Save</string>
-    <string name="photo_save_birthdays">Save birthdays</string>
     <plurals name="own_calendar_leave_text">
         <item quantity="one">Merks has put %d appointment into the phone\'s calendar. Take it out there? Otherwise the calendar may remind you as well. It stays in Merks.</item>
         <item quantity="other">Merks has put %d appointments into the phone\'s calendar. Take them out there? Otherwise the calendar may remind you as well. They stay in Merks.</item>
@@ -563,7 +556,6 @@
         <item quantity="one">in %1$d day</item>
         <item quantity="other">in %1$d days</item>
     </plurals>
-    <string name="today_is">Today is %1$s</string>
     <string name="understood">Understood: %1$s</string>
     <string name="understood_note">Note: %1$s</string>
     <string name="understood_no_note">Remove the note</string>
@@ -679,7 +671,5 @@
     <string name="photo_back_to_dates">Back to the dates found</string>
     <string name="photo_as_dates_instead">Save as an appointment instead</string>
     <string name="photo_note_label">Saved as a note. Cut the text down to what you need, if you like.</string>
-    <string name="photo_note_text">Text</string>
     <string name="photo_note_title">Note from a photo</string>
-    <string name="photo_save_note">Save as a note</string>
 </resources>

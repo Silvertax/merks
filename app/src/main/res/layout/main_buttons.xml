@@ -1,37 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The big buttons, always within reach of the thumb. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    The ways in, always within reach of the thumb: "Speak", and beside it the others, in one line; with large print
+    or on a small phone below it (see SpeakBar).
+-->
+<de.silvertax.merks.SpeakBar xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/buttons"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="20dp"
+    android:paddingHorizontal="16dp"
     android:paddingTop="8dp"
     android:paddingBottom="12dp">
 
     <de.silvertax.merks.FitButton
         android:id="@+id/speak"
-        style="@style/Widget.Merks.Button.Big"
-        android:layout_width="match_parent"
+        style="@style/Widget.Merks.Button.Speak"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:maxLines="1"
         android:text="@string/speak"
         app:icon="@drawable/ic_mic" />
 
-    <!-- The other ways in, side by side and alike: a photo, typing, a picture or a file. -->
-    <LinearLayout
+    <de.silvertax.merks.TileRow
         android:id="@+id/tiles"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:baselineAligned="false"
-        android:orientation="horizontal">
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
 
         <!-- A letter or an appointment card: photographed instead of read out. -->
         <Button
             android:id="@+id/photo"
             style="@style/Widget.Merks.Button.Tile"
-            android:layout_marginEnd="5dp"
             android:contentDescription="@string/photo_button"
             android:text="@string/photo"
             app:icon="@drawable/ic_camera" />
@@ -40,7 +38,6 @@
         <Button
             android:id="@+id/write"
             style="@style/Widget.Merks.Button.Tile"
-            android:layout_marginHorizontal="5dp"
             android:contentDescription="@string/write"
             android:text="@string/write_short"
             app:icon="@drawable/ic_edit" />
@@ -49,21 +46,8 @@
         <Button
             android:id="@+id/from_file"
             style="@style/Widget.Merks.Button.Tile"
-            android:layout_marginStart="5dp"
             android:contentDescription="@string/from_file"
             android:text="@string/file_short"
             app:icon="@drawable/ic_attach" />
-    </LinearLayout>
-
-    <!-- Only until a widget is on the home screen; afterwards in the settings. -->
-    <de.silvertax.merks.FitButton
-        android:id="@+id/add_widget"
-        style="@style/Widget.Material3.Button.TextButton.Icon"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:minHeight="52dp"
-        android:text="@string/add_widget"
-        app:icon="@drawable/ic_widgets"
-        app:iconGravity="textStart" />
-</LinearLayout>
+    </de.silvertax.merks.TileRow>
+</de.silvertax.merks.SpeakBar>

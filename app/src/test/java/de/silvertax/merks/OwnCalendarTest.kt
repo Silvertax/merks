@@ -214,12 +214,6 @@ class OwnCalendarTest {
         assertNull(alarms.peekNextScheduledAlarm())
     }
 
-    @Test fun thePhotoScreenSavesInsteadOfAddingToTheCalendar() {
-        Prefs.setOwnCalendar(app, true)
-        val photo = Robolectric.buildActivity(PhotoActivity::class.java).setup().get()
-        assertEquals("Eintragen", photo.findViewById<Button>(R.id.save).text.toString())
-    }
-
     /** "OK" on the reminder a day ahead puts it away; the one an hour ahead still comes. */
     @Test fun anEarlyReminderDoesNotSettleTheAppointment() {
         Prefs.setLeads(app, setOf(Lead.DAY, Lead.HOUR))

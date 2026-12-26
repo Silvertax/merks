@@ -28,8 +28,11 @@ object Glance {
     const val NOTIFICATION_ID = 1_999_999
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
+    /** As much of what comes next as a large widget shows. */
+    private const val MOST = 1 + UpNextViews.MOST
+
     /** What comes next, as the list of appointments has it: a birthday only in its last week before. */
-    fun nextUp(ctx: Context, limit: Int = 3): List<Plan.Upcoming> {
+    fun nextUp(ctx: Context, limit: Int = MOST): List<Plan.Upcoming> {
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         return Plan.nextUp(Db(ctx).all().filter { Plan.inAgenda(it, now, zone) }, now, zone, limit)
@@ -52,7 +55,7 @@ object Glance {
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         // A birthday counts as coming next only in its last week before, as in the list.
-        val next = Plan.nextUp(entries.filter { Plan.inAgenda(it, now, zone) }, now, zone, 3)
+        val next = Plan.nextUp(entries.filter { Plan.inAgenda(it, now, zone) }, now, zone, MOST)
         NotesWidget.renderAll(app, entries)
         if (nextWidgets.isNotEmpty() || allWidgets.isNotEmpty()) {
             val moment = UpNextViews.Moment(app, next, now)
@@ -97,7 +100,7 @@ object Glance {
         // "Morgen · wird 80" on a birthday.
         fun said(u: Plan.Upcoming) = listOfNotNull(Format.compactWhen(ctx, u.entry, u.start, now), Format.turning(ctx, u.entry, u.start)).joinToString(" · ")
         val text = said(first)
-        val more = next.drop(1).joinToString("\n") { said(it) + " · " + it.entry.title }
+        val more = next.drop(1).take(2).joinToString("\n") { said(it) + " · " + it.entry.title }
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), FLAGS)
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_merks)
@@ -137,9 +140,9 @@ class GlanceReceiver : BroadcastReceiver() {
 }
 
 /**
- * Home screen widget "Up next": the next appointment or reminder with its date tile; a taller widget
- * also lists the two after it. Tapping it opens the app, so at two cells wide it doubles as a big
- * button to the list, next to "Speak".
+ * Home screen widget "Up next": the next appointment or reminder as the app's list has it, its day in front
+ * of a block in its colour; a taller widget also lists those after it, and in a small one the card itself is
+ * the block. Tapping it opens the app, so at two cells wide it doubles as a big button to the list, next to "Speak".
  */
 class NextWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) = Glance.refresh(ctx)
@@ -153,8 +156,11 @@ class NextWidget : AppWidgetProvider() {
         fun ids(ctx: Context): IntArray =
             AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, NextWidget::class.java))
 
-        /** From this width (dp) the date tile fits in front of the title. */
-        const val TILE_MIN_W = 200f
+        /** From this width (dp) the day fits in front of the title. */
+        const val DAY_MIN_W = 200f
+
+        /** The room at both sides, as in the layout. */
+        private const val SIDE = 12f
 
         /** Room above and below: of what matters most, and of what is only there when there is plenty. */
         private const val CLOSE = 5f
@@ -166,35 +172,30 @@ class NextWidget : AppWidgetProvider() {
             SizeF(200f, 150f), SizeF(108f, 160f), SizeF(290f, 60f), SizeF(290f, 150f), SizeF(200f, 180f), SizeF(108f, 200f), SizeF(290f, 94f),
         )
 
-        private fun side(w: Float) = if (w < TILE_MIN_W) 12f else 14f
-
         /** What fits into [w] x [h] dp, as much as possible; an unknown size (0) gets the look of the preview. */
         internal fun look(m: UpNextViews.Moment, w: Float, h: Float): UpNextViews.Look {
-            if (w <= 0f || h <= 0f) return UpNextViews.Look(tile = true, label = true)
-            val room = w - 2 * side(w)
-            val base = UpNextViews.Look(tile = w >= TILE_MIN_W, compact = w < TILE_MIN_W, room = room)
+            if (w <= 0f || h <= 0f) return UpNextViews.Look(day = true, label = true, block = 6f)
+            val base = UpNextViews.Look(day = w >= DAY_MIN_W, compact = w < DAY_MIN_W, room = w - 2 * SIDE)
             fun fits(look: UpNextViews.Look, above: Float) = UpNextViews.height(m, look) + 2 * above <= h
-            UpNextViews.roomy(m, base).firstOrNull { fits(it, EASY) }?.let { return it }
-            val low = base.copy(tile = false, titleLines = 1, low = true, compact = false)
-            val close = sequence {
-                yield(base)
-                yield(base.copy(titleLines = 1))
-                yield(low)
-                // In large print a line cut short, or everything in one: a little smaller it says all.
-                for (print in m.prints.drop(1)) yield(low.copy(print = print))
-                for (print in m.prints) yield(low.copy(oneLine = true, print = print))
-            }
-            return close.firstOrNull { fits(it, CLOSE) } ?: low.copy(oneLine = true, print = m.prints.last())
+            UpNextViews.roomy(m, base, bare = true).firstOrNull { fits(it, EASY) }?.let { return it }
+            val low = base.copy(day = false, titleLines = 1, low = true, compact = false)
+            val looks = sequenceOf(base, base.copy(titleLines = 1), low).flatMap { if (it.day) UpNextViews.close(it) else sequenceOf(it) }
+            UpNextViews.best(m, looks) { fits(it, CLOSE) }?.let { return it }
+            // In large print a line cut short, or everything in one: a little smaller it says all.
+            val smaller = m.prints.drop(1).map { low.copy(print = it) } + m.prints.map { low.copy(oneLine = true, print = it) }
+            return smaller.firstOrNull { fits(it, CLOSE) } ?: low.copy(oneLine = true, print = m.prints.last())
         }
 
         fun views(ctx: Context, next: List<Plan.Upcoming>, now: Long, w: Float, h: Float): RemoteViews =
             views(UpNextViews.Moment(ctx, next, now), w, h)
 
         internal fun views(m: UpNextViews.Moment, w: Float, h: Float): RemoteViews =
-            RemoteViews(m.ctx.packageName, if (w < TILE_MIN_W) R.layout.widget_next_narrow else R.layout.widget_next).apply {
+            RemoteViews(m.ctx.packageName, R.layout.widget_next).apply {
+                val look = look(m, w, h)
                 setOnClickPendingIntent(android.R.id.background, m.open)
-                UpNextViews.fill(this, m, look(m, w, h))
                 WidgetTheme.paint(m.ctx, this) { card() }
+                // With nothing beside it the card itself is the block.
+                UpNextViews.fill(this, m, look, ground = android.R.id.background.takeIf { !look.day && look.rows == 0 && m.first != null })
             }
 
         internal fun render(manager: AppWidgetManager, id: Int, options: Bundle?, m: UpNextViews.Moment) {

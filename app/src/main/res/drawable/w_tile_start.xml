@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small button in the all-in-one widget, the first of two close together, as the app has them. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/w_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/w_outline" />
+            <corners
+                android:bottomLeftRadius="26dp"
+                android:bottomRightRadius="8dp"
+                android:topLeftRadius="26dp"
+                android:topRightRadius="8dp" />
+        </shape>
+    </item>
+</ripple>

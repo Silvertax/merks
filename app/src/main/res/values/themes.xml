@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.Merks" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- What is not the same in light and dark: a sheet or a dialog is the paper itself, or in the dark a step lighter. -->
+    <style name="Theme.Merks.Look" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="merksOver">?attr/colorSurface</item>
+    </style>
+
+    <style name="Theme.Merks" parent="Theme.Merks.Look">
         <item name="colorPrimary">@color/m_primary</item>
         <item name="colorOnPrimary">@color/m_on_primary</item>
         <item name="colorPrimaryContainer">@color/m_primary_container</item>
@@ -27,6 +32,23 @@
         <item name="colorSurfaceInverse">@color/m_inverse_surface</item>
         <item name="colorOnSurfaceInverse">@color/m_inverse_on_surface</item>
         <item name="colorPrimaryInverse">@color/m_inverse_primary</item>
+        <!-- What is ticked, chosen or being typed in: in the app's colour, not in the amber of the reminders. -->
+        <item name="colorAccent">?attr/colorPrimary</item>
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+        <item name="merksBirthday">@color/m_birthday</item>
+        <item name="merksOnBirthday">@color/m_on_birthday</item>
+
+        <!-- Grounds are the colours named here, not tinted once more because something floats. -->
+        <item name="elevationOverlayEnabled">false</item>
+
+        <!-- What opens on top of a screen: the same paper as below it, and round as everything else. -->
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Merks.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Merks.Dialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Merks.Sheet</item>
+        <item name="snackbarStyle">@style/Widget.Merks.Snackbar</item>
+        <!-- Their other half would be amber. -->
+        <item name="sliderStyle">@style/Widget.Merks.Slider</item>
+        <item name="linearProgressIndicatorStyle">@style/Widget.Merks.Progress</item>
 
         <!-- The widgets: a calm card with teal buttons (see attrs.xml). -->
         <item name="merksWidgetSurface">@color/w_surface</item>
@@ -48,6 +70,11 @@
 
         <!-- Fonts come from the text appearances; a theme-wide font would override their weights. -->
         <item name="android:textAppearance">@style/TextAppearance.Merks.BodyLarge</item>
+        <!-- The large ones are those of the calendar and the clock to pick from. -->
+        <item name="textAppearanceDisplayLarge">@style/TextAppearance.Merks.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.Merks.DisplayMedium</item>
+        <item name="textAppearanceDisplaySmall">@style/TextAppearance.Merks.DisplaySmall</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Merks.HeadlineLarge</item>
         <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Merks.HeadlineMedium</item>
         <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Merks.HeadlineSmall</item>
         <item name="textAppearanceTitleLarge">@style/TextAppearance.Merks.TitleLarge</item>
@@ -76,15 +103,24 @@
         phone's setting was cut off ("1 1 1 2" for 10, 11, 12 and 20). So here it has a fixed size as well.
     -->
     <style name="ThemeOverlay.Merks.Calendar" parent="ThemeOverlay.Material3.MaterialCalendar">
+        <item name="materialCalendarStyle">@style/Widget.Merks.Calendar</item>
         <item name="textAppearanceBodyLarge">@style/TextAppearance.Merks.Fixed</item>
         <item name="textAppearanceLabelLarge">@style/TextAppearance.Merks.Fixed.Label</item>
         <item name="textAppearanceTitleSmall">@style/TextAppearance.Merks.Fixed.Label</item>
     </style>
 
     <style name="ThemeOverlay.Merks.Clock" parent="ThemeOverlay.Material3.MaterialTimePicker">
+        <item name="materialTimePickerStyle">@style/Widget.Merks.Clock</item>
         <item name="textAppearanceLabelLarge">@style/TextAppearance.Merks.Fixed.Action</item>
         <item name="textAppearanceLabelMedium">@style/TextAppearance.Merks.Fixed.Label</item>
         <item name="textAppearanceBodySmall">@style/TextAppearance.Merks.Fixed.Label</item>
+    </style>
+
+    <style name="Widget.Merks.Calendar" parent="Widget.Material3.MaterialCalendar">
+        <item name="backgroundTint">?attr/merksOver</item>
+    </style>
+    <style name="Widget.Merks.Clock" parent="Widget.Material3.MaterialTimePicker">
+        <item name="backgroundTint">?attr/merksOver</item>
     </style>
 
     <style name="TextAppearance.Merks.Fixed" parent="TextAppearance.Merks.BodyLarge">
@@ -113,6 +149,8 @@
 
     <!-- Accent colours to choose in the settings, applied on top of the theme (before OLED). -->
     <style name="ThemeOverlay.Merks.Accent.Rose" parent="">
+        <item name="merksBirthday">@color/lilac_primary_container</item>
+        <item name="merksOnBirthday">@color/lilac_on_primary_container</item>
         <item name="colorPrimary">@color/rose_primary</item>
         <item name="colorOnPrimary">@color/rose_on_primary</item>
         <item name="colorPrimaryContainer">@color/rose_primary_container</item>
@@ -145,6 +183,8 @@
     </style>
 
     <style name="ThemeOverlay.Merks.Accent.Red" parent="">
+        <item name="merksBirthday">@color/lilac_primary_container</item>
+        <item name="merksOnBirthday">@color/lilac_on_primary_container</item>
         <item name="colorPrimary">@color/red_primary</item>
         <item name="colorOnPrimary">@color/red_on_primary</item>
         <item name="colorPrimaryContainer">@color/red_primary_container</item>
@@ -285,7 +325,56 @@
         <item name="windowMinWidthMinor">100%</item>
     </style>
 
+    <!-- A question, a choice. -->
+    <style name="ThemeOverlay.Merks.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.Merks</item>
+    </style>
+    <style name="MaterialAlertDialog.Merks" parent="MaterialAlertDialog.Material3">
+        <item name="backgroundTint">?attr/merksOver</item>
+    </style>
+
+    <style name="Widget.Merks.Slider" parent="Widget.Material3.Slider">
+        <item name="trackColorInactive">?attr/colorPrimaryContainer</item>
+        <item name="tickColorActive">?attr/colorPrimaryContainer</item>
+    </style>
+    <style name="Widget.Merks.Progress" parent="Widget.Material3.LinearProgressIndicator">
+        <item name="trackColor">?attr/colorPrimaryContainer</item>
+    </style>
+
+    <!-- The sheet from below with an entry's details: the plain paper of the screens, as the form has it. -->
+    <style name="ThemeOverlay.Merks.Sheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Merks.Sheet</item>
+    </style>
+    <style name="Widget.Merks.Sheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">?attr/merksOver</item>
+    </style>
+
+    <!-- What was done, with "Undo": as round as everything else. -->
+    <style name="Widget.Merks.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="shapeAppearance">@style/ShapeAppearance.Merks.Snackbar</item>
+    </style>
+    <style name="ShapeAppearance.Merks.Snackbar" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
     <!-- Type: Nunito throughout, a little larger than usual so it reads well for everyone. -->
+    <style name="TextAppearance.Merks.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
+        <item name="android:fontFamily">@font/nunito_bold</item>
+        <item name="fontFamily">@font/nunito_bold</item>
+    </style>
+    <style name="TextAppearance.Merks.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
+        <item name="android:fontFamily">@font/nunito_bold</item>
+        <item name="fontFamily">@font/nunito_bold</item>
+    </style>
+    <style name="TextAppearance.Merks.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="android:fontFamily">@font/nunito_bold</item>
+        <item name="fontFamily">@font/nunito_bold</item>
+    </style>
+    <style name="TextAppearance.Merks.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:fontFamily">@font/nunito_bold</item>
+        <item name="fontFamily">@font/nunito_bold</item>
+    </style>
     <style name="TextAppearance.Merks.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
         <item name="android:fontFamily">@font/nunito_extrabold</item>
         <item name="fontFamily">@font/nunito_extrabold</item>
@@ -347,6 +436,24 @@
         <item name="iconGravity">textStart</item>
     </style>
 
+    <!-- What a moment is about, all the width of it and easy to hit: "Done speaking", "Save"; what else there is, in light. -->
+    <style name="Widget.Merks.Button.Wide" parent="Widget.Merks.Button.Speak">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">60dp</item>
+        <!-- On one line; what is too long for it in large print gets smaller. -->
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">19sp</item>
+        <item name="iconSize">26dp</item>
+        <item name="iconPadding">10dp</item>
+    </style>
+    <style name="Widget.Merks.Button.Wide.Tonal">
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="backgroundTint">?attr/colorPrimaryContainer</item>
+        <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
+        <item name="iconTint">?attr/colorOnPrimaryContainer</item>
+    </style>
+
     <!-- What can be done besides, as wide as the big buttons and easy to hit, but without a colour of its own. -->
     <style name="Widget.Merks.Button.Quiet" parent="Widget.Material3.Button.TextButton.Icon">
         <item name="android:layout_width">match_parent</item>
@@ -357,69 +464,119 @@
         <item name="iconSize">24dp</item>
     </style>
 
-    <!-- The smaller ways in, three side by side below "Speak": the icon above a short word. -->
-    <style name="Widget.Merks.Button.Tile" parent="Widget.Merks.Button.Tonal">
+    <!-- "Speak" on the main screen: the one button in the app's full colour, as round as it can be; its sizes are in SpeakBar. -->
+    <style name="Widget.Merks.Button.Speak" parent="Widget.Material3.Button">
+        <item name="android:minHeight">@dimen/speak</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="iconGravity">textStart</item>
+    </style>
+
+    <!--
+        The other ways in, close together as the settings have their rows, in a TileRow, which rounds the corners at
+        both ends. In a quiet colour, so that they are not taken for something in the list; a symbol above a word.
+    -->
+    <style name="Widget.Merks.Button.Tile" parent="Widget.Material3.Button.TonalButton">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:minHeight">@dimen/tile</item>
+        <item name="android:minHeight">@dimen/speak</item>
+        <item name="android:minWidth">56dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingTop">@dimen/tile_padding</item>
-        <item name="android:paddingBottom">@dimen/tile_padding</item>
-        <item name="android:paddingStart">6dp</item>
-        <item name="android:paddingEnd">6dp</item>
-        <item name="android:textSize">16sp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:paddingStart">5dp</item>
+        <item name="android:paddingEnd">5dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:includeFontPadding">false</item>
         <!-- One word each, never broken in the middle: large print shrinks to fit (see Fit). -->
         <item name="android:maxLines">1</item>
-        <item name="iconGravity">top</item>
-        <item name="iconSize">28dp</item>
-        <item name="iconPadding">6dp</item>
-        <item name="shapeAppearance">@style/ShapeAppearance.Merks.Tile</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconSize">24dp</item>
+        <item name="iconPadding">4dp</item>
     </style>
 
-    <!-- What can be done with an entry, in its details: a row each, a symbol and a few plain words. -->
-    <style name="Widget.Merks.Button.SheetRow" parent="Widget.Material3.Button.TextButton.Icon">
+    <!-- What has to be said above the list: a tile with its symbol, a few words and what to do about it. -->
+    <style name="Merks.Notice" parent="Widget.Material3.CardView.Filled">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">6dp</item>
-        <item name="android:layout_marginEnd">6dp</item>
-        <item name="android:minHeight">52dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="android:gravity">start|center_vertical</item>
-        <item name="android:paddingStart">14dp</item>
-        <item name="android:paddingEnd">14dp</item>
-        <item name="android:textAppearance">@style/TextAppearance.Merks.BodyLarge</item>
-        <item name="android:textSize">17sp</item>
-        <item name="android:letterSpacing">0</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="cardCornerRadius">24dp</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
+    <style name="Merks.Notice.Words" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingBottom">6dp</item>
+    </style>
+
+    <!-- A bell, a cake at the end of a block. -->
+    <style name="Merks.BlockSymbol" parent="">
+        <item name="android:layout_width">22dp</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <!-- A round tick, to take a note off the list or to tick a reminder off that rang. -->
+    <style name="Widget.Merks.Tick" parent="Widget.Material3.Button.IconButton.Outlined">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:insetLeft">6dp</item>
+        <item name="android:insetRight">6dp</item>
+        <item name="android:insetTop">6dp</item>
+        <item name="android:insetBottom">6dp</item>
+        <item name="android:padding">8dp</item>
+        <item name="iconPadding">0dp</item>
+        <item name="icon">@drawable/ic_check</item>
+        <item name="iconSize">20dp</item>
+        <item name="strokeWidth">1.5dp</item>
+    </style>
+
+    <!--
+        An entry's details: rows as the form has them, a symbol and its words, a little closer together. What can be
+        tapped in them is in the app's colour.
+    -->
+    <style name="Merks.DetailRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/form_side</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingEnd">@dimen/form_side</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+    <style name="Merks.DetailRow.Tap">
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+    <style name="Merks.DetailRow.Icon" parent="">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="tint">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="Merks.DetailRow.Text" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
-        <item name="iconSize">22dp</item>
-        <item name="iconPadding">16dp</item>
-        <item name="iconGravity">start</item>
-        <item name="shapeAppearance">@style/ShapeAppearance.Merks.Row</item>
     </style>
 
-    <style name="Widget.Merks.Button.SheetRow.Danger">
-        <item name="android:textColor">?attr/colorError</item>
-        <item name="iconTint">?attr/colorError</item>
-    </style>
-
-    <style name="ShapeAppearance.Merks.Row" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">14dp</item>
-    </style>
-
-    <style name="ShapeAppearance.Merks.Tile" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">22dp</item>
-    </style>
-
-    <style name="Widget.Merks.Button.Big.Tonal" parent="Widget.Merks.Button.Tonal">
-        <item name="android:minHeight">@dimen/big_button</item>
-        <item name="android:textSize">22sp</item>
-    </style>
 
     <!-- Second-rank buttons in a light teal; amber stays for reminders and the icon's dot. -->
     <style name="Widget.Merks.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
@@ -521,9 +678,19 @@
         <item name="android:textSize">16sp</item>
         <item name="android:letterSpacing">0</item>
     </style>
-    <!-- Text fields without a box: the cursor and its handles in the app's colour, as in those with one. -->
-    <style name="ThemeOverlay.Merks.Typing" parent="">
-        <item name="colorControlActivated">?attr/colorPrimary</item>
+    <!-- The words as they are spoken. -->
+    <style name="TextAppearance.Merks.Heard" parent="TextAppearance.Merks.BodyLarge">
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <style name="TextAppearance.Merks.Tab" parent="TextAppearance.Merks.LabelLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Merks.Tab.Count">
+        <item name="android:fontFamily">@font/nunito_semibold</item>
+        <item name="fontFamily">@font/nunito_semibold</item>
+        <item name="android:textSize">14sp</item>
     </style>
 
     <!-- What is written on top of the form, large and without a box around it; a note a little smaller. -->
@@ -567,6 +734,19 @@
         <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingBottom">14dp</item>
     </style>
+    <!-- The same with a symbol in front, in a circle: something to begin with, a choice. -->
+    <style name="Merks.Setting.Begin">
+        <item name="android:paddingStart">16dp</item>
+    </style>
+    <style name="Merks.Setting.Symbol" parent="">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:background">@drawable/choice_circle</item>
+        <item name="android:backgroundTint">?attr/colorPrimaryContainer</item>
+        <item name="android:padding">10dp</item>
+        <item name="tint">?attr/colorOnPrimaryContainer</item>
+    </style>
     <style name="Merks.Setting.Words" parent="">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
@@ -602,14 +782,4 @@
         <item name="tint">?attr/colorPrimary</item>
     </style>
 
-    <!-- Section label above a group of settings. -->
-    <style name="Merks.SectionLabel" parent="">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">24dp</item>
-        <item name="android:layout_marginBottom">8dp</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
-        <item name="android:textColor">?attr/colorPrimary</item>
-    </style>
 </resources>

@@ -1,202 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    One entry of the list. The frame gives the card room, so the list can stay a plain ListView.
-    The first entry of a part of the list ("Tomorrow", "Next week", "Notes") carries its heading.
+    One entry of the list: its block, behind the day it is on. Only the first one of a day shows the day; the first
+    one of a part of the list ("Tomorrow", "Next week", "January") carries its heading.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingVertical="5dp">
+    android:orientation="vertical">
 
     <TextView
         android:id="@+id/section"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="4dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="6dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="4dp"
         android:textAppearance="?attr/textAppearanceTitleSmall"
-        android:textColor="?attr/colorPrimary"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:visibility="gone" />
 
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/card"
-        style="@style/Widget.Material3.CardView.Filled"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLowest"
-        app:cardCornerRadius="20dp"
-        app:strokeColor="?attr/colorOutlineVariant"
-        app:strokeWidth="1dp">
-
-        <LinearLayout
-            android:id="@+id/card_box"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-        <!-- Only on the first card, the next thing: "Up next" and how long until it starts. -->
-        <de.silvertax.merks.HeadRow
-            android:id="@+id/hero_head"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="@string/next_up_label"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorPrimary" />
-
-            <TextView
-                android:id="@+id/hero_countdown"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/chip_bg"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="3dp"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
-        </de.silvertax.merks.HeadRow>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:gravity="center_vertical"
-            android:minHeight="52dp"
-            android:orientation="horizontal">
-
-            <!--
-                The symbol of the kind, or for anything with a date weekday, day and month, to see it at a glance.
-                Beside a long title it stays at its first line.
-            -->
-            <FrameLayout
-                android:id="@+id/badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top"
-                android:background="@drawable/badge_bg"
-                android:importantForAccessibility="noHideDescendants"
-                android:minWidth="56dp"
-                android:minHeight="56dp">
-
-                <ImageView
-                    android:id="@+id/badge_icon"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no" />
-
-                <LinearLayout
-                    android:id="@+id/badge_date"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="5dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/badge_weekday"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/nunito_bold"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        android:id="@+id/badge_day"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/nunito_extrabold"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textSize="22sp" />
-
-                    <TextView
-                        android:id="@+id/badge_month"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/nunito_bold"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textSize="13sp" />
-                </LinearLayout>
-            </FrameLayout>
-
-            <LinearLayout
-                android:id="@+id/texts"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="3"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textColor="?attr/colorOnSurface" />
-
-                <TextView
-                    android:id="@+id/sub"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-
-                <!-- What goes with it, e.g. what to bring. -->
-                <TextView
-                    android:id="@+id/entry_note"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:drawablePadding="6dp"
-                    android:ellipsize="end"
-                    android:maxLines="4"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <!--
-                The time, large: what matters most about an appointment, found without reading the lines.
-                With large print or on a small phone it stands below the title instead (see MainActivity).
-            -->
-            <TextView
-                android:id="@+id/entry_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:importantForAccessibility="no"
-                android:maxLines="1"
-                android:textAppearance="?attr/textAppearanceTitleLarge"
-                android:textColor="?attr/colorOnSurface"
-                android:visibility="gone" />
-
-            <!-- A note without a date: one tap on the tick takes it off the list. -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/note_done"
-                style="@style/Widget.Material3.Button.IconButton.Outlined"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="8dp"
-                android:visibility="gone"
-                app:icon="@drawable/ic_check" />
-        </LinearLayout>
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    <include layout="@layout/block_row" />
 </LinearLayout>

@@ -1,29 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Header: mark, name, sharing what is coming up (only when something is), settings. -->
+<!--
+    On top: today, in one line, or in large print the weekday above the date; the mascot, sharing what is there
+    (only when something is), the settings.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/header"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
+    android:minHeight="60dp"
     android:orientation="horizontal"
     android:paddingStart="20dp"
-    android:paddingTop="@dimen/header_top"
-    android:paddingEnd="8dp"
-    android:paddingBottom="@dimen/header_bottom">
+    android:paddingEnd="8dp">
 
-    <ImageView
-        android:id="@+id/logo"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_logo" />
-
-    <!-- Today, in place of the app's name: what day it is, at a glance. Shrinks to fit, never cut. -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -31,15 +24,14 @@
             android:id="@+id/today_weekday"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textColor="?attr/colorPrimary" />
 
+        <!-- Shrinks to fit, never cut. -->
         <de.silvertax.merks.OneLine
             android:id="@+id/today_date"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
             android:textAppearance="?attr/textAppearanceHeadlineSmall"
             android:textColor="?attr/colorOnSurface" />
     </LinearLayout>
@@ -47,15 +39,15 @@
     <!-- The mascot, if one was chosen; it cheers when tapped. -->
     <de.silvertax.merks.MascotView
         android:id="@+id/mascot"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:layout_marginEnd="4dp"
         android:visibility="gone" />
 
     <ImageButton
         android:id="@+id/share"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/share_upcoming"
         android:src="@drawable/ic_share"
@@ -65,10 +57,11 @@
 
     <ImageButton
         android:id="@+id/settings"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/settings"
         android:src="@drawable/ic_settings"
+        android:tooltipText="@string/settings"
         app:tint="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

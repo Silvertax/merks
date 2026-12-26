@@ -400,10 +400,11 @@ class AppSmokeTest {
         val first = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
 
         sayPart("Morgen um 10")
-        // No question in a pause: the words stay, with the day and time understood so far.
+        // No question in a pause: the words stay, with the day and time understood so far as a block.
         assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals("Morgen um 10", activity.findViewById<TextView>(R.id.spoken).text.toString())
-        assertEquals("Verstanden: Morgen, 10:00\u00A0Uhr", activity.findViewById<TextView>(R.id.detail).text.toString())
+        assertEquals(listOf("Morgen, 10:00 Uhr"), activity.foundBlocks().map { it.second })
+        assertEquals(LocalDate.now().plusDays(1), activity.findViewById<BlockList>(R.id.found).items.single().day)
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.stop).visibility)
         assertTrue(Db(app).all().isEmpty())
         // A fresh recogniser listens on; the first one is let go.
@@ -684,8 +685,11 @@ class AppSmokeTest {
         waitFor { Db(app).all().isNotEmpty() && activity.findViewById<View>(R.id.undo).visibility == View.VISIBLE }
 
         assertEquals("Termin im Kalender eingetragen", activity.findViewById<TextView>(R.id.status).text.toString())
-        assertEquals("Mülltonne rausstellen", activity.findViewById<TextView>(R.id.spoken).text.toString())
-        assertTrue(activity.findViewById<TextView>(R.id.detail).text.toString().endsWith("· wöchentlich"))
+        // As it stands in the list now; the words that were said have done their part.
+        val block = activity.findViewById<BlockList>(R.id.found).items.single().block
+        assertEquals("Mülltonne rausstellen", block.title.toString())
+        assertTrue(block.more.toString(), block.more!!.endsWith("wöchentlich"))
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.spoken).visibility)
         assertEquals("FREQ=WEEKLY", calendar.inserted.single().getAsString(CalendarContract.Events.RRULE))
         assertTrue(notifications.allNotifications.isEmpty())
     }
@@ -704,9 +708,9 @@ class AppSmokeTest {
     }
 
     /** Taps "Put on the home screen" and picks all in one (0), the button to speak (1), to photograph (2), to read a file (3), "Up next" (4) or the notes (5). */
-    /** The widgets on offer, as cards to tap; [which] is tapped. */
+    /** The widgets on offer, as tiles to tap; [which] is tapped. */
     private fun pickWidget(main: MainActivity, which: Int): android.app.Dialog {
-        main.findViewById<View>(R.id.add_widget).performClick()
+        main.wayToTheWidgets()!!.performClick()
         val chooser = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         val rows = chooser.findViewById<android.view.ViewGroup>(R.id.widget_choices)!!
         assertEquals(6, rows.childCount)
@@ -718,18 +722,24 @@ class AppSmokeTest {
     }
 
     /**
-     * "Put on the home screen" sits below the tiles only until a Merks widget is on the home screen;
-     * then it waits in the settings, which offer the same cards.
+     * "Put on the home screen" is with the welcome, later at the end of the list, only until a Merks widget is on the
+     * home screen; then it waits in the settings, which offer the same.
      */
     @Config(qualifiers = "de-rDE-w411dp-h891dp")
     @Test fun theWidgetButtonGoesOnceAWidgetIsPlaced() {
         Prefs.setAskedPermissions(app)
-        val first = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        assertEquals(View.VISIBLE, first.findViewById<View>(R.id.add_widget).visibility)
+        fun main() = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertEquals(R.id.empty_widget, main().wayToTheWidgets()!!.id)
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Friseur", LocalDate.now().plusDays(2).atTime(9, 0), null, false), "Friseur")
+        val listed = main()
+        assertEquals(R.id.add_widget, listed.wayToTheWidgets()!!.id)
+        // Only with what is coming up, not below the notes.
+        Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
+        listed.showNotes()
+        assertNull(listed.wayToTheWidgets())
 
         shadowOf(android.appwidget.AppWidgetManager.getInstance(app)).createWidget(SpeakWidget::class.java, R.layout.widget_speak)
-        val later = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        assertEquals(View.GONE, later.findViewById<View>(R.id.add_widget).visibility)
+        assertNull(main().wayToTheWidgets())
 
         val settings = settings(SettingsActivity.Page.WIDGETS)
         settings.findViewById<View>(R.id.row_widgets).performClick()
@@ -1089,7 +1099,7 @@ class AppSmokeTest {
         val activity = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.changeIntent(app, note.id)).setup().get()
         assertEquals("Ich höre zu\u00A0…", status(activity))
         assertEquals(
-            "Was ändert sich bei „Zahnarzt bei Neupert“? Z. B. „Freitag um 10“, „Heißt Fenster putzen“ oder „Notiz: Eimer mitnehmen“",
+            "Was ändert sich bei „Zahnarzt bei Neupert“? Z.\u00A0B. „Freitag um 10“, „Heißt Fenster putzen“ oder „Notiz: Eimer mitnehmen“",
             activity.findViewById<TextView>(R.id.detail).text.toString(),
         )
         say("morgen um 10")
@@ -1209,9 +1219,7 @@ class AppSmokeTest {
         Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", LocalDate.now().plusDays(1).atTime(10, 0), null, false), "Zahnarzt")
         Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val list = main.findViewById<ListView>(R.id.list)
-        fun row(title: String): View? = (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
-            .firstOrNull { it.findViewById<TextView>(R.id.title).text == title }
+        fun row(title: String): View? = main.entryRows().firstOrNull { it.findViewById<TextView>(R.id.title).text == title }
         assertEquals(View.GONE, row("Zahnarzt")!!.findViewById<View>(R.id.note_done).visibility)
         main.showNotes()
         val tick = row("Milch kaufen")!!.findViewById<View>(R.id.note_done)
@@ -1248,15 +1256,15 @@ class AppSmokeTest {
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
         val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
-        for (id in listOf(R.id.delete_entry, R.id.close_entry)) {
-            val button = dialog.findViewById<TextView>(id)!!
+        for (id in listOf(R.id.change_entry, R.id.edit_entry, R.id.share_entry, R.id.delete_entry, R.id.close_entry)) {
+            val button = dialog.findViewById<View>(id)!!
             // Wholly on the screen, not laid out below the dialog's edge.
             val seen = android.graphics.Rect()
-            assertTrue("${button.text}", button.isShown && button.height > 0 && button.getGlobalVisibleRect(seen) && seen.height() == button.height)
+            assertTrue(app.resources.getResourceEntryName(id), button.isShown && button.height > 0 && button.getGlobalVisibleRect(seen) && seen.height() == button.height)
         }
         val source = dialog.findViewById<TextView>(R.id.entry_source)!!
-        assertEquals(4, source.maxLines)
-        source.performClick()
+        assertEquals(3, source.maxLines)
+        dialog.findViewById<View>(R.id.row_source)!!.performClick()
         assertEquals(Int.MAX_VALUE, source.maxLines)
 
         dialog.findViewById<View>(R.id.delete_entry)!!.performClick()
@@ -1516,15 +1524,45 @@ class AppSmokeTest {
         assertEquals(listOf("", "", "Fußpflege", "$short, 09:00", "", ""), texts(150f, 85f, fontScale = 1.3f))
     }
 
-    /** As in the list, the date tile is teal for an appointment and amber for a reminder. */
+    /** As in the list, a block has the colour of what it is; in a small widget the card itself is the block. */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Test fun theDateTileTellsAppointmentsFromReminders() {
-        fun teal(): Boolean = NextWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), 250f, 120f)
-            .apply(app, null).findViewById<View>(R.id.next_badge).isEnabled
-        Store.save(app, Parsed(Kind.APPOINTMENT, "Fußpflege", LocalDate.now().plusDays(2).atTime(9, 0), null, false), "Fußpflege")
-        assertTrue(teal())
+    @Test fun theBlocksTellAppointmentsFromRemindersAndBirthdays() {
+        fun widget(w: Float, h: Float) = NextWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), w, h).apply(app, null)
+        fun colour(v: View, id: Int) = v.findViewById<View>(id).backgroundTintList!!.defaultColor
+        val card = app.getColor(R.color.w_surface)
+        assertEquals("nothing planned", card, colour(widget(150f, 60f), android.R.id.background))
+
+        val day = LocalDate.now().plusDays(2)
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Fußpflege", day.atTime(9, 0), null, false), "Fußpflege")
+        assertEquals(app.getColor(R.color.w_tonal), colour(widget(250f, 120f), R.id.next_texts))
+        assertEquals(card, colour(widget(250f, 120f), android.R.id.background))
+        assertEquals(app.getColor(R.color.w_tonal), colour(widget(150f, 60f), android.R.id.background))
         Store.save(app, Parsed(Kind.REMINDER, "Blumen gießen", LocalDate.now().plusDays(1).atTime(18, 0), null, false), "Blumen")
-        assertFalse(teal())
+        Store.saveBirthdays(app, "Oma Hildegard " + Format.dayAndMonth(app, day.plusDays(1)) + " 1946")
+        val tall = widget(250f, 200f)
+        assertEquals(app.getColor(R.color.w_amber), colour(tall, R.id.next_texts))
+        assertEquals(app.getColor(R.color.w_tonal), colour(tall, R.id.next_row2_block))
+        assertEquals(app.getColor(R.color.m_birthday), colour(tall, R.id.next_row3_block))
+        assertEquals(app.getColor(R.color.w_amber), colour(widget(150f, 60f), android.R.id.background))
+    }
+
+    /** Today stands in a circle, without its month; and a tall widget lists as many as fit. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aTallWidgetListsAsManyAsFit() {
+        val today = LocalDate.now()
+        // Begun yesterday and going on: under today, as in the list.
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Besuch", today.minusDays(1).atStartOfDay(), today.plusDays(1).atStartOfDay(), true), "x")
+        for (i in 1L..6L) Store.save(app, Parsed(Kind.APPOINTMENT, "Kurs $i", today.plusDays(i).atTime(10, 0), null, false), "x")
+        fun widget(h: Float) = NextWidget.views(app, Glance.nextUp(app), System.currentTimeMillis(), 300f, h).apply(app, null)
+        val rows = listOf(R.id.next_line2, R.id.next_line3, R.id.next_line4, R.id.next_line5, R.id.next_line6)
+        fun titles(v: View) = rows.map { v.findViewById<TextView>(it) }.filter { (it.parent.parent as View).visibility == View.VISIBLE }.map { it.text.toString() }
+        val tall = widget(320f)
+        assertEquals("Besuch", tall.findViewById<TextView>(R.id.next_title).text.toString())
+        assertEquals(today.dayOfMonth.toString(), tall.findViewById<TextView>(R.id.next_badge_day).text.toString())
+        assertEquals(View.GONE, tall.findViewById<View>(R.id.next_badge_month).visibility)
+        assertEquals((1..5).map { "Kurs $it" }, titles(tall))
+        assertEquals(listOf("Kurs 1", "Kurs 2"), titles(widget(150f)))
+        assertEquals(emptyList<String>(), titles(widget(70f)))
     }
 
     // ---------- All in one ----------
@@ -1695,7 +1733,7 @@ class AppSmokeTest {
         Prefs.setAskedPermissions(app)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertEquals(View.GONE, main.findViewById<View>(R.id.mascot).visibility)
-        assertEquals(View.VISIBLE, main.findViewById<View>(R.id.empty_logo).visibility)
+        assertEquals(View.VISIBLE, main.findViewById<View>(R.id.empty_picture).visibility)
 
         val settings = settings(SettingsActivity.Page.LOOK)
         assertEquals("Keins", settings.findViewById<TextView>(R.id.mascot_value).text.toString())
@@ -1711,7 +1749,7 @@ class AppSmokeTest {
         val empty = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertEquals(View.VISIBLE, empty.findViewById<View>(R.id.empty_mascot).visibility)
         assertEquals(View.GONE, empty.findViewById<View>(R.id.mascot).visibility)
-        assertEquals(View.GONE, empty.findViewById<View>(R.id.empty_logo).visibility)
+        assertEquals(View.GONE, empty.findViewById<View>(R.id.empty_picture).visibility)
         Store.save(app, Parsed(Kind.APPOINTMENT, "Friseur", LocalDate.now().plusDays(2).atTime(9, 0), null, false), "Friseur")
         val again = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertEquals(Mascot.FOX, again.findViewById<MascotView>(R.id.mascot).mascot)
@@ -1787,7 +1825,7 @@ class AppSmokeTest {
         assertEquals(Mascot.SEAL, Prefs.mascot(app))
     }
 
-    /** Mixed colours: each day its own colour on the date tiles, and each button below "Speak" another one. */
+    /** Mixed colours: each day its own colour on its blocks, and each button beside "Speak" another one. */
     @Test fun mixedColoursInTheList() {
         Prefs.setAskedPermissions(app)
         val today = LocalDate.now()
@@ -1796,19 +1834,18 @@ class AppSmokeTest {
         Store.save(app, Parsed(Kind.APPOINTMENT, "Friseur", today.plusDays(2).atTime(9, 0), null, false), "Friseur")
         fun tiles(): List<Int> {
             val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-            val list = activity.findViewById<ListView>(R.id.list)
-            return (0 until list.adapter.count).map { list.adapter.getView(it, null, list).findViewById<View>(R.id.badge).backgroundTintList!!.defaultColor }
+            return activity.entryRows().map { it.findViewById<EntryBlock>(R.id.card).cardBackgroundColor.defaultColor }
         }
-        val one = tiles()
-        assertEquals(1, one.distinct().size)
+        // What comes next has the colour in full, the others in light.
+        assertEquals(listOf(R.color.m_primary, R.color.m_primary_container, R.color.m_primary_container).map { app.getColor(it) }, tiles())
         Prefs.setMixedAccents(app, listOf(Appearance.RED, Appearance.BLUE))
         Prefs.setAccent(app, Appearance.MIXED)
         assertEquals(listOf(Appearance.RED, Appearance.BLUE), Appearance.mix(app))
         val mixed = tiles()
         // The same day the same colour, the next day the other one.
-        assertEquals(mixed[0], mixed[1])
-        assertTrue(mixed[1] != mixed[2])
-        assertEquals(setOf(app.getColor(R.color.red_primary_container), app.getColor(R.color.blue_primary_container)), mixed.toSet())
+        val red = listOf(R.color.red_primary, R.color.red_primary_container, R.color.blue_primary_container).map { app.getColor(it) }
+        val blue = listOf(R.color.blue_primary, R.color.blue_primary_container, R.color.red_primary_container).map { app.getColor(it) }
+        assertTrue(mixed == red || mixed == blue)
     }
 
     /** The mixed mode in the settings: all colours ticked at first; with one left, that one is the colour. */
@@ -1856,8 +1893,7 @@ class AppSmokeTest {
         Store.save(app, Parsed(Kind.APPOINTMENT, "Friseur", today.plusDays(40).atTime(9, 0), null, false), "Friseur")
         Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val list = activity.findViewById<ListView>(R.id.list)
-        val rows = (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
+        val rows = activity.entryRows()
         fun head(v: View) = v.findViewById<TextView>(R.id.section).let { if (it.visibility == View.VISIBLE) it.text.toString() else "" }
         // The note is in its own tab, not under a heading at the end.
         assertEquals(listOf("Yoga", "Töpfern", "Friseur"), rows.map { it.findViewById<TextView>(R.id.title).text.toString() })
@@ -1880,36 +1916,50 @@ class AppSmokeTest {
         assertEquals(View.GONE, list.adapter.getView(0, null, list).findViewById<View>(R.id.section).visibility)
     }
 
-    /** What has a date shows day and month in place of the symbol; notes and done things keep their symbol. */
-    @Test fun mainListShowsTheDateAtAGlance() {
+    /** The day stands in front of what is on it, once for all of it; what is ticked off is struck through; a note has none. */
+    @Test fun mainListShowsTheDayInFront() {
         Prefs.setAskedPermissions(app)
         val day = LocalDate.now().plusDays(5)
         Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
-        Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", day.atTime(10, 0), null, false), "Zahnarzt")
+        for ((title, at) in listOf("Zahnarzt" to 10, "Friseur" to 14, "Yoga" to 18)) Store.save(app, Parsed(Kind.APPOINTMENT, title, day.atTime(at, 0), null, false), title)
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Chor", day.plusDays(1).atTime(19, 0), null, false), "Chor")
         val done = Store.save(app, Parsed(Kind.REMINDER, "Rezept abholen", day.plusDays(1).atTime(9, 0), null, false), "Rezept")
         Db(app).setDone(done.id, true)
 
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val list = activity.findViewById<ListView>(R.id.list)
-        fun row(title: String): View = (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
-            .first { it.findViewById<TextView>(R.id.title).text.toString() == title }
+        fun row(title: String): View = activity.entryRow(title)
+        fun mark(title: String) = row(title).findViewById<View>(R.id.badge)
+        fun struck(title: String) = row(title).findViewById<TextView>(R.id.title).paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG != 0
 
-        val dated = row("Zahnarzt")
-        assertEquals(View.VISIBLE, dated.findViewById<View>(R.id.badge_date).visibility)
-        assertEquals(View.GONE, dated.findViewById<View>(R.id.badge_icon).visibility)
-        assertEquals(day.dayOfMonth.toString(), dated.findViewById<TextView>(R.id.badge_day).text.toString())
+        val first = row("Zahnarzt")
+        assertEquals(day.dayOfMonth.toString(), first.findViewById<TextView>(R.id.badge_day).text.toString())
         val weekday = java.time.format.DateTimeFormatter.ofPattern("EEE", Locale.GERMANY).format(day).trimEnd('.')
-        assertEquals(weekday, dated.findViewById<TextView>(R.id.badge_weekday).text.toString())
-        val month = java.time.format.DateTimeFormatter.ofPattern("MMM", Locale.GERMANY).format(day).trimEnd('.')
-        assertEquals(month, dated.findViewById<TextView>(R.id.badge_month).text.toString())
-
-        // Ticked off: the tick in place of the date.
-        assertEquals(View.VISIBLE, row("Rezept abholen").findViewById<View>(R.id.badge).visibility)
-        assertEquals(View.GONE, row("Rezept abholen").findViewById<View>(R.id.badge_date).visibility)
-        assertEquals(View.VISIBLE, row("Rezept abholen").findViewById<View>(R.id.badge_icon).visibility)
-        // A note has no symbol at all, in its own tab: its text gets the room.
+        assertEquals(weekday, first.findViewById<TextView>(R.id.badge_weekday).text.toString())
+        // What comes next stands on its own; of the others on that day the first one has it.
+        assertEquals(listOf(View.VISIBLE, View.VISIBLE, View.INVISIBLE, View.VISIBLE), listOf("Zahnarzt", "Friseur", "Yoga", "Chor").map { mark(it).visibility })
+        assertEquals(View.VISIBLE, mark("Rezept abholen").visibility)
+        assertTrue(struck("Rezept abholen"))
+        assertFalse(struck("Zahnarzt"))
+        // A note has no day, in its own tab: its text gets the room.
         activity.showNotes()
-        assertEquals(View.GONE, row("Milch kaufen").findViewById<View>(R.id.badge).visibility)
+        assertEquals(View.GONE, mark("Milch kaufen").visibility)
+    }
+
+    /** What began before today and goes on stands under today, not under a day that is over; what is ticked off by its day. */
+    @Test fun whatGoesOnStandsUnderToday() {
+        Prefs.setAskedPermissions(app)
+        val today = LocalDate.now()
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Besuch", today.minusDays(1).atStartOfDay(), today.plusDays(3).atStartOfDay(), true), "Besuch")
+        for ((title, days) in listOf("Später" to 3L, "Früher" to 2L)) {
+            val e = Store.save(app, Parsed(Kind.REMINDER, title, today.plusDays(days).atTime(9, 0), null, false), title)
+            Db(app).setDone(e.id, true)
+        }
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertEquals(listOf("Besuch", "Früher", "Später"), main.entryTitles())
+        val mark = main.entryRow("Besuch")
+        assertEquals(today.dayOfMonth.toString(), mark.findViewById<TextView>(R.id.badge_day).text.toString())
+        val until = mark.findViewById<TextView>(R.id.sub).text.toString()
+        assertTrue(until, until.startsWith("Bis ") && " ${today.plusDays(3).dayOfMonth}. " in until)
     }
 
     @Test fun mainListShowsEntries() {
@@ -1919,12 +1969,9 @@ class AppSmokeTest {
         Store.save(app, RuleParser.parse(text, LocalDateTime.now()), text)
 
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val list = activity.findViewById<ListView>(R.id.list)
-        assertEquals(1, list.adapter.count)
-        assertEquals("Mülltonne rausstellen", (list.adapter.getItem(0) as Entry).title)
+        assertEquals(listOf("Mülltonne rausstellen"), activity.entryTitles())
         activity.showNotes()
-        assertEquals(1, list.adapter.count)
-        assertEquals("Milch kaufen", (list.adapter.getItem(0) as Entry).title)
+        assertEquals(listOf("Milch kaufen"), activity.entryTitles())
     }
 
     // ---------- Changing by typing ----------
@@ -2111,7 +2158,7 @@ class AppSmokeTest {
         assertEquals(Repeat(RepeatUnit.MONTH, 1), controller.get().shownRepeat)
     }
 
-    /** The way in: tap the entry, then "Schriftlich ändern". */
+    /** The way in: tap the entry, then "Bearbeiten". */
     @Test fun entryDialogOpensTheEditScreen() {
         Prefs.setAskedPermissions(app)
         val note = Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
@@ -2121,7 +2168,7 @@ class AppSmokeTest {
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
         val dialog = ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         val button = dialog.findViewById<TextView>(R.id.edit_entry)!!
-        assertEquals("Schriftlich ändern", button.text.toString())
+        assertEquals("Bearbeiten", button.text.toString())
         button.performClick()
         val opened = shadowOf(app).nextStartedActivity
         assertEquals(EditActivity::class.java.name, opened.component!!.className)
@@ -2160,8 +2207,7 @@ class AppSmokeTest {
         Db(app).setDone(save(Kind.REMINDER, "Schon erledigt", now.plusDays(1)).id, true)
 
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val list = main.findViewById<ListView>(R.id.list)
-        val shown = (0 until list.adapter.count).map { (list.adapter.getItem(it) as Entry).title }
+        val shown = main.entryTitles()
         assertEquals(
             setOf("Läuft gerade", "Lange Sitzung", "Heute ganztags", "Urlaub", "Eben geklingelt", "Chor"),
             shown.take(6).toSet(),
@@ -2169,7 +2215,7 @@ class AppSmokeTest {
         assertEquals(listOf("Schon erledigt"), shown.drop(6))
         // The note stays, in its own tab.
         main.showNotes()
-        assertEquals(listOf("Geschenkidee"), (0 until list.adapter.count).map { (list.adapter.getItem(it) as Entry).title })
+        assertEquals(listOf("Geschenkidee"), main.entryTitles())
         // Gone from the app for good, but not from the calendar.
         assertEquals(shown.toSet() + "Geschenkidee", Db(app).all().map { it.title }.toSet())
         assertTrue(calendar.deleted.isEmpty())
@@ -2200,7 +2246,7 @@ class AppSmokeTest {
         val e = Store.save(app, Parsed(Kind.APPOINTMENT, "Arzt", day.atTime(10, 0), null, false), "Morgen um 10 Arzt")
         val activity = Robolectric.buildActivity(RecordActivity::class.java, RecordActivity.noteIntent(app, e.id)).setup().get()
         assertEquals(
-            "Was gehört zu „Arzt“, z. B. was du mitbringen musst?",
+            "Was gehört zu „Arzt“, z.\u00A0B. was du mitbringen musst?",
             activity.findViewById<TextView>(R.id.detail).text.toString(),
         )
         // Nothing in it is taken for a date: it is the note as said.
@@ -2248,27 +2294,25 @@ class AppSmokeTest {
         val appointment = Store.save(app, Parsed(Kind.APPOINTMENT, "Arzt", day.atTime(10, 0), null, false), "Arzt")
         Store.save(app, Parsed(Kind.NOTE, "Brot, Milch und Butter besorgen", null, null, false), "x")
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val list = main.findViewById<ListView>(R.id.list)
-        fun row(title: String): View = (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
-            .first { it.findViewById<TextView>(R.id.title).text.toString() == title }
+        fun row(title: String): View = main.entryRow(title)
         fun open(title: String): com.google.android.material.bottomsheet.BottomSheetDialog {
             row(title).findViewById<View>(R.id.card).performClick()
             return ShadowDialog.getLatestDialog() as com.google.android.material.bottomsheet.BottomSheetDialog
         }
 
         // The appointment offers a note by voice.
-        val add = open("Arzt").findViewById<TextView>(R.id.note_entry)!!
-        assertEquals("Notiz dazu sprechen", add.text.toString())
-        add.performClick()
+        val add = open("Arzt")
+        assertEquals("Notiz dazu sprechen", add.findViewById<TextView>(R.id.note_entry_text)!!.text.toString())
+        add.findViewById<View>(R.id.note_entry)!!.performClick()
         val started = shadowOf(app).nextStartedActivity
         assertEquals(RecordActivity::class.java.name, started.component!!.className)
         assertEquals(appointment.id, started.getLongExtra("note_id", -1))
 
         // The note on its own can join it.
         main.showNotes()
-        val attach = open("Brot, Milch und Butter besorgen").findViewById<TextView>(R.id.note_entry)!!
-        assertEquals("Zu einem Termin legen", attach.text.toString())
-        attach.performClick()
+        val attach = open("Brot, Milch und Butter besorgen")
+        assertEquals("Zu einem Termin legen", attach.findViewById<TextView>(R.id.note_entry_text)!!.text.toString())
+        attach.findViewById<View>(R.id.note_entry)!!.performClick()
         val chooser = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         val choices = chooser.listView
         assertEquals(1, choices.adapter.count)

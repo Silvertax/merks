@@ -10,67 +10,53 @@
     android:orientation="horizontal"
     tools:ignore="SpUsage,UseAppTint">
 
+    <!-- The day: its weekday, its number, in a circle when it is today, and its month. -->
     <LinearLayout
         android:id="@+id/next_badge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="12dp"
-        android:background="@drawable/w_badge"
-        android:gravity="center"
+        android:layout_marginEnd="8dp"
+        android:gravity="center_horizontal"
         android:importantForAccessibility="noHideDescendants"
-        android:minWidth="54dp"
-        android:minHeight="54dp"
-        android:orientation="vertical"
-        android:paddingHorizontal="4dp"
-        android:paddingVertical="3dp">
+        android:orientation="vertical">
 
         <TextView
             android:id="@+id/next_badge_weekday"
-            android:text="@string/widget_sample_weekday"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:duplicateParentState="true"
             android:fontFamily="sans-serif-medium"
+            android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="@color/w_badge_ink"
+            android:minWidth="36dp"
+            android:text="@string/widget_sample_weekday"
+            android:textColor="@color/w_on_surface_variant"
             android:textSize="12dp" />
 
         <TextView
             android:id="@+id/next_badge_day"
-            android:text="@string/widget_sample_day"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginVertical="1dp"
-            android:duplicateParentState="true"
             android:fontFamily="sans-serif"
+            android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="@color/w_badge_ink"
-            android:textSize="20dp"
+            android:text="@string/widget_sample_day"
+            android:textColor="@color/w_on_surface"
+            android:textSize="22dp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/next_badge_month"
-            android:text="@string/widget_sample_month"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:duplicateParentState="true"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="@color/w_badge_ink"
+            android:text="@string/widget_sample_month"
+            android:textColor="@color/w_on_surface_variant"
             android:textSize="12dp" />
-
-        <!-- Nothing planned: a calendar instead of a date. -->
-        <ImageView
-            android:id="@+id/next_badge_icon"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/w_ic_calendar"
-            android:tint="@color/w_on_tonal"
-            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout
@@ -78,7 +64,10 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:background="@drawable/w_block"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="7dp">
 
         <TextView
             android:id="@+id/next_label"
@@ -91,18 +80,6 @@
             android:text="@string/next_up_label"
             android:textColor="@color/w_on_surface_variant"
             android:textSize="12dp" />
-
-        <!-- Without the date tile, the day goes on top. -->
-        <TextView
-            android:id="@+id/next_day"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:textColor="@color/w_accent"
-            android:textSize="12dp"
-            android:visibility="gone" />
 
         <TextView
             android:id="@+id/next_title"
@@ -124,8 +101,8 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
-            android:textColor="@color/w_accent"
             android:text="@string/widget_sample_when"
+            android:textColor="@color/w_on_surface"
             android:textSize="13dp" />
     </LinearLayout>
 </LinearLayout>

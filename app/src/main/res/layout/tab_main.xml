@@ -1,55 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    One tab of the main screen: its symbol with how many are in it beside it, the name below.
-    The number sits next to the symbol, not on it, so it reads as a count and not as something new.
+    One tab of the main screen, a tile beside the others: its name, and how many are in it. In large print the name
+    has all of the tile (see TabFit).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:gravity="center"
-    android:orientation="vertical"
-    android:paddingTop="6dp"
-    android:paddingBottom="8dp">
+    android:minHeight="44dp"
+    android:orientation="horizontal">
 
-    <!-- Not one view with the symbol as a compound drawable: the number has a pill of its own. -->
-    <LinearLayout
-        android:id="@+id/tab_top"
-        android:layout_width="wrap_content"
-        android:layout_height="24dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        tools:ignore="UseCompoundDrawables">
-
-        <ImageView
-            android:id="@+id/tab_icon"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:importantForAccessibility="no" />
-
-        <TextView
-            android:id="@+id/tab_count"
-            android:layout_width="wrap_content"
-            android:layout_height="20dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/tab_count_bg"
-            android:gravity="center"
-            android:importantForAccessibility="no"
-            android:includeFontPadding="false"
-            android:minWidth="20dp"
-            android:paddingHorizontal="6dp"
-            android:textAppearance="?attr/textAppearanceLabelMedium"
-            android:visibility="gone" />
-    </LinearLayout>
-
-    <!-- Shrinks to fit: all of the name also in large print (see Fit). -->
     <TextView
         android:id="@+id/tab_label"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center"
         android:importantForAccessibility="no"
         android:maxLines="1"
-        android:textAppearance="?attr/textAppearanceTitleSmall" />
+        android:textAppearance="@style/TextAppearance.Merks.Tab" />
+
+    <TextView
+        android:id="@+id/tab_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:alpha="0.75"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Merks.Tab.Count"
+        android:visibility="gone" />
 </LinearLayout>

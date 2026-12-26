@@ -45,7 +45,7 @@ class AllInOneWidget : AppWidgetProvider() {
          */
         const val LANES_MIN_H = 122f
 
-        /** From this width what comes next fits beside the round buttons, and the date tile above the long ones. */
+        /** From this width what comes next fits beside the round buttons, and the day in front of it above the long ones. */
         const val HEAD_MIN_W = 200f
 
         /** From this width there is room for all three buttons side by side. */
@@ -58,55 +58,51 @@ class AllInOneWidget : AppWidgetProvider() {
         )
 
         // What is around the texts in dp, as in the layouts: at the sides, and above and below with the buttons.
-        private const val SIDE = 14f
-        private const val SIDE_NARROW = 12f
-        private const val EASY = 28f + 52f + 12f
+        private const val SIDE = 12f
+        private const val EASY = 24f + 52f + 10f
         private const val CLOSE = 16f + 46f + 6f
-        private const val ROW = 10f
+        private const val ROW = 8f
 
         /** The round buttons in a single row with what is around them, and the buttons beside "Speak" in the long lane. */
         private const val ROUND_BUTTONS = 10f + 50f + 8f + 50f
-        private const val BESIDE_SPEAK = 2 * (10f + 48f)
+        private const val BESIDE_SPEAK = 8f + 48f + 3f + 48f
 
         /** What fits into [w] x [h] dp, as much as possible; an unknown size (0) gets the look of the preview. */
         internal fun look(m: UpNextViews.Moment, w: Float, h: Float): Look = when {
-            w <= 0f || h <= 0f -> Look(tall = true, head = UpNextViews.Look(tile = true, label = true), word = WORD, file = true)
+            w <= 0f || h <= 0f -> Look(tall = true, head = UpNextViews.Look(day = true, label = true, block = 8f), word = WORD, file = true)
             h >= LANES_MIN_H -> lanes(m, w, h)
             else -> row(m, w, h)
         }
 
         private fun lanes(m: UpNextViews.Moment, w: Float, h: Float): Look {
             val wide = w >= HEAD_MIN_W
-            val room = w - 2 * (if (wide) SIDE else SIDE_NARROW)
-            val base = UpNextViews.Look(tile = wide, compact = !wide, room = room)
+            val base = UpNextViews.Look(day = wide, compact = !wide, room = w - 2 * SIDE)
             fun fits(head: UpNextViews.Look, around: Float) = UpNextViews.height(m, head) + around <= h
             val easy = UpNextViews.roomy(m, base).firstOrNull { fits(it, EASY) }
-            val low = base.copy(tile = false, titleLines = 1, low = true, compact = false)
-            val head = easy ?: sequence {
-                yield(base)
-                yield(base.copy(titleLines = 1))
-                // The title, and day and time below it; a little smaller where that does not fit in large print.
-                for (print in m.prints) yield(low.copy(print = print))
-            }.firstOrNull { fits(it, CLOSE) } ?: low.copy(print = m.prints.last())
+            val low = base.copy(day = false, titleLines = 1, low = true, compact = false)
+            // The title, and day and time below it; a little smaller where that does not fit in large print.
+            val head = easy
+                ?: UpNextViews.best(m, sequenceOf(base, base.copy(titleLines = 1), low).flatMap { UpNextViews.close(it) }) { fits(it, CLOSE) }
+                ?: smaller(m, low) { fits(it, CLOSE) }
             return Look(
                 tall = true, head = head, wide = wide, word = if (wide) word(m, w - 2 * SIDE - BESIDE_SPEAK) else null,
                 file = w >= FILE_MIN_W, tight = easy == null,
             )
         }
 
+        /** [low] in the first smaller print in which it fits. */
+        private fun smaller(m: UpNextViews.Moment, low: UpNextViews.Look, fits: (UpNextViews.Look) -> Boolean): UpNextViews.Look =
+            m.prints.drop(1).asSequence().flatMap { UpNextViews.close(low.copy(print = it)) }.firstOrNull(fits) ?: low.copy(print = m.prints.last())
+
         private fun row(m: UpNextViews.Moment, w: Float, h: Float): Look {
             if (w < HEAD_MIN_W || h < 46f) return Look(tall = false, head = null)
             val room = w - 22f - ROUND_BUTTONS
-            // In a single row the print is a little smaller, so the time beside the tile is not cut off.
-            val base = UpNextViews.Look(tile = false, compact = true, room = room)
+            // In a single row the print is a little smaller, so the time beside the day is not cut off.
+            val base = UpNextViews.Look(day = false, compact = true, room = room)
             val low = base.copy(titleLines = 1, low = true, compact = false)
             fun fits(head: UpNextViews.Look) = UpNextViews.height(m, head) + ROW <= h
-            val head = sequence {
-                if (UpNextViews.roomBesideTile(m, room)) yield(base.copy(tile = true))
-                yield(base)
-                yield(low)
-                for (print in m.prints.drop(1)) yield(low.copy(print = print))
-            }.firstOrNull { fits(it) } ?: low.copy(print = m.prints.last())
+            val looks = listOfNotNull(base.copy(day = true).takeIf { UpNextViews.roomBesideDay(m, room) }, base, low)
+            val head = UpNextViews.best(m, looks.asSequence().flatMap { UpNextViews.close(it) }, ::fits) ?: smaller(m, low, ::fits)
             return Look(tall = false, head = head)
         }
 
@@ -148,6 +144,8 @@ class AllInOneWidget : AppWidgetProvider() {
                 if (mascot != null) setImageViewBitmap(R.id.all_speak_mascot, mascot.picture(ctx, if (look.tall) 36 else 40))
                 if (look.tall) {
                     setViewVisibility(R.id.all_file, if (look.file) View.VISIBLE else View.GONE)
+                    // The two small ones close together; one alone is round on both sides.
+                    setInt(R.id.all_photo, "setBackgroundResource", if (look.file) R.drawable.w_tile_start else R.drawable.w_tile_alone)
                     setOnClickPendingIntent(R.id.all_file, m.toReadFile)
                     setContentDescription(R.id.all_file, texts.getString(R.string.file_widget))
                 }
@@ -163,11 +161,9 @@ class AllInOneWidget : AppWidgetProvider() {
                     // Each button its own colour in the mixed mode, as the round button widgets.
                     background(R.id.all_speak, 0) { primary }
                     image(R.id.all_speak_icon, 0) { onPrimary }
-                    background(R.id.all_photo, 1) { tonal }
-                    image(if (look.tall) R.id.all_photo_icon else R.id.all_photo, 1) { onTonal }
+                    button(R.id.all_photo, if (look.tall) R.id.all_photo_icon else R.id.all_photo, 1)
                     if (look.tall) {
-                        background(R.id.all_file, 2) { tonal }
-                        image(R.id.all_file_icon, 2) { onTonal }
+                        button(R.id.all_file, R.id.all_file_icon, 2)
                         if (look.wide) text(R.id.all_speak_label, 0) { onPrimary }
                     }
                 }

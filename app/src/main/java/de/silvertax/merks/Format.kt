@@ -98,6 +98,9 @@ object Format {
     fun dayAndMonth(ctx: Context, day: LocalDate): String =
         pattern(ctx, if (Lang.isGerman(ctx)) "d. MMMM" else "MMMM d").format(day)
 
+    /** "Sonntag, 13. Dezember" / "Sunday, December 13". */
+    fun weekdayAndDate(ctx: Context, day: LocalDate): String = weekday(ctx, day) + ", " + dayAndMonth(ctx, day)
+
     /** "5. Januar bis 21. Dezember 2027": the first and the last of many dates; the year when it is not this one. */
     fun span(ctx: Context, first: LocalDate, last: LocalDate): String {
         val start = if (first.year == last.year) dayAndMonth(ctx, first) else dayOfBirth(ctx, first)
@@ -105,7 +108,7 @@ object Format {
         return Lang.context(ctx).getString(R.string.span, start, end)
     }
 
-    /** The start time alone, large on the list's cards: "10:00" / "10:00 AM". */
+    /** The start time alone, where there is little room: "10:00" / "10:00 AM". */
     fun startClock(ctx: Context, start: Long): String = plainClock(ctx, zoned(start).toLocalTime())
 
     /** A time without a word to it, where its place says what it is: "10:00" / "10:00 AM". */
@@ -114,7 +117,7 @@ object Format {
         else -> pattern(ctx, "h:mm a")
     }.format(t)
 
-    /** From when until when, where the time has a line of its own: "10:00–10:45" / "10:00 AM – 10:45 AM". */
+    /** From when until when, without a word to it: "10:00–10:45" / "10:00 AM – 10:45 AM". */
     fun clocks(ctx: Context, e: Entry, start: Long): String {
         val t = zoned(start)
         val end = endOf(e, t)?.takeIf { !daysApart(t, it) } ?: return startClock(ctx, start)
@@ -123,26 +126,35 @@ object Format {
     }
 
     /**
-     * The line below a card's title, without what the date tile, the time beside it and the heading
-     * already say: "Erinnerung", "bis 12:00 Uhr", "ganztägig", "bis Mi., 23. Dez.". Ticked off, the
-     * tile shows a tick, so the whole date. The series is added by the list, with its symbol.
-     * Not the end when it stands with the time already ([endShown], see [clocks]).
+     * The time on a block of the list, from when until when: "10:00 Uhr", "10:00–11:30 Uhr"; when it ends days
+     * later, only when it begins (the rest says [blockLine]). Null for a whole day.
      */
-    fun cardLine(ctx: Context, e: Entry, start: Long?, endShown: Boolean = false): String {
+    fun blockTime(ctx: Context, e: Entry, start: Long): String? {
+        if (e.allDay) return null
+        val t = zoned(start)
+        return if (endOf(e, t)?.let { daysApart(t, it) } == true) time(ctx, t) else clock(ctx, e, t)
+    }
+
+    /**
+     * What else there is to say on a block, besides the day in front of it and its time: "bis Mi., 23. Dez., 12:00 Uhr",
+     * "bis Mi., 23. Dez.", "wird 80", "ganztägig"; nothing for most. The series is added by the list, with its symbol.
+     */
+    fun blockLine(ctx: Context, e: Entry, start: Long?): String {
         if (start == null) return ""
-        if (e.done) return whenText(ctx, e, start)
         val c = Lang.context(ctx)
         val t = zoned(start)
-        val parts = mutableListOf<String>()
-        if (e.kind == Kind.REMINDER) parts += c.getString(R.string.kind_reminder)
-        endOf(e, t)?.let { end ->
-            if (daysApart(t, end)) parts += c.getString(R.string.until_day, mediumDate(ctx, end) + ", " + time(ctx, end))
-            else if (!endShown) parts += c.getString(R.string.until_day, time(ctx, end))
-        }
-        if (e.allDay) {
-            parts += lastDay(e, t)?.let { c.getString(R.string.until_day, mediumDate(ctx, it)) } ?: turning(ctx, e, start) ?: c.getString(R.string.photo_all_day)
-        }
-        return parts.joinToString(" · ")
+        endOf(e, t)?.takeIf { daysApart(t, it) }?.let { return c.getString(R.string.until_day, mediumDate(ctx, it) + ", " + time(ctx, it)) }
+        if (!e.allDay) return ""
+        lastDay(e, t)?.let { return c.getString(R.string.until_day, mediumDate(ctx, it)) }
+        // Someone's day is a whole one anyway.
+        return turning(ctx, e, start) ?: if (Plan.isBirthday(e)) "" else c.getString(R.string.photo_all_day)
+    }
+
+    /** "Heute" or "Morgen", where that is when it is; null for any other day. */
+    fun nearDay(ctx: Context, start: Long, today: LocalDate = LocalDate.now()): String? = when (ChronoUnit.DAYS.between(today, zoned(start).toLocalDate())) {
+        0L -> Lang.context(ctx).getString(R.string.due_today)
+        1L -> Lang.context(ctx).getString(R.string.due_tomorrow)
+        else -> null
     }
 
     /** "wird 80", on a birthday whose year of birth is known; else null. */
@@ -193,12 +205,17 @@ object Format {
         }
     }
 
+    /** [p] as the entry it would become, to show it before it is saved. */
+    fun preview(p: de.silvertax.merks.parse.Parsed, now: Long): Entry {
+        fun millis(t: java.time.LocalDateTime?) = t?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+        return Entry(0, p.kind, p.title, "", millis(p.start), millis(p.end), p.allDay, null, now, repeat = p.repeat, remind = p.remind, born = p.born)
+    }
+
     /** What the built-in rules read from [p] so far: "Morgen, 10:00 Uhr · jede Woche". */
     fun understood(ctx: Context, p: de.silvertax.merks.parse.Parsed, now: Long): String? {
         val at = p.start ?: return null
-        val zone = java.time.ZoneId.systemDefault()
-        val start = at.atZone(zone).toInstant().toEpochMilli()
-        val e = Entry(0, p.kind, p.title, "", start, p.end?.atZone(zone)?.toInstant()?.toEpochMilli(), p.allDay, null, now, repeat = p.repeat)
+        val e = preview(p, now)
+        val start = e.start!!
         val day = compactDay(ctx, e, start, now)
         // "10:00 Uhr" kept together on a narrow card.
         val text = if (p.allDay) day else day + ", " + clock(ctx, e, zoned(start)).replace(' ', '\u00A0')
@@ -386,7 +403,7 @@ object Format {
         listOfNotNull(compactDay(ctx, e, start, now, short), compactTime(ctx, e, start).takeIf { !begunBefore(e, start, now) }).joinToString(", ")
 
     /**
-     * "When" beside a widget's date tile, which already shows the day: "Heute, 18:00 Uhr", "Morgen",
+     * "When" beside the day a widget has in front: "Heute, 18:00 Uhr", "Morgen",
      * "Morgen, 10:00–11:00", "10:00–11:00 Uhr", "Ganztägig", or "bis Fr., 20. Nov." for days off that have
      * already begun. With less room ([tight]) shorter, "Morgen, 10:00".
      */
@@ -413,8 +430,8 @@ object Format {
 
     /**
      * "When" for a widget, the longest way to say it first, so it can take the first that fits:
-     * "Mo., 28. Dez., 10:00 Uhr", "28.12., 10:00 Uhr", "28.12., 10:00", "Mo 10:00". Beside the date tile
-     * ([tile]), which says the day, "Morgen, 10:00 Uhr", "Morgen, 10:00", "10:00".
+     * "Mo., 28. Dez., 10:00 Uhr", "28.12., 10:00 Uhr", "28.12., 10:00", "Mo 10:00". Beside the day in front
+     * ([tile]), which says the date, "Morgen, 10:00 Uhr", "Morgen, 10:00", "10:00".
      */
     fun whens(ctx: Context, e: Entry, start: Long, now: Long, tile: Boolean): List<String> {
         val days = ChronoUnit.DAYS.between(zoned(now).toLocalDate(), zoned(start).toLocalDate())
@@ -505,7 +522,7 @@ object Format {
         }
     }
 
-    /** Weekday, day and month for the date tile of a list entry: "Mi", "18" and "Nov". */
+    /** Weekday, day and month for the day in front of an entry: "Mi", "18" and "Nov". */
     fun tileWeekday(ctx: Context, start: Long): String = pattern(ctx, "EEE").format(zoned(start)).trimEnd('.')
 
     fun tileDay(start: Long): String = zoned(start).dayOfMonth.toString()

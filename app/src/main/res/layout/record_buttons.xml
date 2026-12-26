@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What can be done while listening and afterwards; only what fits the moment is shown (see RecordActivity.show). -->
+<de.silvertax.merks.ButtonStack xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <!-- A question taken for one by mistake is saved after all. -->
+    <de.silvertax.merks.FitButton
+        android:id="@+id/keep"
+        style="@style/Widget.Merks.Button.Quiet"
+        android:text="@string/answer_keep"
+        android:visibility="gone"
+        app:icon="@drawable/ic_add" />
+
+    <!-- What was saved: taken back, said differently, or something said that goes with it. -->
+    <de.silvertax.merks.TileRow
+        android:id="@+id/after"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <Button
+            android:id="@+id/undo"
+            style="@style/Widget.Merks.Button.Tile"
+            android:text="@string/undo"
+            android:visibility="gone"
+            app:icon="@drawable/ic_undo" />
+
+        <Button
+            android:id="@+id/change"
+            style="@style/Widget.Merks.Button.Tile"
+            android:contentDescription="@string/edit_voice"
+            android:text="@string/change"
+            android:visibility="gone"
+            app:icon="@drawable/ic_mic" />
+
+        <Button
+            android:id="@+id/note"
+            style="@style/Widget.Merks.Button.Tile"
+            android:contentDescription="@string/note_add"
+            android:text="@string/note_add_short"
+            android:visibility="gone"
+            app:icon="@drawable/ic_note" />
+    </de.silvertax.merks.TileRow>
+
+    <de.silvertax.merks.FitButton
+        android:id="@+id/stop"
+        style="@style/Widget.Merks.Button.Wide"
+        android:text="@string/stop"
+        app:icon="@drawable/ic_check" />
+
+    <de.silvertax.merks.FitButton
+        android:id="@+id/retry"
+        style="@style/Widget.Merks.Button.Wide"
+        android:text="@string/retry"
+        android:visibility="gone"
+        app:icon="@drawable/ic_mic" />
+
+    <de.silvertax.merks.FitButton
+        android:id="@+id/done"
+        style="@style/Widget.Merks.Button.Wide.Tonal"
+        android:text="@string/done"
+        android:visibility="gone" />
+</de.silvertax.merks.ButtonStack>

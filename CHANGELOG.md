@@ -2,6 +2,26 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.30.0
+
+The rest of the app in the look of the settings and forms of 0.29.0, laid out like a calendar.
+
+### Changed
+
+- **The list reads like a calendar's schedule**: the day in front, its weekday above the number and today's in a circle, and behind it a block for each entry in the colour of what it is: appointments in the app's colour, reminders in amber, birthdays in rose, what is ticked off in grey. What comes next stands on top in full colour. Twice as much of the list fits on the screen, in large print too.
+- **Header, tabs and buttons take less room**: today in one line, the tabs as tiles, and "Speak" beside "Photo", "Type" and "File". In large print "Speak" has a line of its own.
+- **The details of an entry** are laid out like the form: what it is in large letters, then a row each for when, how often, the reminders and the note. "Done" is at the top; "Change by voice", "Edit", "Share" and "Delete" stay in sight at the bottom.
+- **Speaking**: what was understood, saved or found shows as a block with its day, as in the list, instead of a line of text.
+- **Photos**: the dates read show as blocks to tick, under their day, and "Save" is always in sight at the top.
+- **Widgets**: "All in one" and "Up next" show the day and the blocks as the app does, and list as many of the coming entries as fit, up to six instead of three. In the notes widget each note has a tile.
+- Questions, pickers and lists to choose from have the same colours, letters and round corners as the rest.
+- With the phone held sideways, speaking and photos have the words on one side and the buttons on the other.
+
+### Fixed
+
+- Ticks, sliders and progress bars were amber instead of in the app's colour.
+- An appointment that goes on since yesterday stands under today, in the list and in the widgets.
+
 ## 0.29.0
 
 ### New

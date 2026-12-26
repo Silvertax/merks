@@ -43,7 +43,7 @@
         android:layout_height="match_parent"
         android:layout_marginStart="8dp"
         android:layout_weight="1"
-        android:background="@drawable/w_pill_tonal"
+        android:background="@drawable/w_tile_start"
         android:contentDescription="@string/photo">
 
         <ImageView
@@ -53,16 +53,16 @@
             android:layout_gravity="center"
             android:importantForAccessibility="no"
             android:src="@drawable/w_ic_camera"
-            android:tint="@color/w_on_tonal" />
+            android:tint="@color/w_on_surface_variant" />
     </FrameLayout>
 
     <FrameLayout
         android:id="@+id/all_file"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="3dp"
         android:layout_weight="1"
-        android:background="@drawable/w_pill_tonal"
+        android:background="@drawable/w_tile_end"
         android:contentDescription="@string/file_widget">
 
         <ImageView
@@ -72,6 +72,6 @@
             android:layout_gravity="center"
             android:importantForAccessibility="no"
             android:src="@drawable/w_ic_file"
-            android:tint="@color/w_on_tonal" />
+            android:tint="@color/w_on_surface_variant" />
     </FrameLayout>
 </LinearLayout>

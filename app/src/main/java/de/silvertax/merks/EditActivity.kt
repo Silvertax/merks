@@ -338,7 +338,6 @@ class EditActivity : MerksActivity() {
             .setMessage(R.string.edit_unsaved_text)
             .setPositiveButton(R.string.edit_save) { _, _ -> save() }
             .setNegativeButton(R.string.edit_discard) { _, _ -> finish() }
-            .setNeutralButton(android.R.string.cancel, null)
             .open()
     }
 

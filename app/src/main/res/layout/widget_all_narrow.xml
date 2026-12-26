@@ -6,15 +6,14 @@
     android:layout_height="match_parent"
     android:background="@drawable/w_card"
     android:orientation="vertical"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="14dp">
+    android:padding="12dp">
 
     <!-- The upper lane takes what the buttons leave, so they are always whole, whatever the size of the print. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="top"
+        android:gravity="center_vertical"
         android:orientation="vertical">
 
         <include layout="@layout/widget_next_head" />
@@ -26,5 +25,5 @@
         layout="@layout/widget_all_buttons_narrow"
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:layout_marginTop="12dp" />
+        android:layout_marginTop="10dp" />
 </LinearLayout>

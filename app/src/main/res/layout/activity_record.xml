@@ -12,152 +12,113 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <ScrollView
-        android:id="@+id/words"
+    <de.silvertax.merks.WordsAndButtons
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:fadingEdgeLength="20dp"
-        android:requiresFadingEdge="vertical"
-        android:layout_weight="1"
-        android:fillViewport="true">
+        android:layout_height="match_parent">
 
-        <LinearLayout
+        <ScrollView
+            android:id="@+id/words"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:paddingHorizontal="24dp"
-            android:paddingBottom="8dp">
+            android:layout_height="match_parent"
+            android:fadingEdgeLength="20dp"
+            android:fillViewport="true"
+            android:requiresFadingEdge="vertical">
 
-            <!-- Smaller where the window is low (see RecordActivity). -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingBottom="8dp">
+
+                <!-- Smaller where the window is low (see RecordActivity). -->
+                <FrameLayout
+                    android:id="@+id/mic_frame"
+                    android:layout_width="200dp"
+                    android:layout_height="200dp"
+                    android:clipChildren="false">
+
+                    <View
+                        android:id="@+id/pulse"
+                        android:layout_width="134dp"
+                        android:layout_height="134dp"
+                        android:layout_gravity="center"
+                        android:alpha="0.22"
+                        android:background="@drawable/circle_bg"
+                        android:backgroundTint="?attr/colorPrimary" />
+
+                    <ImageView
+                        android:id="@+id/mic"
+                        android:layout_width="124dp"
+                        android:layout_height="124dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/circle_bg"
+                        android:backgroundTint="?attr/colorPrimary"
+                        android:importantForAccessibility="no"
+                        android:padding="32dp"
+                        android:src="@drawable/ic_mic"
+                        app:tint="?attr/colorOnPrimary" />
+                </FrameLayout>
+
+                <!-- The mascot listens along and cheers when something is saved. -->
+                <de.silvertax.merks.MascotView
+                    android:id="@+id/mascot"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:textAppearance="?attr/textAppearanceTitleLarge"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:id="@+id/spoken"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:textAppearance="@style/TextAppearance.Merks.Heard"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <!-- What was understood, saved or found, as it stands in the list. -->
+                <de.silvertax.merks.BlockList
+                    android:id="@+id/found"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </ScrollView>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
             <FrameLayout
-                android:id="@+id/mic_frame"
-                android:layout_width="200dp"
-                android:layout_height="200dp"
-                android:clipChildren="false">
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="12dp">
 
-                <View
-                    android:id="@+id/pulse"
-                    android:layout_width="134dp"
-                    android:layout_height="134dp"
-                    android:layout_gravity="center"
-                    android:alpha="0.22"
-                    android:background="@drawable/circle_bg"
-                    android:backgroundTint="?attr/colorPrimary" />
-
-                <ImageView
-                    android:id="@+id/mic"
-                    android:layout_width="124dp"
-                    android:layout_height="124dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/circle_bg"
-                    android:backgroundTint="?attr/colorPrimary"
-                    android:importantForAccessibility="no"
-                    android:padding="32dp"
-                    android:src="@drawable/ic_mic"
-                    app:tint="?attr/colorOnPrimary" />
+                <include layout="@layout/record_buttons" />
             </FrameLayout>
-
-            <!-- The mascot listens along and cheers when something is saved. -->
-            <de.silvertax.merks.MascotView
-                android:id="@+id/mascot"
-                android:layout_width="96dp"
-                android:layout_height="96dp"
-                android:layout_marginTop="8dp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                android:textColor="?attr/colorOnSurface" />
-
-            <TextView
-                android:id="@+id/spoken"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:textAppearance="?attr/textAppearanceTitleLarge"
-                android:textColor="?attr/colorOnSurface" />
-
-            <TextView
-                android:id="@+id/detail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center"
-                android:textAppearance="?attr/textAppearanceTitleLarge"
-                android:textColor="?attr/colorPrimary" />
-
-            <Space
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <de.silvertax.merks.FitButton
-                android:id="@+id/change"
-                style="@style/Widget.Merks.Button.Quiet"
-                android:text="@string/edit_voice"
-                android:visibility="gone"
-                app:icon="@drawable/ic_mic" />
-
-            <de.silvertax.merks.FitButton
-                android:id="@+id/note"
-                style="@style/Widget.Merks.Button.Quiet"
-                android:text="@string/note_add"
-                android:visibility="gone"
-                app:icon="@drawable/ic_note" />
-
-            <de.silvertax.merks.FitButton
-                android:id="@+id/keep"
-                style="@style/Widget.Merks.Button.Quiet"
-                android:text="@string/answer_keep"
-                android:visibility="gone"
-                app:icon="@drawable/ic_add" />
-
-            <de.silvertax.merks.FitButton
-                android:id="@+id/undo"
-                style="@style/Widget.Merks.Button.Quiet"
-                android:text="@string/undo"
-                android:visibility="gone"
-                app:icon="@drawable/ic_undo" />
-        </LinearLayout>
-    </ScrollView>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="16dp">
-
-        <de.silvertax.merks.FitButton
-            android:id="@+id/stop"
-            style="@style/Widget.Merks.Button.Big"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/stop" />
-
-        <de.silvertax.merks.FitButton
-            android:id="@+id/retry"
-            style="@style/Widget.Merks.Button.Big"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/retry"
-            android:visibility="gone" />
-
-        <de.silvertax.merks.FitButton
-            android:id="@+id/done"
-            style="@style/Widget.Merks.Button.Big.Tonal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/done"
-            android:visibility="gone" />
-    </LinearLayout>
+        </ScrollView>
+    </de.silvertax.merks.WordsAndButtons>
 </de.silvertax.merks.RoomLayout>

@@ -258,7 +258,8 @@ class PhotoFlowTest {
         val activity = photograph(Parts(first = card))
         activity.findViewById<EditText>(R.id.photo_title).setText(" ")
         activity.findViewById<View>(R.id.save).performClick()
-        assertEquals("Bitte einen Text eingeben.", activity.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.photo_title_box).error?.toString())
+        assertTrue(visible(activity, R.id.photo_title_missing))
+        assertEquals("Bitte einen Text eingeben.", activity.findViewById<TextView>(R.id.photo_title_missing).text.toString())
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
         assertTrue(Db(app).all().isEmpty())
     }
@@ -520,7 +521,7 @@ class PhotoFlowTest {
         val activity = photograph(Parts(first = card, ai = AiPhotoResult(plan, null)))
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
         // Every entry has its own title, so there is no common one to fill in.
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.photo_title_box).visibility)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.photo_title).visibility)
         assertEquals("Frühsport", row(activity, 0).findViewById<TextView>(R.id.date_title).text.toString())
         assertEquals("07:30 Uhr", row(activity, 0).findViewById<TextView>(R.id.date_time).text.toString())
         assertEquals("Saal 1", row(activity, 0).findViewById<TextView>(R.id.date_detail).text.toString())
@@ -592,7 +593,7 @@ class PhotoFlowTest {
         assertEquals(14, dates.size)
         val monday = next.with(DayOfWeek.MONDAY)
         assertEquals(PhotoDate(monday, LocalTime.of(7, 45), source = "07:45 Frühsport Turnhalle", title = "Frühsport", detail = "Turnhalle"), dates[0])
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.photo_title_box).visibility)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.photo_title).visibility)
         // Nothing is marked, so nothing is folded away.
         assertEquals(View.GONE, activity.findViewById<View>(R.id.more_dates).visibility)
         assertEquals("Töpfern", row(activity, 1).findViewById<TextView>(R.id.date_title).text.toString())
@@ -634,7 +635,9 @@ class PhotoFlowTest {
         return activity
     }
 
-    private fun toolbarTitle(a: Activity) = a.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar).title.toString()
+    /** The name of the screen, read out when it opens; on top it stands where there is room for it beside "Save". */
+    private fun name(a: Activity) = a.title.toString()
+    private fun toolbar(a: Activity) = a.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
     private fun imports() = File(app.cacheDir, PhotoActivity.IMPORT_DIR).list().orEmpty().toList()
 
     @Test fun aPictureSharedFromAnotherAppIsReadLikeAPhoto() {
@@ -646,11 +649,11 @@ class PhotoFlowTest {
         assertNull(shadowOf(activity).peekNextStartedActivityForResult())
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
         assertEquals(emptyList<String>(), imports())
-        assertEquals("Termin aus Datei", toolbarTitle(activity))
+        assertEquals("Termin aus Datei", name(activity))
         assertEquals("Zahnarztpraxis Dr. Anna Neupert", activity.findViewById<EditText>(R.id.photo_title).text.toString())
         assertEquals("10:30 Uhr", row(activity, 0).findViewById<TextView>(R.id.date_time).text.toString())
         // Trying again picks another file rather than opening the camera.
-        assertEquals("Andere Datei wählen", activity.findViewById<TextView>(R.id.review_retake).text.toString())
+        assertEquals("Andere Datei wählen", activity.findViewById<TextView>(R.id.review_retake_text).text.toString())
 
         activity.findViewById<View>(R.id.save).performClick()
         waitFor { model(activity).stage == PhotoModel.Stage.SAVED }
@@ -786,7 +789,7 @@ class PhotoFlowTest {
         val text = "Hallo Frau Muster, Ihr nächster Termin ist am ${day.format(dotted)} um 10:30 Uhr. Praxis Dr. Neupert"
         val activity = passOn(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), Parts())
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
-        assertEquals("Termin aus Text", toolbarTitle(activity))
+        assertEquals("Termin aus Text", name(activity))
         assertEquals(listOf(day), model(activity).dates.map { it.day })
         assertEquals("10:30 Uhr", row(activity, 0).findViewById<TextView>(R.id.date_time).text.toString())
         // From a text there is no other file to choose.
@@ -882,7 +885,7 @@ class PhotoFlowTest {
         val parts = Parts(first = chat, colour = 0xff0b141a.toInt())
         val activity = passOn(longPress(Bitmap.createBitmap(108, 240, Bitmap.Config.ARGB_8888)), parts)
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
-        assertEquals("Termin vom Bildschirm", toolbarTitle(activity))
+        assertEquals("Termin vom Bildschirm", name(activity))
         assertEquals(listOf(1), parts.passes)
         assertEquals(0xfff4ebe5.toInt(), parts.read.single().third)
         // Whose chat it is; the time the message was sent is no time to meet.
@@ -979,7 +982,7 @@ class PhotoFlowTest {
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         val activity = passOn(started, parts)
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
-        assertEquals("Termin vom Bildschirm", toolbarTitle(activity))
+        assertEquals("Termin vom Bildschirm", name(activity))
         assertEquals("Anna", activity.findViewById<EditText>(R.id.photo_title).text.toString())
         // Handed over once: a second time there is nothing.
         assertEquals(PhotoModel.Stage.FAILED, model(passOn(started, Parts(first = chat))).stage)
@@ -1087,7 +1090,7 @@ class PhotoFlowTest {
         assertEquals(PhotoModel.Stage.NOTE, model(activity).stage)
         assertTrue(visible(activity, R.id.review))
         // No dates to tick: a title and the text worth keeping.
-        assertFalse(visible(activity, R.id.when_label))
+        assertFalse(visible(activity, R.id.dates))
         assertFalse(visible(activity, R.id.dates))
         assertEquals("Einlieferungsbeleg", titleField(activity))
         assertEquals(
@@ -1095,7 +1098,7 @@ class PhotoFlowTest {
                 "Sendungsnummer: RT 1234 5678 9DE\nEinschreiben Einwurf",
             noteField(activity),
         )
-        assertEquals("Als Notiz speichern", activity.findViewById<Button>(R.id.save).text.toString())
+        assertEquals("Notiz vom Foto", name(activity))
 
         activity.findViewById<EditText>(R.id.photo_title).setText("Einschreiben ans Amt")
         activity.findViewById<EditText>(R.id.photo_note).setText("Sendungsnummer: RT 1234 5678 9DE")
@@ -1130,12 +1133,12 @@ class PhotoFlowTest {
         assertTrue(visible(activity, R.id.review_as_note))
         activity.findViewById<View>(R.id.review_as_note).performClick()
         assertEquals(PhotoModel.Stage.NOTE, model(activity).stage)
-        assertEquals("Als Notiz speichern", activity.findViewById<Button>(R.id.save).text.toString())
+        assertEquals("Notiz vom Foto", name(activity))
         // Back again, should it have been a slip of the finger; what was typed stays on its side.
         activity.findViewById<EditText>(R.id.photo_title).setText("Karte vom Zahnarzt")
-        val back = activity.findViewById<Button>(R.id.review_as_note)
+        val back = activity.findViewById<View>(R.id.review_as_note)
         assertTrue(back.isShown)
-        assertEquals("Zurück zu den gefundenen Terminen", back.text.toString())
+        assertEquals("Zurück zu den gefundenen Terminen", activity.findViewById<TextView>(R.id.review_as_note_text).text.toString())
         back.performClick()
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)
         assertEquals("Zahnarztpraxis Dr. Anna Neupert", titleField(activity))
@@ -1160,11 +1163,52 @@ class PhotoFlowTest {
         assertEquals(1, Db(app).all().size)
 
         val other = photograph(Parts(first = card.replace("10:30", "11:30")))
-        other.findViewById<View>(R.id.toolbar).let { (it as com.google.android.material.appbar.MaterialToolbar).getChildAt(1).performClick() }
+        toolbar(other).run { (0 until childCount).map { getChildAt(it) }.first { it is android.widget.ImageButton } }.performClick()
+        val leave = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertEquals("Verwerfen", leave.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE).text.toString())
+        // A tap beside it, or back, and it is as if nothing had been asked.
+        assertFalse(leave.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).isShown)
+        leave.cancel()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(other.isFinishing)
+        toolbar(other).run { (0 until childCount).map { getChildAt(it) }.first { it is android.widget.ImageButton } }.performClick()
         (ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(other.isFinishing)
         assertEquals(1, Db(app).all().size)
+    }
+
+    /** While checking, "Save" is always in sight on top, with the name of the screen beside it where there is room for both. */
+    @Test fun saveStaysInSight() {
+        fakeCalendar()
+        for ((qualifiers, named) in listOf("de-rDE-w411dp-h891dp" to true, "de-rDE-w320dp-h568dp" to false)) {
+            org.robolectric.RuntimeEnvironment.setQualifiers(qualifiers)
+            val activity = photograph(Parts(first = card))
+            val save = activity.findViewById<Button>(R.id.save)
+            assertTrue(qualifiers, save.isShown)
+            assertEquals("Speichern", save.text.toString())
+            assertEquals(qualifiers, toolbar(activity), save.parent)
+            assertEquals(qualifiers, if (named) "Termin vom Foto" else "", toolbar(activity).title.toString())
+            // Nothing to save where nothing was found, and the name is back.
+            val nothing = photograph(Parts(first = "Danke für Ihren Einkauf"))
+            assertFalse(nothing.findViewById<View>(R.id.save).isShown)
+            assertEquals("Termin vom Foto", toolbar(nothing).title.toString())
+        }
+    }
+
+    /** The day stands once in front of all that is on it, and what is not ticked has no colour. */
+    @Test fun theDatesStandAsBlocksUnderTheirDay() {
+        fakeCalendar()
+        val dates = "Physiotherapie Muster\nTermine:\n${day.format(dotted)} 9:00 Uhr\n${day.format(dotted)} 14:00 Uhr\n${day.plusDays(7).format(dotted)} 9:00 Uhr"
+        val activity = photograph(Parts(first = dates))
+        assertEquals(listOf(View.VISIBLE, View.INVISIBLE, View.VISIBLE), (0..2).map { row(activity, it).findViewById<View>(R.id.date_mark).visibility })
+        fun ground(i: Int) = row(activity, i).findViewById<com.google.android.material.card.MaterialCardView>(R.id.date_card).run { cardBackgroundColor.defaultColor to strokeWidth }
+        val (chosen, plain) = ground(0)
+        assertEquals(0, plain)
+        row(activity, 0).findViewById<CheckBox>(R.id.date_pick).performClick()
+        val (left, outline) = ground(0)
+        assertTrue(left != chosen)
+        assertTrue(outline > 0)
     }
 
     /** The same card photographed twice, or typed in before: said, and not ticked again. */
@@ -1220,6 +1264,9 @@ class PhotoFlowTest {
         assertEquals("3 Geburtstage gefunden. Bitte kurz prüfen:", activity.findViewById<TextView>(R.id.review_label).text.toString())
         assertEquals("Geburtstag Anna", row(activity, 0).findViewById<TextView>(R.id.date_title).text.toString())
         assertEquals("12. April 1985", row(activity, 0).findViewById<TextView>(R.id.date_day).text.toString())
+        // In front the day it comes back on, as in the list: the weekday of a birth says nothing.
+        val next = java.time.LocalDate.now().let { today -> java.time.LocalDate.of(today.year, 4, 12).let { if (it.isBefore(today)) it.plusYears(1) else it } }
+        assertEquals(DateTimeFormatter.ofPattern("EEE", java.util.Locale.GERMANY).format(next).trimEnd('.'), row(activity, 0).findViewById<TextView>(R.id.badge_weekday).text.toString())
         assertEquals("3. Mai", row(activity, 1).findViewById<TextView>(R.id.date_day).text.toString())
         assertFalse(visible(activity, R.id.photo_note_box))
         // A name misread is put right.
@@ -1236,6 +1283,18 @@ class PhotoFlowTest {
         // The same list once more: all in already.
         val again = photograph(Parts(first = list, second = list), intent)
         assertEquals(listOf(true, false, true), model(again).dates.map { it.known })
+    }
+
+    /** The day in front of a birthday on a photo is the one it comes back on, as the list counts it. */
+    @Test fun aBirthdayComesBack() {
+        fun next(day: String, today: String) = PhotoActivity.comingBack(java.time.LocalDate.parse(day), java.time.LocalDate.parse(today)).toString()
+        assertEquals("2026-04-12", next("1985-04-12", "2026-04-12"))
+        assertEquals("2027-04-12", next("1985-04-12", "2026-04-13"))
+        // Without a year of birth the day is one still to come.
+        assertEquals("2027-02-14", next("2027-02-14", "2026-12-26"))
+        // Born on 29 February: the day before in most years, and the day itself in a leap year.
+        assertEquals("2027-02-28", next("1952-02-29", "2027-01-10"))
+        assertEquals("2028-02-29", next("1952-02-29", "2027-03-01"))
     }
 
     @Test fun noBirthdayOnThePhotoSaysSo() {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- In the dark, what opens on top of a screen is a step lighter than it, to stand out. -->
+    <style name="Theme.Merks.Look" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="merksOver">?attr/colorSurfaceContainer</item>
+    </style>
+</resources>

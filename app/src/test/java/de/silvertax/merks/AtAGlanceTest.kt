@@ -61,10 +61,7 @@ class AtAGlanceTest {
         return Robolectric.buildActivity(MainActivity::class.java).setup().get()
     }
 
-    private fun rows(main: MainActivity): List<View> {
-        val list = main.findViewById<ListView>(R.id.list)
-        return (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
-    }
+    private fun rows(main: MainActivity): List<View> = main.entryRows()
 
     /** The text of a view in [this], or null when it is not shown. */
     private fun View.shown(id: Int): String? =
@@ -77,18 +74,18 @@ class AtAGlanceTest {
 
     // ---------- The main screen ----------
 
-    /** Today's day at the top, in big letters, in place of the app's name. */
+    /** Today's day at the top, in big letters, in place of the app's name: in one line, or the weekday above the date. */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @org.robolectric.annotation.Config(qualifiers = "de-rDE-w411dp-h891dp")
     @Test fun theHeaderSaysWhatDayItIs() {
         val today = LocalDate.now()
-        val m = main()
-        assertEquals(
-            "Heute ist " + DateTimeFormatter.ofPattern("EEEE", Locale.GERMAN).format(today),
-            m.findViewById<TextView>(R.id.today_weekday).text.toString(),
-        )
-        assertEquals(DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN).format(today), m.findViewById<TextView>(R.id.today_date).text.toString())
+        fun said(pattern: String) = DateTimeFormatter.ofPattern(pattern, Locale.GERMAN).format(today)
+        assertEquals(null to said("EEEE, d. MMMM"), main().window.decorView.let { it.shown(R.id.today_weekday) to it.shown(R.id.today_date) })
+        RuntimeEnvironment.setFontScale(1.5f)
+        assertEquals(said("EEEE") to said("d. MMMM"), main().window.decorView.let { it.shown(R.id.today_weekday) to it.shown(R.id.today_date) })
     }
 
-    /** What comes next is bigger, with how long until it; the time stands big on the right of each card. */
+    /** What comes next stands out, with how long until it; below each title its time. */
     @Test fun whatComesNextStandsOut() {
         val day = LocalDate.now().plusDays(2)
         appointment("Friseur", day.atTime(15, 0))
@@ -98,8 +95,8 @@ class AtAGlanceTest {
         assertEquals(View.VISIBLE, rows[0].findViewById<View>(R.id.hero_head).visibility)
         assertEquals("in 2 Tagen", rows[0].shown(R.id.hero_countdown))
         assertEquals(View.GONE, rows[1].findViewById<View>(R.id.hero_head).visibility)
-        assertEquals(listOf("10:00", "15:00"), rows.map { it.shown(R.id.entry_time) })
-        // The day is in the tile and the time beside it: the small line has nothing more to say.
+        assertEquals(listOf("10:00 Uhr", "15:00 Uhr"), rows.map { it.shown(R.id.entry_time) })
+        // The day stands in front of it: after the time there is nothing more to say.
         assertEquals(listOf(null, null), rows.map { it.shown(R.id.sub) })
         // Read out as one, starting with what it is.
         val said = rows[0].findViewById<View>(R.id.card).contentDescription.toString()
@@ -138,42 +135,25 @@ class AtAGlanceTest {
         assertEquals("Morgen", Format.countdown(app, allDay, millis(LocalDate.now().plusDays(1).atStartOfDay()), now))
     }
 
-    /** The small line under the title: only what neither the tile nor the time already say. */
-    @org.robolectric.annotation.Config(qualifiers = "de-rDE-w411dp-h891dp")
-    @Test fun theCardLineSaysOnlyWhatIsLeft() {
+    /** After the time only what neither the day in front nor the time itself already say. */
+    @Test fun theLineAfterTheTimeSaysOnlyWhatIsLeft() {
         val day = LocalDate.now().plusDays(3)
-        val plain = appointment("Zahnarzt", day.atTime(10, 0))
-        assertEquals("", Format.cardLine(app, plain, plain.start))
-        val withEnd = appointment("Kurs", day.atTime(10, 0), day.atTime(12, 0))
-        assertEquals("bis 12:00 Uhr", Format.cardLine(app, withEnd, withEnd.start))
-        val reminder = Store.save(app, Parsed(Kind.REMINDER, "Tabletten", day.atTime(8, 0), null, false), "x")
-        assertEquals("Erinnerung", Format.cardLine(app, reminder, reminder.start))
-        val birthday = Store.save(app, Parsed(Kind.APPOINTMENT, "Geburtstag", day.atStartOfDay(), null, true), "x")
-        assertEquals("ganztägig", Format.cardLine(app, birthday, birthday.start))
-        // On the card, a line of its own starts with a capital.
+        fun line(e: Entry) = Format.blockTime(app, e, e.start!!) to Format.blockLine(app, e, e.start)
+        assertEquals("10:00 Uhr" to "", line(appointment("Zahnarzt", day.atTime(10, 0))))
+        assertEquals("10:00–12:00 Uhr" to "", line(appointment("Kurs", day.atTime(10, 0), day.atTime(12, 0))))
+        assertEquals("08:00 Uhr" to "", line(Store.save(app, Parsed(Kind.REMINDER, "Tabletten", day.atTime(8, 0), null, false), "x")))
+        assertEquals(null to "ganztägig", line(Store.save(app, Parsed(Kind.APPOINTMENT, "Straßenfest", day.atStartOfDay(), null, true), "x")))
+        // On the block, a line of its own starts with a capital.
         val rows = rows(main())
-        assertEquals("Ganztägig", rows.first { it.shown(R.id.title) == "Geburtstag" }.shown(R.id.sub))
+        assertEquals("Ganztägig", rows.first { it.shown(R.id.title) == "Straßenfest" }.shown(R.id.sub))
         val course = rows.first { it.shown(R.id.title) == "Kurs" }
-        assertEquals("Bis 12:00 Uhr", course.shown(R.id.sub))
-        assertEquals("10:00", course.shown(R.id.entry_time))
-        // Beside the title, not among the lines below it.
-        assertTrue(course.findViewById<View>(R.id.entry_time).parent !== course.findViewById<View>(R.id.texts))
-    }
-
-    /** On a small phone or with large print the time goes below the title, from when until when in one. */
-    @org.robolectric.annotation.Config(qualifiers = "de-rDE-w320dp-h568dp")
-    @Test fun withShortLinesTheTimeStandsBelowTheTitle() {
-        val day = LocalDate.now().plusDays(3)
-        appointment("Zahnarzt", day.atTime(8, 0))
-        appointment("Kurs", day.atTime(10, 0), day.atTime(12, 0))
-        val rows = rows(main())
-        val course = rows.first { it.shown(R.id.title) == "Kurs" }
-        val texts = course.findViewById<ViewGroup>(R.id.texts)
-        assertEquals(1, texts.indexOfChild(course.findViewById(R.id.entry_time)))
-        assertEquals("10:00–12:00", course.shown(R.id.entry_time))
-        // Said already.
+        assertEquals("10:00–12:00 Uhr", course.shown(R.id.entry_time))
         assertEquals(null, course.shown(R.id.sub))
-        assertEquals("08:00", rows.first { it.shown(R.id.title) == "Zahnarzt" }.shown(R.id.entry_time))
+        // What rings has a bell, which says so, and is read out as a reminder.
+        val pills = rows.first { it.shown(R.id.title) == "Tabletten" }
+        assertEquals(View.VISIBLE, pills.findViewById<View>(R.id.kind_symbol).visibility)
+        assertTrue(pills.findViewById<View>(R.id.card).contentDescription.contains("Erinnerung"))
+        assertEquals(View.GONE, course.findViewById<View>(R.id.kind_symbol).visibility)
     }
 
     // ---------- Days and times ----------
@@ -194,7 +174,7 @@ class AtAGlanceTest {
         val day = LocalDate.now().plusDays(3)
         val party = appointment("Feier", day.atTime(20, 0), day.plusDays(1).atTime(1, 0))
         assertTrue(Format.whenText(app, party).endsWith(", 20:00–01:00 Uhr"))
-        assertEquals("bis 01:00 Uhr", Format.cardLine(app, party, party.start))
+        assertEquals("20:00–01:00 Uhr" to "", Format.blockTime(app, party, party.start!!) to Format.blockLine(app, party, party.start))
         assertEquals("20:00–01:00", Format.clocks(app, party, party.start!!))
         // After midnight only its end matters.
         val later = millis(day.plusDays(1).atTime(0, 30))
@@ -207,7 +187,7 @@ class AtAGlanceTest {
         val congress = appointment("Kongress", day.atTime(18, 0), end.atTime(12, 0))
         val last = DateTimeFormatter.ofPattern("EEE, d. MMM", Locale.GERMANY).format(end)
         assertTrue(Format.whenText(app, congress).endsWith(", 18:00 Uhr – $last, 12:00 Uhr"))
-        assertEquals("bis $last, 12:00 Uhr", Format.cardLine(app, congress, congress.start))
+        assertEquals("18:00 Uhr" to "bis $last, 12:00 Uhr", Format.blockTime(app, congress, congress.start!!) to Format.blockLine(app, congress, congress.start))
         assertEquals("18:00", Format.clocks(app, congress, congress.start!!))
         // Going on since yesterday: until when.
         assertEquals("bis $last", Format.compactWhen(app, congress, congress.start!!, millis(day.plusDays(1).atTime(9, 0))))
@@ -253,14 +233,18 @@ class AtAGlanceTest {
         assertTrue(sheet.findViewById<TextView>(R.id.entry_when)!!.text.toString().endsWith("10:30 Uhr"))
         // Two at once is pointed out.
         val overlap = sheet.findViewById<TextView>(R.id.entry_overlap)!!
-        assertEquals(View.VISIBLE, overlap.visibility)
+        assertTrue(overlap.isShown)
         assertEquals("Gleichzeitig: „Zahnarzt“ um 10:00\u00A0Uhr", overlap.text.toString())
-        // A row each, with a symbol and a few plain words.
-        val actions = sheet.findViewById<ViewGroup>(R.id.entry_actions)!!
+        // How long until then, when it reminds, what can go with it; and at the bottom what can be done with it.
+        assertEquals("In 2 Tagen", sheet.findViewById<TextView>(R.id.entry_soon)!!.text.toString())
+        assertTrue(sheet.findViewById<TextView>(R.id.entry_reminder)!!.text.startsWith("Nächste Erinnerung: "))
+        assertEquals("Notiz dazu sprechen", sheet.findViewById<TextView>(R.id.note_entry_text)!!.text.toString())
         assertEquals(
-            listOf("Per Sprache ändern", "Schriftlich ändern", "Notiz dazu sprechen", "Teilen", "Löschen"),
-            (0 until actions.childCount).map { actions.getChildAt(it) }.filter { it.visibility == View.VISIBLE }.map { (it as TextView).text.toString() },
+            listOf("Per Sprache ändern", "Bearbeiten", "Teilen", "Löschen"),
+            listOf(R.id.change_entry, R.id.edit_entry, R.id.share_entry, R.id.delete_entry).map { sheet.findViewById<TextView>(it)!!.run { assertTrue(isShown); text.toString() } },
         )
+        // What there is nothing to say about has no row: a series, a note.
+        assertEquals(listOf(View.GONE, View.GONE), listOf(R.id.row_series, R.id.row_note).map { sheet.findViewById<View>(it)!!.visibility })
         // "Erledigt" ticks it off and closes.
         sheet.findViewById<View>(R.id.done_entry)!!.performClick()
         assertFalse(sheet.isShowing)
@@ -268,10 +252,10 @@ class AtAGlanceTest {
 
         // A day without another appointment at that time: no warning.
         val yoga = open(m, "Yoga")
-        assertEquals(View.GONE, yoga.findViewById<View>(R.id.entry_overlap)!!.visibility)
+        assertEquals(View.GONE, yoga.findViewById<View>(R.id.row_overlap)!!.visibility)
         // What is ticked off warns of nothing either.
         val done = open(m, "Friseur")
-        assertEquals(View.GONE, done.findViewById<View>(R.id.entry_overlap)!!.visibility)
+        assertEquals(View.GONE, done.findViewById<View>(R.id.row_overlap)!!.visibility)
         assertEquals("Wieder offen", done.findViewById<TextView>(R.id.done_entry)!!.text.toString())
     }
 
@@ -313,7 +297,7 @@ class AtAGlanceTest {
         throw AssertionError("timed out")
     }
 
-    /** On the big confirmation, the warning comes below the date. */
+    /** On the big confirmation, the warning comes below the block of what was saved. */
     @Test fun speakingWarnsOfAnotherAppointmentAtTheSameTime() {
         appointment("Zahnarzt", LocalDate.now().plusDays(1).atTime(10, 0))
         speechAvailable()
@@ -321,8 +305,8 @@ class AtAGlanceTest {
         val activity = Robolectric.buildActivity(RecordActivity::class.java).setup().get()
         say("Morgen um 10:30 Friseur")
         waitFor { Db(app).all().size == 2 && activity.findViewById<View>(R.id.undo).visibility == View.VISIBLE }
-        val detail = activity.findViewById<TextView>(R.id.detail).text.toString()
-        assertTrue(detail, detail.endsWith("10:30 Uhr\nGleichzeitig: „Zahnarzt“ um 10:00\u00A0Uhr"))
+        assertEquals(listOf("Friseur" to "Morgen, 10:30 Uhr"), activity.foundBlocks())
+        assertEquals("Gleichzeitig: „Zahnarzt“ um 10:00\u00A0Uhr", activity.findViewById<TextView>(R.id.detail).text.toString())
     }
 
     private fun writing(): EditActivity = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get()

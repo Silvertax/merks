@@ -78,8 +78,13 @@ internal class Ruler(private val ctx: Context, val print: Float? = null) {
     /** How high one line is, in a view of its own. */
     fun line(sp: Float): Float = paint(sp, false).fontMetricsInt.let { (it.bottom - it.top) / density }
 
-    /** The same without the room Android leaves above and below, as on the date tile. */
+    /** The same without the room Android leaves above and below, as with the day in front. */
     fun bareLine(sp: Float): Float = paint(sp, false).fontMetricsInt.let { (it.descent - it.ascent) / density }
+
+    /** How many lines [text] takes, [room] wide. */
+    fun lines(text: String, sp: Float, strong: Boolean, room: Float): Int =
+        if (width(text, sp, strong) <= room) 1
+        else StaticLayout.Builder.obtain(text, 0, text.length, paint(sp, strong), (room * density).toInt().coerceAtLeast(1)).build().lineCount
 
     /** How high [text] is in at most [lines] lines [room] wide. */
     fun high(text: String, sp: Float, strong: Boolean, room: Float, lines: Int): Float {

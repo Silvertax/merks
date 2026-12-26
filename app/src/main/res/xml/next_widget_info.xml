@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Starts three cells wide, with room for the date tile; made taller it lists more, made narrower it puts the day on top. -->
+<!-- Starts three cells wide, with room for the day in front; made taller it lists more, made narrower it puts the day on top. -->
 <!-- Preview layout and cell counts are for Android 12 and newer; older ones go by minWidth and minHeight. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"

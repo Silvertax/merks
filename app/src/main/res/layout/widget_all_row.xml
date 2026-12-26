@@ -9,7 +9,7 @@
     android:baselineAligned="false"
     android:gravity="center"
     android:orientation="horizontal"
-    android:paddingVertical="5dp"
+    android:paddingVertical="4dp"
     android:paddingHorizontal="11dp"
     tools:ignore="UseAppTint">
 
@@ -52,9 +52,9 @@
         android:layout_width="50dp"
         android:layout_height="50dp"
         android:layout_marginStart="8dp"
-        android:background="@drawable/w_circle_tonal"
+        android:background="@drawable/w_tile_alone"
         android:contentDescription="@string/photo"
         android:padding="14dp"
         android:src="@drawable/w_ic_camera"
-        android:tint="@color/w_on_tonal" />
+        android:tint="@color/w_on_surface_variant" />
 </LinearLayout>

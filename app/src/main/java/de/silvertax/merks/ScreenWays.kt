@@ -33,16 +33,18 @@ class ScreenWays(private val activity: AppCompatActivity) {
             val bar = ScreenSearch.routedHere(a) && ScreenSearch.switchedOn(a) != false
             add(Way(R.drawable.ic_touch, R.string.screen_way_bar, R.string.screen_way_bar_text, bar, listOf(Intent(Intent.ACTION_VIEW, Uri.parse(ScreenSearch.GUIDE_URL)))))
         }
-        val pad = (24 * a.resources.displayMetrics.density).toInt()
-        val rows = LinearLayout(a).apply {
+        val pad = (16 * a.resources.displayMetrics.density).toInt()
+        val rows = RowGroup(a).apply {
             id = R.id.screen_ways
-            orientation = LinearLayout.VERTICAL
+            over = true
         }
         val box = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 6, pad, pad / 2)
             addView(TextView(a).apply {
                 setText(R.string.screen_ways_intro)
+                // In line with the title above it.
+                setPadding(pad / 2, 0, pad / 2, pad * 3 / 4)
                 val look = android.util.TypedValue()
                 a.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
                 TextViewCompat.setTextAppearance(this, look.resourceId)

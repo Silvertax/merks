@@ -7,7 +7,7 @@
     android:background="@drawable/w_card"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:paddingHorizontal="14dp"
+    android:paddingHorizontal="12dp"
     android:paddingVertical="4dp">
 
     <include layout="@layout/widget_next_head_sample" />

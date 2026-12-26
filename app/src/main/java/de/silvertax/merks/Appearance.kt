@@ -28,7 +28,7 @@ object Appearance {
 
     /**
      * The colours in use: the one chosen, or in the mixed mode those picked for it, in their order.
-     * The first is the app's own colour; the others take turns, e.g. one per day on the date tiles.
+     * The first is the app's own colour; the others take turns, e.g. one per day in the list.
      */
     fun mix(ctx: Context): List<String> =
         if (Prefs.accent(ctx) == MIXED) Prefs.mixedAccents(ctx) else listOf(Prefs.accent(ctx))
@@ -40,8 +40,10 @@ object Appearance {
     fun colourKey(ctx: Context): String = Prefs.accent(ctx) + ":" + mix(ctx).joinToString(",")
 
     /** Which of the mixed colours a day gets: the same date always the same, the next day the next colour. */
+    fun slotOfDay(day: java.time.LocalDate): Int = day.toEpochDay().toInt()
+
     fun slotOfDay(start: Long): Int =
-        java.time.Instant.ofEpochMilli(start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay().toInt()
+        slotOfDay(java.time.Instant.ofEpochMilli(start).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
 
     /** Main colours of one accent, as they look on [ctx] (light or dark). */
     class Tone(val primary: Int, val onPrimary: Int, val container: Int, val onContainer: Int)

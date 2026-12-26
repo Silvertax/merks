@@ -42,21 +42,22 @@ class WidgetPicker(private val activity: AppCompatActivity) {
             Choice(R.drawable.ic_note, a.getString(R.string.notes_widget_label), R.string.widget_pick_notes, NotesWidget::class.java),
         )
         val tones = Appearance.tones(a)
-        // Cards to tap, each with its picture, name and what it does: a list of long lines read like a text.
-        // With a large display size or in large print what it does gets the whole width of the card.
+        // Tiles to tap, each with its picture, name and what it does: a list of long lines read like a text.
+        // With a large display size or in large print what it does gets the whole width of the tile.
         val short = a.resources.configuration.let { it.screenWidthDp / it.fontScale } < 350
-        val pad = ((if (short) 16 else 24) * a.resources.displayMetrics.density).toInt()
-        val rows = LinearLayout(a).apply {
+        val pad = (16 * a.resources.displayMetrics.density).toInt()
+        val rows = RowGroup(a).apply {
             id = R.id.widget_choices
-            orientation = LinearLayout.VERTICAL
+            over = true
         }
         val box = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 6, pad, pad / 2)
-            addView(TextView(a).apply {
+            // Short lines: the title above says as much.
+            if (!short) addView(TextView(a).apply {
                 setText(R.string.widget_pick_intro)
                 // In line with the title above it.
-                if (short) setPadding(pad / 2, 0, pad / 2, 0)
+                setPadding(pad / 2, 0, pad / 2, pad * 3 / 4)
                 val look = android.util.TypedValue()
                 a.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
                 androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
@@ -86,7 +87,7 @@ class WidgetPicker(private val activity: AppCompatActivity) {
                 v.text = text
                 if (short) {
                     row.findViewById<ViewGroup>(R.id.choice_words).removeView(v)
-                    row.findViewById<ViewGroup>(R.id.choice_box).addView(v)
+                    (row as ViewGroup).addView(v)
                 }
             }
             row.contentDescription = a.getString(R.string.widget_pick_add, c.name, text)

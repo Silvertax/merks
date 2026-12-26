@@ -12,31 +12,33 @@
     <!-- Reminders that cannot be shown, with the way to switch them on. -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/remind_banner"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        style="@style/Merks.Notice"
         android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorErrorContainer"
-        app:cardCornerRadius="20dp"
-        app:strokeWidth="0dp">
+        app:cardBackgroundColor="?attr/colorErrorContainer">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="6dp">
+        <LinearLayout style="@style/Merks.Notice.Words">
 
-            <TextView
-                android:id="@+id/remind_banner_text"
+            <de.silvertax.merks.IconRow
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:drawablePadding="10dp"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorOnErrorContainer"
-                app:drawableStartCompat="@drawable/ic_bell"
-                app:drawableTint="?attr/colorOnErrorContainer" />
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="12dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_bell"
+                    app:tint="?attr/colorOnErrorContainer" />
+
+                <TextView
+                    android:id="@+id/remind_banner_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textAppearance="?attr/textAppearanceTitleSmall"
+                    android:textColor="?attr/colorOnErrorContainer" />
+            </de.silvertax.merks.IconRow>
 
             <de.silvertax.merks.ButtonRow
                 android:layout_width="match_parent"
@@ -66,28 +68,33 @@
     <!-- A newer version is out: said here, installed only on a tap. -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/update_banner"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        style="@style/Merks.Notice"
         android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorPrimaryContainer"
-        app:cardCornerRadius="20dp"
-        app:strokeWidth="0dp">
+        app:cardBackgroundColor="?attr/colorSurfaceContainer">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="6dp">
+        <LinearLayout style="@style/Merks.Notice.Words">
 
-            <TextView
-                android:id="@+id/update_banner_text"
+            <de.silvertax.merks.IconRow
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorOnPrimaryContainer" />
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="12dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_update"
+                    app:tint="?attr/colorPrimary" />
+
+                <TextView
+                    android:id="@+id/update_banner_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textAppearance="?attr/textAppearanceTitleSmall"
+                    android:textColor="?attr/colorOnSurface" />
+            </de.silvertax.merks.IconRow>
 
             <de.silvertax.merks.ButtonRow
                 android:layout_width="match_parent"
@@ -99,8 +106,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="48dp"
-                    android:text="@string/update_later"
-                    android:textColor="?attr/colorOnPrimaryContainer" />
+                    android:text="@string/update_later" />
 
                 <Button
                     android:id="@+id/update_now"

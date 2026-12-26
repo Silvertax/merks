@@ -9,10 +9,9 @@
     android:baselineAligned="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingTop="9dp"
-    android:paddingEnd="11dp"
-    android:paddingBottom="6dp"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="5dp"
     tools:ignore="UseAppTint">
 
     <LinearLayout
@@ -28,6 +27,9 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="0dp"
+            android:paddingBottom="2dp"
             android:text="@string/tab_notes"
             android:textColor="@color/w_accent"
             android:textSize="13sp" />
@@ -58,7 +60,7 @@
         android:id="@+id/notes_speak"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_marginStart="6dp"
+        android:layout_marginStart="8dp"
         android:background="@drawable/w_circle_primary"
         android:contentDescription="@string/note_new"
         android:padding="12dp"

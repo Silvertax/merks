@@ -1,96 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One date found on the photo: ticked or not, its own title and room when it has them, and a pencil to change day or time. -->
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    One date found on the photo, as the block it will be in the list: the day in front, on the block whether it is
+    ticked, its own title and room when it has them, its time, and a pencil to change it. Not ticked, it is only an
+    outline.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="@style/Widget.Material3.CardView.Filled"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerLowest"
-    app:cardCornerRadius="20dp"
-    app:strokeColor="?attr/colorOutlineVariant"
-    app:strokeWidth="1dp">
+    android:layout_marginBottom="6dp"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
 
-    <LinearLayout
-        android:id="@+id/date_row"
-        android:layout_width="match_parent"
+    <de.silvertax.merks.DayMark
+        android:id="@+id/date_mark"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:gravity="center_vertical"
-        android:minHeight="76dp"
-        android:orientation="horizontal"
-        android:paddingVertical="8dp"
-        android:paddingStart="8dp"
-        android:paddingEnd="4dp">
+        android:layout_marginEnd="10dp"
+        android:paddingTop="4dp" />
 
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/date_pick"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="48dp"
-            android:minHeight="48dp" />
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/date_card"
+        style="@style/Widget.Material3.CardView.Filled"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        app:cardCornerRadius="16dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:id="@+id/date_row"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="60dp"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="0dp">
 
-            <!-- In a plan of several groups or treatments, each has its own title. -->
-            <TextView
-                android:id="@+id/date_title"
-                android:layout_width="match_parent"
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/date_pick"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="2dp"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorOnSurface"
-                android:textStyle="bold"
-                android:visibility="gone" />
+                android:minWidth="48dp"
+                android:minHeight="48dp" />
 
-            <TextView
-                android:id="@+id/date_day"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:id="@+id/date_words"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceTitleLarge"
-                android:textColor="?attr/colorOnSurface" />
+                android:layout_marginStart="2dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingVertical="8dp">
 
-            <TextView
-                android:id="@+id/date_time"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorPrimary" />
+                <!-- In a plan of several groups or treatments, each has its own title. -->
+                <de.silvertax.merks.WholeWords
+                    android:id="@+id/date_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:visibility="gone" />
 
-            <!-- The room or a short remark written with it. -->
-            <TextView
-                android:id="@+id/date_detail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:visibility="gone" />
+                <!-- Only where the day in front does not say all of it: another year, how many there are. -->
+                <de.silvertax.merks.WholeWords
+                    android:id="@+id/date_day"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
 
-            <!-- What to know before it is saved: in Merks already, or another appointment then. -->
-            <TextView
-                android:id="@+id/date_hint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:visibility="gone" />
+                <de.silvertax.merks.WholeWords
+                    android:id="@+id/date_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                <!-- The room or a short remark written with it. -->
+                <de.silvertax.merks.WholeWords
+                    android:id="@+id/date_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:visibility="gone" />
+
+                <!-- What to know before it is saved: in Merks already, or another appointment then. -->
+                <TextView
+                    android:id="@+id/date_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/date_change"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/photo_change"
+                android:src="@drawable/ic_edit"
+                android:tooltipText="@string/photo_change" />
         </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/date_change"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/photo_change"
-            android:src="@drawable/ic_edit"
-            android:tooltipText="@string/photo_change"
-            app:tint="?attr/colorOnSurfaceVariant" />
-    </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

@@ -197,9 +197,12 @@ class CalendarImportTest {
         calendars()
         Prefs.setAskedPermissions(app)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val button = main.findViewById<android.widget.Button>(R.id.empty_import)
-        assertEquals("Termine aus dem Kalender übernehmen", button.text.toString())
-        button.performClick()
+        val row = main.findViewById<View>(R.id.empty_import)
+        assertTrue(row.isShown)
+        val said = arrayListOf<View>()
+        row.findViewsWithText(said, app.getString(R.string.settings_import), View.FIND_VIEWS_WITH_TEXT)
+        assertEquals(1, said.size)
+        row.performClick()
         val next = shadowOf(main).nextStartedActivity
         Robolectric.buildActivity(SettingsActivity::class.java, next).setup()
         waitFor { (ShadowDialog.getLatestDialog() as? AlertDialog)?.listView?.adapter?.count == 3 }

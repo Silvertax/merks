@@ -99,7 +99,9 @@ class AnswersTest {
         val before = Db(app).all()
         val a = ask("Was steht morgen an")
         assertEquals(Format.dayText(app, tomorrow) + ":", a.shown(R.id.status))
-        assertTrue(a.shown(R.id.detail).contains("Yoga"))
+        // As the list has them: each a block behind its day.
+        assertTrue(a.foundBlocks().toString(), a.foundBlocks().any { (title, _) -> title == "Yoga" })
+        assertEquals(tomorrow, a.findViewById<BlockList>(R.id.found).items.first().day)
         assertEquals(View.VISIBLE, a.findViewById<View>(R.id.keep).visibility)
         assertFalse(a.isFinishing)
         assertEquals(before, Db(app).all())
