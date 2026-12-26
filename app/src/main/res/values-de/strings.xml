@@ -45,7 +45,7 @@
     <string name="next_up_widget_description">Zeigt, was als Nächstes ansteht</string>
     <string name="channel_next_up">Als Nächstes</string>
     <string name="settings_next_up">Nächsten Termin immer anzeigen</string>
-    <string name="settings_next_up_hint">Eine stille Benachrichtigung zeigt, was als Nächstes ansteht, auch auf dem Sperrbildschirm.</string>
+    <string name="settings_next_up_hint">Als stille Benachrichtigung, auch auf dem Sperrbildschirm.</string>
     <string name="notifications_off">Benachrichtigungen sind für Merks ausgeschaltet. Bitte in den Android-Einstellungen erlauben.</string>
 
     <string name="saved_appointment">Termin im Kalender eingetragen</string>
@@ -84,29 +84,30 @@
     <string name="note_attached">Bei „%1$s“ notiert</string>
     <string name="edit_note_field">Notiz, z. B. was du mitbringen musst</string>
     <string name="edit_note_field_short">Notiz</string>
-    <string name="edit_note_field_birthday">Notiz, z. B. eine Geschenkidee</string>
     <string name="close">Schließen</string>
     <string name="edit_write">Schriftlich ändern</string>
     <string name="edit_title">Eintrag ändern</string>
     <string name="edit_birthday_title">Geburtstag ändern</string>
-    <string name="edit_text">Text</string>
-    <string name="edit_birthday_name">Name</string>
+    <string name="edit_add_title">Titel hinzufügen</string>
+    <string name="edit_add_name">Name hinzufügen</string>
+    <string name="edit_add_text">Notiz schreiben</string>
+    <string name="edit_add_day">Tag hinzufügen</string>
+    <string name="edit_add_end">Ende hinzufügen</string>
+    <string name="edit_remove_end">Ende entfernen</string>
+    <string name="edit_add_remind">Erinnerung hinzufügen</string>
+    <string name="edit_remove_remind">„%1$s“ entfernen</string>
+    <string name="edit_add_note">Notiz hinzufügen</string>
+    <string name="edit_add_note_birthday">Notiz oder Geschenkidee hinzufügen</string>
     <string name="edit_when">Wann</string>
     <string name="edit_date">Tag</string>
     <string name="edit_born">Geburtsjahr</string>
-    <string name="edit_born_none">Noch nicht eingetragen</string>
-    <string name="edit_born_hint">Damit steht immer dabei, wie alt jemand wird.</string>
+    <string name="edit_born_year">Geburtsjahr %1$d</string>
     <string name="edit_as_appointment">Wie einen Termin bearbeiten</string>
     <string name="edit_time">Uhrzeit</string>
-    <string name="edit_no_date">Kein Tag</string>
-    <string name="edit_no_time">Ohne Uhrzeit (ganztägig)</string>
-    <string name="edit_remove_time">Uhrzeit entfernen</string>
-    <string name="edit_end">Bis</string>
-    <string name="edit_no_end">Ohne Ende</string>
-    <string name="edit_one_day">Nur an diesem Tag</string>
-    <string name="edit_end_change">Ändern&#160;…</string>
+    <string name="edit_end">Ende</string>
+    <string name="edit_last_day">Letzter Tag</string>
+    <string name="edit_named">%1$s: %2$s</string>
     <string name="edit_remind">Erinnern</string>
-    <string name="edit_remind_default">Wie eingestellt: %1$s</string>
     <string name="edit_remind_as_set">Wie eingestellt</string>
     <string name="edit_remind_on_time">zur Uhrzeit</string>
     <string name="edit_save">Speichern</string>
@@ -114,6 +115,7 @@
     <string name="edit_repeat">Wiederholen</string>
     <string name="edit_repeat_end">Ende festlegen&#160;…</string>
     <string name="repeat_never">Nie</string>
+    <string name="edit_once">Einmalig</string>
     <string name="edit_series_day">Der gewählte Tag ist das nächste Mal, die Serie geht von dort aus weiter.</string>
     <string name="edit_note_hint">Mit einem Tag wird aus der Notiz ein Termin.</string>
     <string name="share">Teilen</string>
@@ -144,7 +146,7 @@
 
     <string name="settings_compact">Kleine Anzeige beim Aufnehmen</string>
     <string name="settings_pause">Pausen beim Sprechen</string>
-    <string name="settings_pause_hint">So lange wartet Merks nach einer Pause, ob du weitersprichst, bevor es speichert. Ganz links ist es aus: Dann hört Merks zu, bis du auf „Fertig gesprochen“ tippst.</string>
+    <string name="settings_pause_hint">So lange wartet Merks, ob du weitersprichst. Ganz links hört es zu, bis du auf „Fertig gesprochen“ tippst.</string>
     <string name="pause_off">Aus: bis ich auf „Fertig gesprochen“ tippe</string>
     <string name="pause_off_short">Aus</string>
     <string name="pause_seconds_short">%1$s s</string>
@@ -152,9 +154,9 @@
         <item quantity="one">%1$s Sekunde</item>
         <item quantity="other">%1$s Sekunden</item>
     </plurals>
-    <string name="settings_compact_hint">Beim Sprechen erscheint nur eine kleine Karte unten, danach zeigt eine Benachrichtigung, was eingetragen wurde. Aus: Aufnahme und Bestätigung füllen den ganzen Bildschirm.</string>
+    <string name="settings_compact_hint">Nur eine Karte unten statt des ganzen Bildschirms.</string>
     <string name="settings_updates">Jetzt nach Updates suchen</string>
-    <string name="settings_updates_hint">Fragt bei GitHub nach der neuesten Version: bei jedem Öffnen der App (wenn unten eingeschaltet) oder wenn du auf den Knopf tippst. Installiert wird erst, wenn du auf „Jetzt aktualisieren“ tippst. Dabei werden keine persönlichen Daten gesendet.</string>
+    <string name="settings_updates_hint">Merks fragt dafür bei GitHub nach. Persönliche Daten werden nicht gesendet, und installiert wird erst, wenn du auf „Jetzt aktualisieren“ tippst.</string>
     <string name="update_later">Später</string>
     <string name="update_banner">Version %1$s ist da.</string>
     <string name="remind_banner_off">Merks darf keine Erinnerungen zeigen. Du würdest nicht merken, wenn etwas ansteht.</string>
@@ -190,17 +192,28 @@
     <string name="ai_test_sample">Morgen um 10 Zahnarzt</string>
     <string name="ai_test_failed">Test fehlgeschlagen:\n%1$s</string>
 
-    <string name="settings_ai_title">Besser verstehen mit KI (freiwillig)</string>
-    <string name="section_recording">Aufnahme</string>
+    <string name="section_recording">Sprechen</string>
     <string name="section_look">Darstellung</string>
+    <string name="settings_page_widgets">Widgets und Schnellstart</string>
+    <string name="settings_page_updates">Updates</string>
+    <string name="settings_page_ai">KI</string>
+    <string name="about_look">Sprache, Design, Farbe, Maskottchen</string>
+    <string name="about_widgets">Kachel, Screenshots lesen</string>
+    <string name="about_speaking">Pausen, kleine Anzeige</string>
+    <string name="about_reminders">Termine und Geburtstage</string>
+    <string name="about_calendar">Merks und der Kalender des Handys</string>
+    <string name="about_ai">Freiwillig, zum besseren Verstehen</string>
+    <string name="about_ai_on">Eingeschaltet</string>
+    <string name="about_ai_failed">Die letzte Anfrage hat nicht geklappt</string>
+    <string name="about_backup">Für ein neues Handy</string>
+    <string name="about_updates">Version %1$s</string>
     <string name="settings_oled">OLED-Modus</string>
-    <string name="settings_oled_hint">Tiefschwarzer Hintergrund im dunklen Design, spart auf OLED-Bildschirmen Strom.</string>
+    <string name="settings_oled_hint">Im dunklen Design ganz schwarz. Spart auf OLED-Bildschirmen Strom.</string>
     <string name="settings_theme">Design</string>
     <string name="theme_auto">Automatisch (wie das Handy)</string>
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
     <string name="settings_accent">Farbe</string>
-    <string name="settings_accent_hint">Für die App und ihre Widgets.</string>
     <string name="accent_teal">Türkis</string>
     <string name="accent_red">Rot</string>
     <string name="accent_rose">Rosa</string>
@@ -210,9 +223,8 @@
     <string name="accent_mixed">Bunt gemischt</string>
     <string name="accent_mix_title">Welche Farben mischen?</string>
     <string name="section_reminders">Erinnerungen</string>
-    <string name="section_app">App</string>
     <string name="back">Zurück</string>
-    <string name="settings_ai_text">Ohne Schlüssel erkennt die App klare Angaben wie „morgen um 10“ selbst und liest Fotos auf dem Handy. Mit einem Anthropic-API-Schlüssel versteht sie auch freies Erzählen und liest Fotos besser, sogar Handschrift; dafür werden der gesprochene Text und das Foto an Anthropic geschickt. Ohne Internet greifen automatisch die festen Regeln.</string>
+    <string name="settings_ai_text">Klare Angaben wie „morgen um 10“ versteht Merks auch ohne KI. Mit einem Anthropic-API-Schlüssel versteht es auch freies Erzählen und Handschrift auf Fotos. Dafür gehen der gesprochene Text und das Foto an Anthropic.</string>
     <string name="settings_ai_hint">API-Schlüssel (sk-ant-…)</string>
     <string name="settings_saved">Gespeichert</string>
     <string name="widget_description">Ein Tipp, dann sprechen</string>
@@ -340,9 +352,9 @@
     <!-- Merks as the calendar, and when appointments remind -->
     <string name="section_calendar">Kalender</string>
     <string name="settings_own_calendar">Merks als Kalender</string>
-    <string name="settings_own_calendar_hint">Termine kommen nicht in den Kalender des Handys. Sie stehen nur in Merks, und Merks erinnert daran.</string>
+    <string name="settings_own_calendar_hint">Termine stehen nur in Merks, nicht im Kalender des Handys.</string>
     <string name="settings_show_others">Für andere Apps sichtbar</string>
-    <string name="settings_show_others_hint">Ein eigener Kalender „Merks“ auf dem Handy, nicht im Google-Konto. So zeigen Widgets, die Uhr oder Apps wie Shima deine Termine; ändern lassen sie sich dort nicht.</string>
+    <string name="settings_show_others_hint">Damit auch die Uhr oder Apps wie Shima deine Termine zeigen. Nicht im Google-Konto.</string>
     <plurals name="shown_to_others">
         <item quantity="one">%d Termin im Kalender „Merks“</item>
         <item quantity="other">%d Termine im Kalender „Merks“</item>
@@ -351,7 +363,6 @@
     <string name="settings_leads">Erinnern an Termine</string>
     <string name="settings_leads_hint">Ganztägige Termine melden sich um 8 Uhr morgens.</string>
     <string name="settings_birthday_leads">Erinnern an Geburtstage</string>
-    <string name="settings_birthday_leads_hint">Für alles im Reiter „Geburtstage“, unabhängig von den Zeiten für Termine.</string>
     <string name="settings_birthday_time">Uhrzeit bei Geburtstagen</string>
     <string name="lead_week">1 Woche vorher</string>
     <string name="lead_day">1 Tag vorher</string>
@@ -363,6 +374,7 @@
     <string name="lead_start">zu Beginn</string>
     <string name="lead_90">1½ Stunden vorher</string>
     <string name="lead_same_day">am Tag selbst</string>
+    <string name="lead_at">%1$s um %2$s</string>
     <plurals name="lead_minutes">
         <item quantity="one">%1$d Minute vorher</item>
         <item quantity="other">%1$d Minuten vorher</item>
@@ -392,7 +404,7 @@
     <string name="not_now">Nicht jetzt</string>
     <string name="calendar_permission_needed">Ohne Zugriff auf den Kalender bleiben die Termine nur in Merks.</string>
     <string name="settings_import">Termine übernehmen</string>
-    <string name="settings_import_hint">Aus dem Google-Kalender und anderen Kalendern auf dem Handy, mit Geburtstagen und Serien. Geht auch später noch einmal, ohne doppelte Termine.</string>
+    <string name="settings_import_hint">Aus dem Google-Kalender und anderen. Geht auch mehrmals, ohne doppelte Termine.</string>
     <string name="import_reading">Die Kalender werden gelesen&#160;…</string>
     <string name="import_choose">Welche Kalender übernehmen?</string>
     <string name="import_go">Übernehmen</string>
@@ -466,7 +478,7 @@
     <string name="section_notes">Notizen</string>
     <string name="section_done">Erledigt</string>
     <string name="section_backup">Sichern</string>
-    <string name="backup_text">Alle Einträge und Einstellungen in einer Datei, z. B. für ein neues Handy oder bevor du eine andere Version der App ausprobierst. Der KI-Schlüssel kommt nicht mit.</string>
+    <string name="backup_text">Alle Einträge und Einstellungen in einer Datei, z. B. für ein neues Handy. Der KI-Schlüssel kommt nicht mit.</string>
     <string name="backup_save">In eine Datei sichern</string>
     <string name="backup_restore">Aus einer Datei wiederherstellen</string>
     <string name="backup_file_name">Merks-Sicherung-%1$s.json</string>
@@ -495,7 +507,7 @@
         <item quantity="other">Sicherung vom %1$s mit %2$d Einträgen. Sie ersetzt alles, was jetzt in Merks steht.</item>
     </plurals>
     <string name="settings_mascot">Maskottchen</string>
-    <string name="settings_mascot_hint">Ein kleiner Freund in der App: Er hört mit zu und freut sich, wenn etwas gespeichert ist.</string>
+    <string name="settings_mascot_hint">Ein kleiner Freund, der beim Sprechen zuhört.</string>
     <string name="mascot_none">Keins</string>
     <string name="mascot_cat">Katze</string>
     <string name="mascot_owl">Eule</string>
@@ -527,13 +539,12 @@
     </plurals>
     <string name="write">Selbst schreiben</string>
     <string name="write_title">Selbst schreiben</string>
-    <string name="write_what">Was?</string>
-    <string name="write_example">z. B. Freitag 15 Uhr Friseur</string>
+    <string name="write_hint">Du kannst alles auf einmal schreiben, z. B. „Freitag 15 Uhr Friseur“. Ohne Tag wird es eine Notiz.</string>
     <string name="write_saved_as">Wird gespeichert als „%1$s“</string>
-    <string name="write_note_hint">Ohne Tag wird es eine Notiz. Tag und Uhrzeit kannst du auch einfach mit in den Text schreiben, z. B. „morgen um 10“.</string>
     <string name="written">Geschrieben: „%1$s“</string>
     <string name="write_short">Schreiben</string>
-    <string name="settings_widgets_hint">Widgets zum Sprechen, Fotografieren und Datei lesen, eins, das zeigt, was als Nächstes ansteht, und eins mit allen Notizen.</string>
+    <string name="settings_widgets_hint">Für den Startbildschirm, z. B. mit deinen Terminen oder Notizen.</string>
+    <string name="settings_widgets">Widget hinzufügen</string>
     <string name="countdown_now">Jetzt</string>
     <string name="countdown_minutes">in %1$d Min.</string>
     <string name="countdown_hours">in %1$d Std.</string>
@@ -559,8 +570,9 @@
     <string name="shortcut_write_long">Termin schreiben</string>
     <string name="shortcut_file">Datei</string>
     <string name="shortcut_file_long">Bild oder Datei lesen</string>
-    <string name="settings_tile">Sprechen aus den Schnelleinstellungen</string>
-    <string name="settings_tile_hint">Eine Kachel, um loszusprechen, ohne die App zu öffnen. Lange auf das Merks-Symbol drücken bietet außerdem Sprechen, Foto, Schreiben und Datei.</string>
+    <string name="settings_tile">Kachel zum Sprechen</string>
+    <string name="settings_tile_hint">In den Schnelleinstellungen, um loszusprechen, ohne die App zu öffnen.</string>
+    <string name="settings_icon_tip">Tipp: Ein langer Druck auf das Merks-Symbol bietet Sprechen, Foto, Schreiben und Datei.</string>
     <string name="tile_added">Die Kachel „Sprechen“ ist jetzt in den Schnelleinstellungen</string>
     <string name="tile_already">Die Kachel „Sprechen“ ist schon in den Schnelleinstellungen</string>
     <string name="tile_how_title">Kachel hinzufügen</string>
@@ -646,14 +658,9 @@
         <item quantity="other">… und %1$d weitere</item>
     </plurals>
     <string name="write_note_title">Neue Notiz</string>
-    <string name="write_note_what">Notiz</string>
-    <string name="write_note_example">z. B. Brot und Milch kaufen</string>
     <string name="write_birthday_title">Neuer Geburtstag</string>
-    <string name="write_birthday_what">Wer hat wann Geburtstag?</string>
-    <string name="write_birthday_what_short">Wer und wann?</string>
-    <string name="write_birthday_example">z. B. Ronny 14. Februar 1985</string>
-    <string name="write_birthday_needs_day">Ein Geburtstag braucht seinen Tag: schreib ihn dazu oder tippe auf „Tag“.</string>
-    <string name="write_birthday_every_year">Kommt jedes Jahr wieder und steht eine Woche vorher bei den Terminen.</string>
+    <string name="write_birthday_hint">Du kannst den Tag gleich mitschreiben, z. B. „Ronny 14. Februar 1985“.</string>
+    <string name="write_birthday_needs_day">Ein Geburtstag braucht seinen Tag: schreib ihn dazu oder tippe auf „Tag hinzufügen“.</string>
     <string name="write_birthday_who">Wessen Geburtstag ist es? Schreib den Namen dazu.</string>
     <string name="make_birthday">Als Geburtstag eintragen</string>
     <string name="made_birthday">„%1$s“ steht jetzt bei den Geburtstagen</string>

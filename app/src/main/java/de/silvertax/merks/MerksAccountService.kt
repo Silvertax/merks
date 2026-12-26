@@ -21,11 +21,11 @@ class MerksAccountService : Service() {
     override fun onBind(intent: Intent?): IBinder? = authenticator.iBinder
 
     private class Authenticator(private val ctx: Context) : AbstractAccountAuthenticator(ctx) {
-        /** "Add account" in the phone's settings leads to Merks's settings, where the calendar is switched on. */
+        /** "Add account" in the phone's settings leads to the page of Merks's settings where the calendar is switched on. */
         override fun addAccount(
             response: AccountAuthenticatorResponse?, accountType: String?, authTokenType: String?,
             requiredFeatures: Array<out String>?, options: Bundle?,
-        ): Bundle = Bundle().apply { putParcelable(AccountManager.KEY_INTENT, Intent(ctx, SettingsActivity::class.java)) }
+        ): Bundle = Bundle().apply { putParcelable(AccountManager.KEY_INTENT, SettingsActivity.intent(ctx, SettingsActivity.Page.CALENDAR)) }
 
         override fun editProperties(response: AccountAuthenticatorResponse?, accountType: String?): Bundle? = null
 

@@ -137,7 +137,7 @@ class MainActivity : MerksActivity() {
             startActivity(PhotoActivity.pickIntent(this).putExtra(Taking.EXTRA, taking().name))
         }
         findViewById<View>(R.id.settings).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
+            startActivity(SettingsActivity.intent(this))
         }
         widgets = WidgetPicker(this)
         findViewById<View>(R.id.add_widget).setOnClickListener { widgets.show() }

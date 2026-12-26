@@ -62,7 +62,7 @@ class AccessibleTest {
 
     @Test fun everythingToTapHasAName() {
         val day = LocalDate.now().plusDays(2)
-        val e = Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", day.atTime(10, 0), null, false), "x", note = "Karte")
+        Store.save(app, Parsed(Kind.APPOINTMENT, "Zahnarzt", day.atTime(10, 0), day.atTime(11, 0), false), "x", note = "Karte")
         Store.save(app, Parsed(Kind.NOTE, "Milch", null, null, false), "x")
         Store.save(app, Store.asBirthday(app, Parsed(Kind.APPOINTMENT, "Anna", day.atStartOfDay(), null, true))!!, "x")
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -76,9 +76,10 @@ class AccessibleTest {
         val list = main.findViewById<ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()
         check("sheet", ShadowDialog.getLatestDialog().window!!.decorView)
-        check("edit", Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, e.id)).setup().get().window.decorView)
-        check("write", Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get().window.decorView)
-        check("settings", Robolectric.buildActivity(SettingsActivity::class.java).setup().get().window.decorView)
+        for (entry in Db(app).all()) check("edit ${entry.title}", Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, entry.id)).setup().get().window.decorView)
+        for (taking in Taking.entries) check("write $taking", Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app, taking)).setup().get().window.decorView)
+        check("settings", settings().window.decorView)
+        for (page in SettingsActivity.Page.entries) check("settings $page", settings(page).window.decorView)
         val model = PhotoModel().apply {
             stage = PhotoModel.Stage.REVIEW
             find = PhotoReader.read("Ihre Termine: 14.01.2027 um 9:30 Uhr, 21.01.2027 um 10:15 Uhr", LocalDateTime.now(), false)
@@ -108,7 +109,8 @@ class AccessibleTest {
             val theme = android.view.ContextThemeWrapper(app, R.style.Theme_Merks).theme
             Appearance.style(theme, app, dark)
             fun color(attr: Int) = TypedValue().also { check(theme.resolveAttribute(attr, it, true)) }.data
-            val behind = listOf(android.R.attr.colorBackground, M.attr.colorSurfaceContainerLowest, M.attr.colorSurfaceContainerLow)
+            // The last one: the tiles of the settings.
+            val behind = listOf(android.R.attr.colorBackground, M.attr.colorSurfaceContainerLowest, M.attr.colorSurfaceContainerLow, RowGroup.ground(app, dark))
             val pairs = behind.flatMap { b -> listOf(M.attr.colorOnSurface, M.attr.colorOnSurfaceVariant, M.attr.colorPrimary, M.attr.colorError).map { it to b } } + listOf(
                 M.attr.colorOnPrimary to M.attr.colorPrimary,
                 M.attr.colorOnPrimaryContainer to M.attr.colorPrimaryContainer,

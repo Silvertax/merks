@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Changing an entry by typing: its text, its note, its day, its time. -->
+<!--
+    Writing or changing an entry: closing and saving on top, then what it is, large, and below it one row for
+    each of the rest: when, how often, the reminders, the note. What is not entered yet asks to be added.
+    A birthday has its day, the year of birth and how old that makes someone in place of time and rhythm.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -8,364 +12,431 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <de.silvertax.merks.TitleBar
-        android:id="@+id/toolbar"
+    <!-- Always in sight, above the keyboard too. -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        app:contentInsetEnd="16dp"
-        app:navigationContentDescription="@string/back"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/edit_title"
-        app:titleTextAppearance="?attr/textAppearanceTitleLarge" />
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="2dp">
+
+        <ImageButton
+            android:id="@+id/close"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
+            android:src="@drawable/ic_close"
+            app:tint="?attr/colorOnSurface" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <de.silvertax.merks.FitButton
+            android:id="@+id/save"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="52dp"
+            android:paddingStart="26dp"
+            android:paddingEnd="26dp"
+            android:text="@string/edit_save"
+            android:textSize="18sp" />
+    </LinearLayout>
 
     <ScrollView
+        android:id="@+id/edit_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_weight="1"
         android:fadingEdgeLength="20dp"
-        android:requiresFadingEdge="vertical"
-        android:layout_weight="1">
+        android:requiresFadingEdge="vertical">
 
         <LinearLayout
+            android:id="@+id/form"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="24dp">
+            android:paddingBottom="32dp">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/edit_text_box"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+            <EditText
+                android:id="@+id/edit_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:hint="@string/edit_text"
-                app:boxCornerRadiusBottomEnd="14dp"
-                app:boxCornerRadiusBottomStart="14dp"
-                app:boxCornerRadiusTopEnd="14dp"
-                app:boxCornerRadiusTopStart="14dp">
+                android:background="@null"
+                android:hint="@string/edit_add_title"
+                android:importantForAutofill="no"
+                android:inputType="textCapSentences|textMultiLine"
+                android:paddingStart="@dimen/form_side"
+                android:paddingTop="8dp"
+                android:paddingEnd="@dimen/form_side"
+                android:paddingBottom="8dp"
+                android:textAppearance="@style/TextAppearance.Merks.FormTitle"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorHint="?attr/colorOutline"
+                android:theme="@style/ThemeOverlay.Merks.Typing" />
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/edit_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:importantForAutofill="no"
-                    android:inputType="textCapSentences|textMultiLine"
-                    android:maxLines="5"
-                    android:minHeight="64dp"
-                    android:textSize="20sp" />
-            </com.google.android.material.textfield.TextInputLayout>
+            <!-- How it will be saved, or what is missing in it. -->
+            <TextView
+                android:id="@+id/edit_below"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/form_side"
+                android:paddingEnd="@dimen/form_side"
+                android:paddingBottom="6dp"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
 
             <!-- New entry: the words read as day and time are marked; this keeps them as plain text. -->
-            <Button
+            <de.silvertax.merks.FitButton
                 android:id="@+id/edit_as_text"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/form_button"
                 android:minHeight="48dp"
                 android:text="@string/write_as_text"
                 android:visibility="gone" />
 
-            <!-- What goes with it, e.g. what to bring; not for a note, which is all text already. -->
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/edit_note_box"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+            <!-- New entry: what it is to be. -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/kinds"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:hint="@string/edit_note_field"
-                app:boxCornerRadiusBottomEnd="14dp"
-                app:boxCornerRadiusBottomStart="14dp"
-                app:boxCornerRadiusTopEnd="14dp"
-                app:boxCornerRadiusTopStart="14dp">
+                android:layout_marginBottom="4dp"
+                android:paddingStart="@dimen/form_side"
+                android:paddingEnd="@dimen/form_side"
+                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingVertical="0dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/edit_note_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:importantForAutofill="no"
-                    android:inputType="textCapSentences|textMultiLine"
-                    android:maxLines="8"
-                    android:minHeight="64dp"
-                    android:textSize="18sp" />
-            </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/kind_anything"
+                    style="@style/Widget.Merks.Chip"
+                    android:saveEnabled="false"
+                    android:text="@string/kind_appointment" />
 
-            <TextView
-                android:id="@+id/when_label"
-                style="@style/Merks.SectionLabel"
-                android:text="@string/edit_when" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/kind_note"
+                    style="@style/Widget.Merks.Chip"
+                    android:saveEnabled="false"
+                    android:text="@string/kind_note" />
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/when_card"
-                style="@style/Widget.Material3.CardView.Filled"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLowest"
-                app:cardCornerRadius="20dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/kind_birthday"
+                    style="@style/Widget.Merks.Chip"
+                    android:saveEnabled="false"
+                    android:text="@string/kind_birthday" />
+            </com.google.android.material.chip.ChipGroup>
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:id="@+id/row_date"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:minHeight="76dp"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/edit_date"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
-
-                        <TextView
-                            android:id="@+id/date_value"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceTitleLarge"
-                            android:textColor="?attr/colorPrimary" />
-                    </LinearLayout>
-
-                    <com.google.android.material.divider.MaterialDivider
-                        android:id="@+id/row_born_line"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="16dp"
-                        app:dividerColor="?attr/colorOutlineVariant" />
-
-                    <!-- On a birthday: the year of birth, and how old that makes someone next time. -->
-                    <LinearLayout
-                        android:id="@+id/row_born"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:minHeight="76dp"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/edit_born"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
-
-                        <TextView
-                            android:id="@+id/born_value"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceTitleLarge"
-                            android:textColor="?attr/colorPrimary" />
-
-                        <TextView
-                            android:id="@+id/born_age"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceBodyLarge"
-                            android:textColor="?attr/colorOnSurface" />
-                    </LinearLayout>
-
-                    <com.google.android.material.divider.MaterialDivider
-                        android:id="@+id/row_time_line"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="16dp"
-                        app:dividerColor="?attr/colorOutlineVariant" />
-
-                    <LinearLayout
-                        android:id="@+id/row_time"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:minHeight="76dp"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/edit_time"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
-
-                        <TextView
-                            android:id="@+id/time_value"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceTitleLarge"
-                            android:textColor="?attr/colorPrimary" />
-                    </LinearLayout>
-
-                    <com.google.android.material.divider.MaterialDivider
-                        android:id="@+id/row_end_line"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="16dp"
-                        app:dividerColor="?attr/colorOutlineVariant" />
-
-                    <!-- When it ends: a time, or for whole days the last one. -->
-                    <LinearLayout
-                        android:id="@+id/row_end"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:minHeight="76dp"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:id="@+id/end_label"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/edit_end"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
-
-                        <TextView
-                            android:id="@+id/end_value"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceTitleLarge"
-                            android:textColor="?attr/colorPrimary" />
-                    </LinearLayout>
-
-                    <com.google.android.material.divider.MaterialDivider
-                        android:id="@+id/row_repeat_line"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="16dp"
-                        app:dividerColor="?attr/colorOutlineVariant" />
-
-                    <!-- How often it comes back: never, every year (a birthday), every week ... -->
-                    <LinearLayout
-                        android:id="@+id/row_repeat"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:minHeight="76dp"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/edit_repeat"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
-
-                        <TextView
-                            android:id="@+id/repeat_value"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceTitleLarge"
-                            android:textColor="?attr/colorPrimary" />
-                    </LinearLayout>
-
-                    <com.google.android.material.divider.MaterialDivider
-                        android:id="@+id/row_remind_line"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="16dp"
-                        app:dividerColor="?attr/colorOutlineVariant" />
-
-                    <!-- When it reminds: as the settings say, or at times of its own. -->
-                    <LinearLayout
-                        android:id="@+id/row_remind"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:minHeight="76dp"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:id="@+id/remind_label"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/edit_remind"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
-
-                        <TextView
-                            android:id="@+id/remind_value"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textColor="?attr/colorPrimary" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <Button
-                android:id="@+id/remove_time"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:minHeight="52dp"
-                android:text="@string/edit_remove_time"
-                android:visibility="gone" />
-
-            <!-- Another appointment at the same time, seen before saving. -->
-            <TextView
-                android:id="@+id/edit_overlap"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="8dp"
-                android:drawablePadding="6dp"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorError"
-                android:visibility="gone"
-                app:drawableStartCompat="@drawable/ic_warning"
-                app:drawableTint="?attr/colorError" />
-
-            <!-- A series keeps its rhythm, or a note learns what a date does to it. -->
+            <!-- Several entries in one text as they will be saved, or the answer to a question. -->
             <TextView
                 android:id="@+id/edit_note"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="8dp"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurfaceVariant"
+                android:layout_marginStart="@dimen/form_side"
+                android:layout_marginTop="12dp"
+                android:layout_marginEnd="@dimen/form_side"
+                android:layout_marginBottom="12dp"
+                android:lineSpacingMultiplier="1.15"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnSurface"
                 android:visibility="gone" />
+
+            <!-- When it is. -->
+            <LinearLayout
+                android:id="@+id/when_part"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.divider.MaterialDivider style="@style/Merks.FormRow.Line" />
+
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/row_all_day"
+                    style="@style/Merks.FormRow">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_clock" />
+
+                    <TextView
+                        style="@style/Merks.FormRow.Text"
+                        android:text="@string/widget_all_day" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/all_day"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="16dp"
+                        android:contentDescription="@string/widget_all_day"
+                        android:saveEnabled="false" />
+                </de.silvertax.merks.IconRow>
+
+                <!-- Its day on the left, its time on the right, each to be tapped; below each other where they do not fit. -->
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/row_start"
+                    style="@style/Merks.FormRow.Parts">
+
+                    <ImageView
+                        android:id="@+id/start_icon"
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_clock" />
+
+                    <de.silvertax.merks.PartsRow
+                        android:id="@+id/start_parts"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="4dp">
+
+                        <TextView
+                            android:id="@+id/date_value"
+                            style="@style/Merks.FormRow.Part" />
+
+                        <LinearLayout
+                            android:id="@+id/time_part"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/time_value"
+                                style="@style/Merks.FormRow.Part"
+                                android:paddingStart="8dp"
+                                android:paddingEnd="12dp" />
+
+                            <!-- As wide as the cross beside the end, so the two times stand below each other. -->
+                            <Space
+                                android:id="@+id/time_gap"
+                                android:layout_width="48dp"
+                                android:layout_height="1dp" />
+                        </LinearLayout>
+
+                        <!-- On a birthday: how old it makes someone, when the year of birth is known. -->
+                        <TextView
+                            android:id="@+id/born_age"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginEnd="12dp"
+                            android:layout_marginBottom="4dp"
+                            android:background="@drawable/chip_bg"
+                            android:backgroundTint="?attr/colorPrimaryContainer"
+                            android:paddingStart="12dp"
+                            android:paddingTop="6dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="6dp"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textColor="?attr/colorOnPrimaryContainer" />
+                    </de.silvertax.merks.PartsRow>
+                </de.silvertax.merks.IconRow>
+
+                <!-- When it ends, if that is known: its day, its time, and a cross to take it off. -->
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/row_end"
+                    style="@style/Merks.FormRow.Parts">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:visibility="invisible" />
+
+                    <de.silvertax.merks.PartsRow
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1">
+
+                        <TextView
+                            android:id="@+id/end_day_value"
+                            style="@style/Merks.FormRow.Part" />
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/end_value"
+                                style="@style/Merks.FormRow.Part"
+                                android:paddingStart="8dp"
+                                android:paddingEnd="12dp" />
+
+                            <ImageButton
+                                android:id="@+id/remove_end"
+                                style="@style/Merks.FormRow.Remove"
+                                android:contentDescription="@string/edit_remove_end" />
+                        </LinearLayout>
+                    </de.silvertax.merks.PartsRow>
+                </de.silvertax.merks.IconRow>
+
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/add_end"
+                    style="@style/Merks.FormRow">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:visibility="invisible" />
+
+                    <TextView
+                        style="@style/Merks.FormRow.Text.Add"
+                        android:text="@string/edit_add_end" />
+                </de.silvertax.merks.IconRow>
+
+                <!-- On a birthday: the year of birth. -->
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/row_born"
+                    style="@style/Merks.FormRow">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:visibility="invisible" />
+
+                    <TextView
+                        android:id="@+id/born_value"
+                        style="@style/Merks.FormRow.Text" />
+                </de.silvertax.merks.IconRow>
+
+                <!-- How often it comes back: once, every year, every week ... -->
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/row_repeat"
+                    style="@style/Merks.FormRow">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_repeat" />
+
+                    <TextView
+                        android:id="@+id/repeat_value"
+                        style="@style/Merks.FormRow.Text" />
+                </de.silvertax.merks.IconRow>
+
+                <!-- Another appointment at the same time, or a time that is over, seen before saving. -->
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/row_overlap"
+                    style="@style/Merks.FormRow.Parts"
+                    android:visibility="gone">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_warning"
+                        app:tint="?attr/colorError" />
+
+                    <TextView
+                        android:id="@+id/edit_overlap"
+                        style="@style/Merks.FormRow.Text"
+                        android:textColor="?attr/colorError" />
+                </de.silvertax.merks.IconRow>
+
+                <!-- What a day does to a note, how to write it all at once, where a series goes on. -->
+                <TextView
+                    android:id="@+id/edit_hint"
+                    style="@style/Merks.FormHint"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- When it reminds: one row for each time, and one to add another. -->
+            <LinearLayout
+                android:id="@+id/remind_part"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.divider.MaterialDivider style="@style/Merks.FormRow.Line" />
+
+                <LinearLayout
+                    android:id="@+id/remind_rows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/add_remind"
+                    style="@style/Merks.FormRow">
+
+                    <ImageView
+                        android:id="@+id/add_remind_icon"
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_bell" />
+
+                    <TextView
+                        style="@style/Merks.FormRow.Text.Add"
+                        android:text="@string/edit_add_remind" />
+                </de.silvertax.merks.IconRow>
+            </LinearLayout>
+
+            <!-- What goes with it, e.g. what to bring; not for a note, which is all text already. -->
+            <LinearLayout
+                android:id="@+id/note_part"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.divider.MaterialDivider style="@style/Merks.FormRow.Line" />
+
+                <de.silvertax.merks.IconRow style="@style/Merks.FormRow.Parts">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_note" />
+
+                    <EditText
+                        android:id="@+id/edit_note_text"
+                        style="@style/Merks.FormRow.Text"
+                        android:background="@null"
+                        android:gravity="top|start"
+                        android:hint="@string/edit_add_note"
+                        android:importantForAutofill="no"
+                        android:inputType="textCapSentences|textMultiLine"
+                        android:paddingTop="14dp"
+                        android:paddingBottom="14dp"
+                        android:textColorHint="?attr/colorOnSurfaceVariant"
+                        android:theme="@style/ThemeOverlay.Merks.Typing" />
+                </de.silvertax.merks.IconRow>
+            </LinearLayout>
 
             <!-- A birthday has a form of its own; this leads to the one with time, end and rhythm. -->
-            <Button
-                android:id="@+id/edit_as_appointment"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/appointment_part"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:minHeight="52dp"
-                android:text="@string/edit_as_appointment"
-                android:visibility="gone" />
+                android:orientation="vertical">
+
+                <com.google.android.material.divider.MaterialDivider style="@style/Merks.FormRow.Line" />
+
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/edit_as_appointment"
+                    style="@style/Merks.FormRow">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_event" />
+
+                    <TextView
+                        style="@style/Merks.FormRow.Text.Add"
+                        android:text="@string/edit_as_appointment" />
+                </de.silvertax.merks.IconRow>
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
-
-    <!-- Always in sight, above the keyboard too. -->
-    <de.silvertax.merks.FitButton
-        android:id="@+id/save"
-        style="@style/Widget.Merks.Button.Big"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="12dp"
-        android:text="@string/edit_save" />
 </LinearLayout>

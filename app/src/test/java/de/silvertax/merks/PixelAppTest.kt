@@ -93,7 +93,7 @@ class PixelAppTest(private val dpi: Int, private val print: Float) {
             // The text of a button moves within it, to stand in the middle; that is no place.
             val at = Rect(v.scrollX, v.scrollY, v.scrollX + v.width, v.scrollY + v.height).also { root.offsetDescendantRectToMyCoords(v, it) }
             assertTrue("$where sticks out at the side: $at of ${root.width}", at.left >= 0 && at.right <= root.width)
-            if (v !is Button && v !is OneLine && v.parent !is TitleBar) continue
+            if (v !is Button && v !is OneLine && v.parent !is TitleBar && v.id != R.id.page_title) continue
             for (line in 0 until layout.lineCount - 1) {
                 val end = layout.getLineEnd(line)
                 assertTrue("$where broken", v.text[end - 1].isWhitespace() || v.text[end - 1] == '-')
@@ -149,14 +149,61 @@ class PixelAppTest(private val dpi: Int, private val print: Float) {
             idle()
             assertWhole(title, a.window.decorView)
             if (title == "Glühbirne") continue
-            for (row in listOfNotNull(R.id.row_remind, if (title == "Geburtstag") R.id.row_born else R.id.row_repeat)) {
+            for (row in listOfNotNull(R.id.add_remind, if (title == "Geburtstag") R.id.row_born else R.id.row_repeat)) {
                 a.findViewById<View>(row).performClick()
                 assertWhole("$title, dialog", dialog())
                 ShadowDialog.getLatestDialog().dismiss()
             }
         }
         for (taking in Taking.entries) assertWhole("new, $taking", Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app, taking)).setup().get().also { idle() }.window.decorView)
-        assertWhole("settings", Robolectric.buildActivity(SettingsActivity::class.java).setup().get().also { idle() }.window.decorView)
+        assertWhole("settings", settings().also { idle() }.window.decorView)
+        for (page in SettingsActivity.Page.entries) assertWhole("settings, $page", settings(page).also { idle() }.window.decorView)
+    }
+
+    private fun edit(e: Entry) = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, e.id)).setup().get().also { idle() }
+
+    /** Everything a form can hold: an end, days on end, times of its own, another appointment at that time, an age. */
+    @Test fun theFullFormsFit() {
+        entries()
+        val day = today.plusDays(23)
+        val party = Store.save(app, Parsed(Kind.APPOINTMENT, "Sommerfest", day.atTime(14, 30), day.atTime(17, 0), false), "x", note = "Kuchen mitbringen")
+        val holiday = Store.save(app, Parsed(Kind.APPOINTMENT, "Urlaub", day.atStartOfDay(), day.plusDays(300).atStartOfDay(), true), "x")
+        val birthday = Store.saveBirthdays(app, "Oma Hildegard 30. September 1946").single()
+        for (e in listOf(party, holiday, birthday)) assertWhole("full, ${e.title}", edit(e).window.decorView)
+        assertWhole("own times", edit(party).also { it.setRemind(listOf(14 * 1440, 1440, 60)); it.setDay(today.plusDays(1)); it.setTime(java.time.LocalTime.of(10, 0)); idle() }.window.decorView)
+        val new = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get()
+        for (typed in listOf("Morgen um 10 Uhr Zahnarzt", "Morgen um 10 Zahnarzt und um 14 Uhr Friseur", "Was steht morgen an?")) {
+            new.findViewById<android.widget.EditText>(R.id.edit_text).setText(typed)
+            idle()
+            assertWhole(typed, new.window.decorView)
+        }
+    }
+
+    /** Each symbol stands beside the first line of its row, and the two times below each other, at the end of theirs. */
+    @Test fun theRowsOfTheFormLineUp() {
+        entries()
+        val day = today.plusDays(23)
+        val e = Store.save(app, Parsed(Kind.APPOINTMENT, "Sommerfest", day.atTime(14, 30), day.atTime(17, 0), false), "x", note = "Kuchen mitbringen und an die Getränke für die Kinder denken")
+        val oma = Store.saveBirthdays(app, "Oma Hildegard 30. September").single()
+        for (a in listOf(edit(e), edit(oma))) {
+            val form = a.findViewById<ViewGroup>(R.id.form)
+            var seen = 0
+            for (row in views(form).filterIsInstance<IconRow>().filter { it.isShown }) {
+                val icon = row.getChildAt(0)
+                if (icon.visibility != View.VISIBLE) continue
+                val words = views(row).filterIsInstance<TextView>().first { it.isShown }
+                val line = words.totalPaddingTop + (words.layout.getLineTop(0) + words.layout.getLineBottom(0)) / 2
+                val at = Rect(0, line, 0, line).also { row.offsetDescendantRectToMyCoords(words, it) }
+                assertEquals("$dpi dpi, print $print: symbol beside „${words.text}“", at.top.toFloat(), icon.top + icon.height / 2f, 1.5f)
+                seen++
+            }
+            assertTrue("$seen symbols", seen >= 4)
+        }
+        val a = edit(e)
+        val form = a.findViewById<ViewGroup>(R.id.form)
+        fun end(id: Int): Int = a.findViewById<View>(id).let { v -> Rect(0, 0, v.width, v.height).also { form.offsetDescendantRectToMyCoords(v, it) }.right }
+        assertEquals(end(R.id.time_value), end(R.id.end_value))
+        assertTrue(end(R.id.remove_end) <= form.width)
     }
 
     @Test fun theDetailsFit() {

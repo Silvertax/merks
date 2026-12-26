@@ -333,13 +333,13 @@ class AtAGlanceTest {
         val edit = writing()
         val warning = edit.findViewById<TextView>(R.id.edit_overlap)
         edit.type("Morgen um 10:30 Friseur")
-        assertEquals(View.VISIBLE, warning.visibility)
+        assertTrue(warning.isShown)
         assertEquals("Gleichzeitig: „Zahnarzt“ um 10:00\u00A0Uhr", warning.text.toString())
         edit.type("Morgen um 12 Friseur")
-        assertEquals(View.GONE, warning.visibility)
+        assertFalse(warning.isShown)
         // A reminder at that time is no double booking.
         edit.type("Morgen um 10 an die Tabletten erinnern")
-        assertEquals(View.GONE, warning.visibility)
+        assertFalse(warning.isShown)
     }
 
     /** Moved onto another appointment by hand: the warning shows before saving; the entry itself never counts. */
@@ -349,11 +349,11 @@ class AtAGlanceTest {
         val hair = appointment("Friseur", day.atTime(15, 0))
         val edit = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, hair.id)).setup().get()
         val warning = edit.findViewById<TextView>(R.id.edit_overlap)
-        assertEquals(View.GONE, warning.visibility)
+        assertFalse(warning.isShown)
         edit.setTime(LocalTime.of(10, 15))
         assertEquals("Gleichzeitig: „Zahnarzt“ um 10:00\u00A0Uhr", warning.text.toString())
         edit.setTime(LocalTime.of(15, 0))
-        assertEquals(View.GONE, warning.visibility)
+        assertFalse(warning.isShown)
     }
 
     // ---------- What was understood ----------
@@ -396,7 +396,7 @@ class AtAGlanceTest {
         button.performClick()
         assertEquals("Tag und Uhrzeit aus dem Text lesen", button.text.toString())
         assertEquals(emptyList<String>(), edit.marked())
-        assertEquals("Kein Tag", edit.findViewById<TextView>(R.id.date_value).text.toString())
+        assertEquals("Tag hinzufügen", edit.findViewById<TextView>(R.id.date_value).text.toString())
         assertNull(edit.recognized)
 
         // And back: read again.
@@ -498,7 +498,7 @@ class AtAGlanceTest {
     }
 
     @Test fun theSettingsOfferTheTile() {
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.WIDGETS)
         val row = settings.findViewById<ViewGroup>(R.id.row_tile)
         assertEquals(View.VISIBLE, row.visibility)
         assertTrue(row.isClickable)

@@ -583,7 +583,7 @@ class AppSmokeTest {
      * up to 20 seconds; the text above it says what is set.
      */
     @Test fun pauseLengthInTheSettings() {
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.SPEAKING)
         val value = settings.findViewById<TextView>(R.id.pause_value)
         val slider = settings.findViewById<com.google.android.material.slider.Slider>(R.id.pause_slider)
         assertEquals("3 Sekunden", value.text.toString())
@@ -615,7 +615,7 @@ class AppSmokeTest {
         assertEquals(20_000L, Prefs.speechPause(app))
 
         // Opened again: where it was left.
-        val again = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val again = settings(SettingsActivity.Page.SPEAKING)
         assertEquals(20f, again.findViewById<com.google.android.material.slider.Slider>(R.id.pause_slider).value)
         assertEquals("20 Sekunden", again.findViewById<TextView>(R.id.pause_value).text.toString())
     }
@@ -731,7 +731,7 @@ class AppSmokeTest {
         val later = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertEquals(View.GONE, later.findViewById<View>(R.id.add_widget).visibility)
 
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.WIDGETS)
         settings.findViewById<View>(R.id.row_widgets).performClick()
         val chooser = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         assertEquals(6, chooser.findViewById<android.view.ViewGroup>(R.id.widget_choices)!!.childCount)
@@ -739,7 +739,7 @@ class AppSmokeTest {
 
     /** Appointments from the screen: every way there is, whether it is set up, and where to set it up. */
     @Test fun settingsShowTheWaysToReadTheScreen() {
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.WIDGETS)
         fun hint() = settings.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString()
         assertEquals("Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.", hint())
 
@@ -776,7 +776,7 @@ class AppSmokeTest {
             android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
             "com.example.other/.Service:de.silvertax.merks/de.silvertax.merks.ScreenAccess",
         )
-        Robolectric.buildActivity(SettingsActivity::class.java).setup().get().let { again ->
+        settings(SettingsActivity.Page.WIDGETS).let { again ->
             assertEquals(
                 "Eingerichtet: Ein-Taste, Lautstärketasten. Ein Bildschirmfoto teilen geht auch.",
                 again.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString(),
@@ -1031,7 +1031,7 @@ class AppSmokeTest {
     }
 
     @Test fun settingsCheckTheModelWhenTheFieldIsLeft() {
-        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java, SettingsActivity.intent(app, SettingsActivity.Page.AI)).setup()
         val activity = controller.get()
         idleMain()
         val model = activity.findViewById<EditText>(R.id.model)
@@ -1279,7 +1279,6 @@ class AppSmokeTest {
 
     private fun writing(): EditActivity = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app)).setup().get()
     private fun EditActivity.type(text: String) = findViewById<EditText>(R.id.edit_text).setText(text)
-    private fun EditActivity.helper() = findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.edit_text_box).helperText?.toString()
 
     /**
      * Written as one would say it: the day and time show in their rows while typing, the title is saved
@@ -1287,19 +1286,19 @@ class AppSmokeTest {
      */
     @Test fun aWrittenAppointmentIsReadLikeSpeech() {
         val edit = writing()
-        assertEquals("Selbst schreiben", edit.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar).title.toString())
+        assertEquals("Selbst schreiben", edit.title.toString())
         // Without a day it would be a note: said below the rows, and no extra note field.
-        assertEquals(View.GONE, edit.findViewById<View>(R.id.edit_note_box).visibility)
-        assertTrue(edit.findViewById<TextView>(R.id.edit_note).text.startsWith("Ohne Tag wird es eine Notiz"))
+        assertEquals(View.GONE, edit.findViewById<View>(R.id.note_part).visibility)
+        assertTrue(edit.findViewById<TextView>(R.id.edit_hint).text.endsWith("Ohne Tag wird es eine Notiz."))
 
         edit.type("Morgen um 10 Zahnarzt")
         val tomorrow = LocalDate.now().plusDays(1)
         assertEquals(tomorrow, edit.day)
         assertEquals(LocalTime.of(10, 0), edit.time)
-        assertEquals(Format.fullDate(app, tomorrow), edit.findViewById<TextView>(R.id.date_value).text.toString())
-        assertEquals("Wird gespeichert als „Zahnarzt“", edit.helper())
-        assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.edit_note_box).visibility)
-        assertEquals(View.GONE, edit.findViewById<View>(R.id.edit_note).visibility)
+        assertEquals(Format.mediumDate(app, tomorrow), edit.findViewById<TextView>(R.id.date_value).text.toString())
+        assertEquals("Wird gespeichert als „Zahnarzt“", edit.below())
+        assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.note_part).visibility)
+        assertEquals(View.GONE, edit.findViewById<View>(R.id.edit_hint).visibility)
         edit.findViewById<EditText>(R.id.edit_note_text).setText("Versichertenkarte mitnehmen")
         edit.findViewById<View>(R.id.save).performClick()
         assertTrue(edit.isFinishing)
@@ -1328,13 +1327,13 @@ class AppSmokeTest {
     @Test fun writtenWithoutADayIsANote() {
         val edit = writing()
         edit.findViewById<View>(R.id.save).performClick()
-        assertEquals("Bitte einen Text eingeben.", edit.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.edit_text_box).error.toString())
+        assertEquals("Bitte einen Text eingeben.", edit.below())
         assertFalse(edit.isFinishing)
         assertNull(ShadowDialog.getLatestDialog())
 
         edit.type("Milch und Brot kaufen")
         assertNull(edit.day)
-        assertNull(edit.helper())
+        assertNull(edit.below())
         edit.findViewById<View>(R.id.save).performClick()
         assertTrue(edit.isFinishing)
         val saved = Db(app).all().single()
@@ -1357,7 +1356,7 @@ class AppSmokeTest {
         edit.type("Freitag Friseur")
         assertEquals(day, edit.day)
         assertEquals(LocalTime.of(15, 30), edit.time)
-        assertEquals("Wird gespeichert als „Friseur“", edit.helper())
+        assertEquals("Wird gespeichert als „Friseur“", edit.below())
         edit.findViewById<View>(R.id.save).performClick()
         val saved = Db(app).all().single()
         assertEquals(Kind.APPOINTMENT, saved.kind)
@@ -1380,8 +1379,8 @@ class AppSmokeTest {
     @Test fun writtenRemindersAndSeries() {
         val reminder = writing()
         reminder.type("In 2 Stunden Tabletten nehmen")
-        // A reminder rings at a time: the time cannot be taken away.
-        assertEquals(View.GONE, reminder.findViewById<View>(R.id.remove_time).visibility)
+        // A reminder rings at a time: it cannot be for the whole day.
+        assertEquals(View.GONE, reminder.findViewById<View>(R.id.row_all_day).visibility)
         reminder.findViewById<View>(R.id.save).performClick()
         val pills = Db(app).all().single()
         assertEquals(Kind.REMINDER, pills.kind)
@@ -1698,7 +1697,7 @@ class AppSmokeTest {
         assertEquals(View.GONE, main.findViewById<View>(R.id.mascot).visibility)
         assertEquals(View.VISIBLE, main.findViewById<View>(R.id.empty_logo).visibility)
 
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.LOOK)
         assertEquals("Keins", settings.findViewById<TextView>(R.id.mascot_value).text.toString())
         settings.findViewById<View>(R.id.row_mascot).performClick()
         val list = (ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).listView
@@ -1752,7 +1751,7 @@ class AppSmokeTest {
         assertFalse(mascotShown(row))
 
         // The settings: the switch only with a mascot, on by default.
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.LOOK)
         assertEquals(View.GONE, settings.findViewById<View>(R.id.row_mascot_widget).visibility)
         settings.findViewById<View>(R.id.row_mascot).performClick()
         val list = (ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).listView
@@ -1814,7 +1813,7 @@ class AppSmokeTest {
 
     /** The mixed mode in the settings: all colours ticked at first; with one left, that one is the colour. */
     @Test fun mixedColoursAreChosenInTheSettings() {
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.LOOK)
         settings.findViewById<View>(R.id.row_accent).performClick()
         val single = (ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).listView
         assertEquals(7, single.adapter.count)
@@ -1940,8 +1939,11 @@ class AppSmokeTest {
         val screen = editScreen(e).get()
         val text = screen.findViewById<TextView>(R.id.edit_text)
         assertEquals("Zahnarzt bei Neubert", text.text.toString())
-        assertEquals(Format.fullDate(app, start.toLocalDate()), screen.findViewById<TextView>(R.id.date_value).text.toString())
-        assertEquals("14:30 Uhr", screen.findViewById<TextView>(R.id.time_value).text.toString())
+        assertEquals(Format.mediumDate(app, start.toLocalDate()), screen.findViewById<TextView>(R.id.date_value).text.toString())
+        assertEquals("14:30", screen.findViewById<TextView>(R.id.time_value).text.toString())
+        // Read out, they say what they are, and the whole of it.
+        assertEquals("Tag: " + Format.fullDate(app, start.toLocalDate()), screen.findViewById<View>(R.id.date_value).contentDescription.toString())
+        assertEquals("Uhrzeit: 14:30 Uhr", screen.findViewById<View>(R.id.time_value).contentDescription.toString())
 
         text.text = "Zahnarzt bei Neupert"
         screen.findViewById<View>(R.id.save).performClick()
@@ -1965,18 +1967,19 @@ class AppSmokeTest {
         val screen = editScreen(e).get()
 
         // The rows open the pickers.
-        screen.findViewById<View>(R.id.row_date).performClick()
+        screen.findViewById<View>(R.id.date_value).performClick()
         idleMain()
         assertNotNull(screen.supportFragmentManager.findFragmentByTag("day"))
-        screen.findViewById<View>(R.id.row_time).performClick()
+        screen.findViewById<View>(R.id.time_value).performClick()
         idleMain()
         assertNotNull(screen.supportFragmentManager.findFragmentByTag("time"))
 
         val day = LocalDate.now().plusDays(10)
         screen.setDay(day)
         screen.setTime(LocalTime.of(9, 15))
-        assertEquals(Format.fullDate(app, day), screen.findViewById<TextView>(R.id.date_value).text.toString())
-        assertEquals("09:15 Uhr", screen.findViewById<TextView>(R.id.time_value).text.toString())
+        assertEquals(Format.mediumDate(app, day), screen.findViewById<TextView>(R.id.date_value).text.toString())
+        assertEquals("09:15", screen.findViewById<TextView>(R.id.time_value).text.toString())
+        assertEquals("11:15", screen.findViewById<TextView>(R.id.end_value).text.toString())
         screen.findViewById<View>(R.id.save).performClick()
 
         val saved = Db(app).get(e.id)!!
@@ -1985,11 +1988,13 @@ class AppSmokeTest {
         assertEquals(millis(day.atTime(11, 15)), saved.end)
         assertFalse(saved.allDay)
 
-        // "Remove the time" makes it a whole day.
+        // The switch makes it a whole day.
         val again = editScreen(saved).get()
-        assertEquals(View.VISIBLE, again.findViewById<View>(R.id.remove_time).visibility)
-        again.findViewById<View>(R.id.remove_time).performClick()
-        assertEquals("Ohne Uhrzeit (ganztägig)", again.findViewById<TextView>(R.id.time_value).text.toString())
+        val allDay = again.findViewById<android.widget.CompoundButton>(R.id.all_day)
+        assertFalse(allDay.isChecked)
+        again.findViewById<View>(R.id.row_all_day).performClick()
+        assertTrue(allDay.isChecked)
+        assertFalse(again.findViewById<View>(R.id.time_value).isShown)
         again.findViewById<View>(R.id.save).performClick()
         val wholeDay = Db(app).get(e.id)!!
         assertTrue(wholeDay.allDay)
@@ -2002,9 +2007,9 @@ class AppSmokeTest {
         fakeCalendar()
         val note = Store.save(app, Parsed(Kind.NOTE, "Friseur", null, null, false), "Friseur")
         val screen = editScreen(note).get()
-        assertEquals("Kein Tag", screen.findViewById<TextView>(R.id.date_value).text.toString())
-        assertFalse(screen.findViewById<View>(R.id.row_time).isEnabled)
-        assertEquals("Mit einem Tag wird aus der Notiz ein Termin.", screen.findViewById<TextView>(R.id.edit_note).text.toString())
+        assertEquals("Tag hinzufügen", screen.findViewById<TextView>(R.id.date_value).text.toString())
+        assertFalse(screen.findViewById<View>(R.id.row_all_day).isShown)
+        assertEquals("Mit einem Tag wird aus der Notiz ein Termin.", screen.findViewById<TextView>(R.id.edit_hint).text.toString())
         screen.findViewById<TextView>(R.id.edit_text).text = "Friseur Schmidt"
         screen.findViewById<View>(R.id.save).performClick()
         assertEquals(Kind.NOTE, Db(app).get(note.id)!!.kind)
@@ -2013,7 +2018,7 @@ class AppSmokeTest {
         val day = LocalDate.now().plusDays(4)
         val again = editScreen(note).get()
         again.setDay(day)
-        assertTrue(again.findViewById<View>(R.id.row_time).isEnabled)
+        assertTrue(again.findViewById<View>(R.id.row_all_day).isShown)
         again.setTime(LocalTime.of(16, 0))
         again.findViewById<View>(R.id.save).performClick()
         val saved = Db(app).get(note.id)!!
@@ -2027,11 +2032,15 @@ class AppSmokeTest {
         val at = LocalDate.now().plusDays(2).atTime(8, 0)
         val reminder = Store.save(app, Parsed(Kind.REMINDER, "Tabletten", at, null, false, Repeat(RepeatUnit.DAY, 1)), "Tabletten")
         val screen = editScreen(reminder).get()
-        assertEquals(View.GONE, screen.findViewById<View>(R.id.remove_time).visibility)
+        assertEquals(View.GONE, screen.findViewById<View>(R.id.row_all_day).visibility)
         assertEquals("Täglich", screen.findViewById<TextView>(R.id.repeat_value).text.toString())
-        assertTrue(screen.findViewById<TextView>(R.id.edit_note).text.toString().startsWith("Der gewählte Tag ist das nächste Mal"))
+        // What another day does to a series is said once one was chosen.
+        assertFalse(screen.findViewById<View>(R.id.edit_hint).isShown)
+        screen.setDay(at.toLocalDate())
+        assertTrue(screen.findViewById<View>(R.id.edit_hint).isShown)
+        assertTrue(screen.findViewById<TextView>(R.id.edit_hint).text.toString().startsWith("Der gewählte Tag ist das nächste Mal"))
         screen.setTime(null)
-        assertEquals("08:00 Uhr", screen.findViewById<TextView>(R.id.time_value).text.toString())
+        assertEquals("08:00", screen.findViewById<TextView>(R.id.time_value).text.toString())
 
         screen.findViewById<TextView>(R.id.edit_text).text = "   "
         screen.findViewById<View>(R.id.save).performClick()
@@ -2054,11 +2063,11 @@ class AppSmokeTest {
         val yoga = writing()
         yoga.type("Yoga")
         // Without a day there is nothing to repeat.
-        assertFalse(yoga.findViewById<View>(R.id.row_repeat).isEnabled)
-        assertEquals("Nie", yoga.findViewById<TextView>(R.id.repeat_value).text.toString())
+        assertFalse(yoga.findViewById<View>(R.id.row_repeat).isShown)
         yoga.setDay(day)
         yoga.setTime(LocalTime.of(18, 0))
-        assertTrue(yoga.findViewById<View>(R.id.row_repeat).isEnabled)
+        assertTrue(yoga.findViewById<View>(R.id.row_repeat).isShown)
+        assertEquals("Einmalig", yoga.findViewById<TextView>(R.id.repeat_value).text.toString())
         yoga.findViewById<View>(R.id.row_repeat).performClick()
         val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         val names = (0 until dialog.listView.adapter.count).map { dialog.listView.adapter.getItem(it).toString() }
@@ -2084,7 +2093,7 @@ class AppSmokeTest {
         // A rhythm that is not one of the usual ones can still be chosen again.
         assertEquals(listOf(null, Repeat(RepeatUnit.DAY, 3)), screen.repeatChoices().take(2))
         screen.setRepeat(null)
-        assertEquals("Nie", screen.findViewById<TextView>(R.id.repeat_value).text.toString())
+        assertEquals("Einmalig", screen.findViewById<TextView>(R.id.repeat_value).text.toString())
         screen.findViewById<View>(R.id.save).performClick()
         val single = Db(app).get(pills.id)!!
         assertEquals(null, single.repeat)
@@ -2283,7 +2292,7 @@ class AppSmokeTest {
         val day = LocalDate.now().plusDays(1)
         val e = Store.save(app, Parsed(Kind.APPOINTMENT, "Arzt", day.atTime(10, 0), null, false), "Arzt")
         val edit = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, e.id)).setup().get()
-        assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.edit_note_box).visibility)
+        assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.note_part).visibility)
         edit.findViewById<TextView>(R.id.edit_note_text).text = "Versichertenkarte"
         edit.findViewById<View>(R.id.save).performClick()
         assertEquals("Versichertenkarte", Db(app).get(e.id)!!.note)
@@ -2291,7 +2300,7 @@ class AppSmokeTest {
 
         val memo = Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
         val memoEdit = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, memo.id)).setup().get()
-        assertEquals(View.GONE, memoEdit.findViewById<View>(R.id.edit_note_box).visibility)
+        assertEquals(View.GONE, memoEdit.findViewById<View>(R.id.note_part).visibility)
     }
 
     /** When a reminder rings, its note is what shows first, e.g. what to bring. */
@@ -2383,7 +2392,7 @@ class AppSmokeTest {
         Prefs.setFoundUpdate(app, null)
         var asked = 0
         Updater.source = { asked++; answer }
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.UPDATES)
         val state = settings.findViewById<TextView>(R.id.update_state)
         // Nothing is asked until the button is tapped.
         idleMain()
@@ -2470,7 +2479,7 @@ class AppSmokeTest {
         shadowOf(app.packageManager).setCanRequestPackageInstalls(false)
         downloadGives()
         Updater.source = { newer }
-        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java, SettingsActivity.intent(app, SettingsActivity.Page.UPDATES)).setup()
         val settings = controller.get()
         settings.findViewById<View>(R.id.check_updates).performClick()
         val get = settings.findViewById<TextView>(R.id.update_get)
@@ -2505,7 +2514,7 @@ class AppSmokeTest {
         updateFile.writeText("apk")
         Prefs.setPendingUpdate(app, "v9.0.0")
         shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
-        Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        Robolectric.buildActivity(SettingsActivity::class.java, SettingsActivity.intent(app, SettingsActivity.Page.UPDATES)).setup()
         installerOpened(shadowOf(app).nextStartedActivity)
     }
 
@@ -2516,7 +2525,7 @@ class AppSmokeTest {
         updateFile.parentFile!!.mkdirs()
         updateFile.writeText("apk")
         Prefs.setPendingUpdate(app, "v9.0.0")
-        Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        Robolectric.buildActivity(SettingsActivity::class.java, SettingsActivity.intent(app, SettingsActivity.Page.UPDATES)).setup()
         assertNull(shadowOf(app).nextStartedActivity)
         assertNull(Prefs.pendingUpdate(app))
     }
@@ -2590,8 +2599,10 @@ class AppSmokeTest {
         main.findViewById<View>(R.id.update_now).performClick()
         val opened = shadowOf(app).nextStartedActivity
         assertEquals(SettingsActivity::class.java.name, opened.component?.className)
-        // The settings offer it too, without asking again.
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        // The settings offer it too, without asking again; their first page says so already.
+        val about = settings().findViewById<View>(R.id.settings_root).findViewWithTag<View>(SettingsActivity.Page.UPDATES).findViewById<TextView>(R.id.page_about)
+        assertEquals("Version 9.0.0 ist da.", about.text.toString())
+        val settings = settings(SettingsActivity.Page.UPDATES)
         assertEquals("Version 9.0.0 ist verfügbar.", settings.findViewById<TextView>(R.id.update_state).text.toString())
         assertEquals(View.VISIBLE, settings.findViewById<View>(R.id.update_get).visibility)
         assertEquals(1, asked)
@@ -2631,7 +2642,7 @@ class AppSmokeTest {
         assertEquals(0, asked)
         assertEquals(View.GONE, main.findViewById<View>(R.id.update_banner).visibility)
         // The switch in the settings.
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.UPDATES)
         val switch = settings.findViewById<android.widget.CompoundButton>(R.id.auto_updates)
         assertFalse(switch.isChecked)
         settings.findViewById<View>(R.id.row_auto_updates).performClick()
@@ -2648,7 +2659,7 @@ class AppSmokeTest {
     /** The screen then rebuilds itself, which the simulation cannot follow, so this stops at the switch. */
     @Test fun oledSwitchInTheDarkSettings() {
         RuntimeEnvironment.setQualifiers("+night")
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.LOOK)
         assertTrue(settings.findViewById<View>(R.id.row_oled).isEnabled)
         settings.findViewById<View>(R.id.row_oled).performClick()
         assertTrue(Prefs.oled(app))
@@ -2657,14 +2668,14 @@ class AppSmokeTest {
     }
 
     @Test fun oledSwitchRestsInTheLightDesign() {
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.LOOK)
         assertFalse(settings.findViewById<View>(R.id.row_oled).isEnabled)
         assertFalse(settings.findViewById<View>(R.id.oled).isEnabled)
     }
 
     /** The screen then redraws itself in the new design, which the simulation cannot follow. */
     @Test fun designCanBeChosenInTheSettings() {
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.LOOK)
         assertEquals("Automatisch (wie das Handy)", settings.findViewById<TextView>(R.id.theme_value).text.toString())
         settings.findViewById<View>(R.id.row_theme).performClick()
         val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog

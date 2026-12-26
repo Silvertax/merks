@@ -94,8 +94,7 @@ class ScreenshotRender {
 
     @Test fun settingsTopDark() {
         night(true)
-        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        shotActivity(activity, "7b_settings_top_dark")
+        shotActivity(settings(), "7b_settings_top_dark")
     }
 
     /** [hour]:[minute] today, or tomorrow when that is less than half an hour away: times a person would pick. */
@@ -180,7 +179,7 @@ class ScreenshotRender {
 
     @Test fun settingsRose() {
         Prefs.setAccent(app, Appearance.ROSE)
-        settings(false, "20_settings_rose")
+        settings(false, null, "20_settings_rose")
     }
 
     @Test fun mainOled() {
@@ -245,34 +244,28 @@ class ScreenshotRender {
 
     @Test fun mascotSettings() {
         Prefs.setMascot(app, Mascot.HEDGEHOG)
-        settings(false, "21_mascot_settings")
+        settings(false, SettingsActivity.Page.LOOK, "21_mascot_settings")
     }
 
     @Test fun listeningLight() = listening(false, "4_listening_light")
     @Test fun listeningDark() = listening(true, "5_listening_dark")
 
-    private fun settings(nightMode: Boolean, name: String) {
+    private fun settings(nightMode: Boolean, page: SettingsActivity.Page?, name: String) {
         night(nightMode)
         Prefs.setApiKey(app, "sk-ant-api03-••••••••")
         Prefs.setAiStatus(app, true, null)
-        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        idle(400)
-        // The whole page, not only what fits on the screen.
-        val toolbar = activity.findViewById<View>(R.id.toolbar)
-        val content = activity.findViewById<View>(R.id.settings_root)
-        val bmp = Bitmap.createBitmap(content.width, toolbar.height + content.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val typed = activity.theme.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
-        canvas.drawColor(typed.getColor(0, Color.WHITE))
-        typed.recycle()
-        toolbar.draw(canvas)
-        canvas.translate(0f, toolbar.height.toFloat())
-        content.draw(canvas)
-        save(bmp, name)
+        shotActivity(settings(page), name)
     }
 
-    @Test fun settingsLight() = settings(false, "6_settings_light")
-    @Test fun settingsDark() = settings(true, "7_settings_dark")
+    @Test fun settingsLight() {
+        settings(false, null, "6_settings_light")
+        for (page in SettingsActivity.Page.entries) settings(false, page, "6_settings_light_${page.name.lowercase()}")
+    }
+
+    @Test fun settingsDark() {
+        settings(true, null, "7_settings_dark")
+        for (page in SettingsActivity.Page.entries) settings(true, page, "7_settings_dark_${page.name.lowercase()}")
+    }
 
     @Test fun widgets() {
         val density = app.resources.displayMetrics.density
@@ -495,20 +488,8 @@ class ScreenshotRender {
 
     @Test fun storeHome() = homeScreen("store_home", storeLaundry())
 
-    /** The settings from "Speaking" on: the pause, Merks as the calendar, and the reminders. */
-    @Test fun storeSettingsDark() {
-        night(true)
-        Prefs.setApiKey(app, "sk-ant-api03-••••••••")
-        Prefs.setAiStatus(app, true, null)
-        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        idle(400)
-        val root = activity.findViewById<android.view.ViewGroup>(R.id.settings_root)
-        var card = activity.findViewById<View>(R.id.row_pause)
-        while (card.parent !== root) card = card.parent as View
-        val label = root.getChildAt(root.indexOfChild(card) - 1)
-        (root.parent as android.widget.ScrollView).scrollTo(0, label.top - (8 * app.resources.displayMetrics.density).toInt())
-        shotActivity(activity, "store_settings_dark")
-    }
+    /** The first page of the settings: what they are about, with a page behind each. */
+    @Test fun storeSettingsDark() = settings(true, null, "store_settings_dark")
 
     @Test fun storeDetailsLight() = storeDetails(false, "store_details_light")
     @Test fun storeDetailsDark() = storeDetails(true, "store_details_dark")
@@ -785,17 +766,12 @@ class ScreenshotRender {
         drawSheet(drawn, false, "19_widgets_colours")
     }
 
-    /** What makes Merks a calendar of its own: the switch, and when appointments remind. */
+    /** What makes Merks a calendar of its own, and when appointments and birthdays remind. */
     @Test fun calendarSettings() {
-        night(true)
         Prefs.setOwnCalendar(app, true)
         Prefs.setLeads(app, setOf(Lead.DAY, Lead.HOUR))
-        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        idle(400)
-        val card = activity.findViewById<View>(R.id.row_own_calendar).parent as View
-        val scroll = activity.findViewById<View>(R.id.settings_root).parent as android.widget.ScrollView
-        scroll.scrollTo(0, card.top - (52 * app.resources.displayMetrics.density).toInt())
-        shotActivity(activity, "16_calendar_dark")
+        settings(true, SettingsActivity.Page.CALENDAR, "16_calendar_dark")
+        settings(true, SettingsActivity.Page.REMINDERS, "16_reminders_dark")
     }
 
     @Test fun icon() {

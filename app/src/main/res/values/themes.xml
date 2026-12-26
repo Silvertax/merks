@@ -428,6 +428,180 @@
         <item name="iconTint">?attr/colorOnPrimaryContainer</item>
     </style>
 
+    <!--
+        The form for an entry: one row after the other on the plain ground, a symbol in front where something new
+        begins, its words all in one line below each other. Thin lines part what is when, the reminders and the note.
+    -->
+    <style name="Merks.FormRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/form_side</item>
+    </style>
+    <!-- A row whose parts can be tapped each on its own: the day, the time. -->
+    <style name="Merks.FormRow.Parts" parent="Merks.FormRow">
+        <item name="android:background">@null</item>
+    </style>
+    <style name="Merks.FormRow.Icon" parent="">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="tint">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="Merks.FormRow.Text" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <!-- What can still be added: there to be tapped, but quieter than what is entered. -->
+    <style name="Merks.FormRow.Text.Add">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <!-- A day, a time: what the form is about, so in bold; each lights up on its own. -->
+    <style name="Merks.FormRow.Part" parent="Merks.FormRow.Text">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:background">@drawable/part_ripple</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleMedium</item>
+    </style>
+    <!-- A cross at the end of a row, to take off what it says. -->
+    <style name="Merks.FormRow.Remove" parent="">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">13dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:src">@drawable/ic_close</item>
+        <item name="tint">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="Merks.FormRow.Line" parent="Widget.Material3.MaterialDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="dividerColor">?attr/colorOutlineVariant</item>
+    </style>
+    <!-- A few words of help below a row, in line with its words. -->
+    <style name="Merks.FormHint" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">@dimen/form_words</item>
+        <item name="android:layout_marginEnd">20dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <!-- What a new entry is to be: an appointment, a note, a birthday. -->
+    <style name="Widget.Merks.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/TextAppearance.Merks.Chip</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="chipBackgroundColor">@color/chip_ground</item>
+        <item name="chipStrokeColor">@color/chip_line</item>
+        <item name="chipMinHeight">40dp</item>
+        <item name="chipCornerRadius">12dp</item>
+        <item name="chipStartPadding">8dp</item>
+        <item name="chipEndPadding">8dp</item>
+        <item name="checkedIconVisible">false</item>
+    </style>
+    <style name="TextAppearance.Merks.Chip" parent="TextAppearance.Merks.LabelLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Text fields without a box: the cursor and its handles in the app's colour, as in those with one. -->
+    <style name="ThemeOverlay.Merks.Typing" parent="">
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+    </style>
+
+    <!-- What is written on top of the form, large and without a box around it; a note a little smaller. -->
+    <style name="TextAppearance.Merks.FormTitle" parent="TextAppearance.Merks.HeadlineSmall">
+        <item name="android:textSize">26sp</item>
+    </style>
+    <style name="TextAppearance.Merks.FormNote" parent="TextAppearance.Merks.BodyLarge">
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <!-- Settings that belong together: rows in a RowGroup. -->
+    <style name="Merks.SettingGroup" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+    </style>
+
+    <!-- What a page of the settings is about, in plain words on the page itself. -->
+    <style name="Merks.SettingAbout" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- One setting: its words, and a switch or a symbol at the other end. The whole row can be tapped. -->
+    <style name="Merks.Setting" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">68dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingBottom">14dp</item>
+    </style>
+    <style name="Merks.Setting.Words" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="Merks.Setting.Title" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleMedium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="Merks.Setting.Hint" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <!-- What is chosen now. -->
+    <style name="Merks.Setting.Value" parent="Merks.Setting.Hint">
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+    <style name="Merks.Setting.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">12dp</item>
+    </style>
+    <style name="Merks.Setting.Icon" parent="">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="tint">?attr/colorPrimary</item>
+    </style>
+
     <!-- Section label above a group of settings. -->
     <style name="Merks.SectionLabel" parent="">
         <item name="android:layout_width">match_parent</item>

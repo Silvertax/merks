@@ -928,7 +928,10 @@ object Store {
         return Changed(rewrite(ctx, old, target), noteOnly = false, added = r.addNote)
     }
 
-    /** When something ends, as set by hand: at a time (the next day, when that is before the start), or on a last day. */
+    /**
+     * When something ends, as set by hand: for whole days on a [lastDay]; else at a [time], on the day it begins
+     * or, past midnight, the next one, unless [lastDay] says a later one.
+     */
     class Until(val time: LocalTime?, val lastDay: LocalDate?)
 
     /**
@@ -977,13 +980,16 @@ object Store {
         return rewrite(ctx, old, target)
     }
 
+    /** The day on which something ends at [end] that begins on [day] at [at], unless it goes on for days: past midnight the next one. */
+    fun endDay(day: LocalDate, at: LocalTime, end: LocalTime): LocalDate = if (end.isBefore(at)) day.plusDays(1) else day
+
     /** The end on [day] at [at] (null: the whole day) that [until] stands for; null for none. */
-    fun endOf(day: LocalDate, at: LocalTime?, until: Until): LocalDateTime? =
-        if (at == null) {
-            until.lastDay?.takeIf { it.isAfter(day) }?.atStartOfDay()
-        } else {
-            until.time?.takeIf { it != at }?.let { (if (it.isAfter(at)) day else day.plusDays(1)).atTime(it) }
-        }
+    fun endOf(day: LocalDate, at: LocalTime?, until: Until): LocalDateTime? {
+        if (at == null) return until.lastDay?.takeIf { it.isAfter(day) }?.atStartOfDay()
+        val end = until.time ?: return null
+        val usual = endDay(day, at, end)
+        return (until.lastDay?.takeIf { it.isAfter(usual) } ?: usual).atTime(end).takeIf { it.isAfter(day.atTime(at)) }
+    }
 
     /** A spoken note as it is kept: without spaces around it, starting with a capital letter. */
     fun tidyNote(text: String): String = text.trim().replaceFirstChar { it.uppercase() }

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How Merks looks: its language, light or dark, its colour, and the mascot. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <LinearLayout
+            android:id="@+id/row_language"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_language" />
+
+                <TextView
+                    android:id="@+id/language_value"
+                    style="@style/Merks.Setting.Value" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_theme"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_theme" />
+
+                <TextView
+                    android:id="@+id/theme_value"
+                    style="@style/Merks.Setting.Value" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_accent"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_accent" />
+
+                <TextView
+                    android:id="@+id/accent_value"
+                    style="@style/Merks.Setting.Value" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_oled"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_oled" />
+
+                <TextView
+                    style="@style/Merks.Setting.Hint"
+                    android:text="@string/settings_oled_hint" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/oled"
+                style="@style/Merks.Setting.Switch"
+                android:contentDescription="@string/settings_oled" />
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <!-- A little pixel friend in the app, or none. -->
+        <LinearLayout
+            android:id="@+id/row_mascot"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_mascot" />
+
+                <TextView
+                    style="@style/Merks.Setting.Hint"
+                    android:text="@string/settings_mascot_hint" />
+
+                <TextView
+                    android:id="@+id/mascot_value"
+                    style="@style/Merks.Setting.Value" />
+            </LinearLayout>
+
+            <de.silvertax.merks.MascotView
+                android:id="@+id/mascot_preview"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="12dp" />
+        </LinearLayout>
+
+        <!-- With a mascot: also on the widgets' "Speak" button. -->
+        <LinearLayout
+            android:id="@+id/row_mascot_widget"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_mascot_widget" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/mascot_widget"
+                style="@style/Merks.Setting.Switch"
+                android:contentDescription="@string/settings_mascot_widget" />
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+</merge>

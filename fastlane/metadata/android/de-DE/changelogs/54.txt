@@ -1,0 +1,5 @@
+• Einstellungen aufgeräumt: erst nur die Oberbegriffe, ein Tipp öffnet die Seite dazu
+• Neues, übersichtliches Formular für Termine und Geburtstage: Titel groß, darunter Tag, Uhrzeit, Ende, Erinnerungen und Notiz
+• „Ganztägig“ als Schalter, Erinnerungen einzeln mit einem Kreuz entfernen
+• Beim Schreiben zwischen Termin, Notiz und Geburtstag wechseln
+• Termine mit Uhrzeit können auch Tage später enden

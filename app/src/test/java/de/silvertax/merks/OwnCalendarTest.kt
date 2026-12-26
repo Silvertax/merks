@@ -65,7 +65,7 @@ class OwnCalendarTest {
     private val start = LocalDate.now().plusDays(3).atTime(14, 30)
     private fun appointment(title: String, at: LocalDateTime = start) = Store.save(app, Parsed(Kind.APPOINTMENT, title, at, null, false), title)
 
-    private fun settings() = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+    private fun settings(page: SettingsActivity.Page = SettingsActivity.Page.CALENDAR) = de.silvertax.merks.settings(page)
     private fun latestDialog() = ShadowDialog.getLatestDialog() as AlertDialog
     private fun message(d: AlertDialog) = d.findViewById<TextView>(android.R.id.message)!!.text.toString()
 
@@ -176,7 +176,7 @@ class OwnCalendarTest {
     @Test fun reminderTimesCanBeChosen() {
         fakeCalendar()
         appointment("Zahnarzt")
-        val screen = settings()
+        val screen = settings(SettingsActivity.Page.REMINDERS)
         val value = screen.findViewById<TextView>(R.id.leads_value)
         // What the former "evening before" switch did, until something else is chosen.
         assertEquals("Am Vorabend um 18 Uhr, 1 Stunde vorher", value.text.toString())
@@ -208,7 +208,7 @@ class OwnCalendarTest {
 
     @Test fun noReminderAtAll() {
         Prefs.setLeads(app, emptySet())
-        val screen = settings()
+        val screen = settings(SettingsActivity.Page.REMINDERS)
         assertEquals("Keine Erinnerung", screen.findViewById<TextView>(R.id.leads_value).text.toString())
         appointment("Zahnarzt")
         assertNull(alarms.peekNextScheduledAlarm())

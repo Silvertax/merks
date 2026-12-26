@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rows that belong together, on the first page of the settings. -->
+<de.silvertax.merks.RowGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Merks.SettingGroup" />

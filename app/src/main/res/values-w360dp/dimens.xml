@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The usual margins of the form for an entry; the narrower ones are in values. -->
+    <dimen name="form_side">20dp</dimen>
+    <dimen name="form_words">60dp</dimen>
+    <dimen name="form_button">8dp</dimen>
+</resources>

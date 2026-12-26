@@ -9,4 +9,9 @@
     <dimen name="round_icon">64dp</dimen>
     <dimen name="round_icon_padding">16dp</dimen>
     <dimen name="round_icon_top">8dp</dimen>
+    <!-- The form for an entry: from the edge to the symbols and the title, and to the words behind the symbols. -->
+    <dimen name="form_side">16dp</dimen>
+    <dimen name="form_words">56dp</dimen>
+    <!-- A button of words alone has 12 dp around them. -->
+    <dimen name="form_button">4dp</dimen>
 </resources>

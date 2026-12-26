@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.textfield.TextInputLayout
 import de.silvertax.merks.parse.Ahead
 import de.silvertax.merks.parse.Kind
@@ -78,17 +77,17 @@ class BirthYearTest {
         val e = birthday("Ronny")
         assertNull(age(e))
         val a = editing(e)
-        assertEquals("Geburtstag ändern", a.findViewById<MaterialToolbar>(R.id.toolbar).title.toString())
+        assertEquals("Geburtstag ändern", a.title.toString())
         assertEquals(said(day), a.shown(R.id.date_value))
-        assertEquals("Noch nicht eingetragen", a.shown(R.id.born_value))
-        assertEquals("Damit steht immer dabei, wie alt jemand wird.", a.shown(R.id.born_age))
+        assertEquals("Geburtsjahr eintragen", a.shown(R.id.born_value))
+        assertNull(a.shown(R.id.born_age))
 
         a.findViewById<View>(R.id.row_born).performClick()
         dialog().type((day.year - 40).toString())
         assertTrue(dialog().box.helperText.toString(), dialog().box.helperText!!.startsWith("Wird 40 am ${said(day)}"))
         dialog().press(DialogInterface.BUTTON_POSITIVE)
-        assertEquals((day.year - 40).toString(), a.shown(R.id.born_value))
-        assertTrue(a.shown(R.id.born_age)!!.startsWith("Wird 40 am ${said(day)}"))
+        assertEquals("Geburtsjahr ${day.year - 40}", a.shown(R.id.born_value))
+        assertEquals("wird 40", a.shown(R.id.born_age))
         a.save()
 
         val after = saved(e.id)
@@ -124,10 +123,10 @@ class BirthYearTest {
         val e = birthday("Ronny", year = 1985)
         assertEquals("wird ${day.year - 1985}", age(e))
         val a = editing(e)
-        assertEquals("1985", a.shown(R.id.born_value))
+        assertEquals("Geburtsjahr 1985", a.shown(R.id.born_value))
         a.findViewById<View>(R.id.row_born).performClick()
         dialog().press(DialogInterface.BUTTON_NEUTRAL)
-        assertEquals("Noch nicht eingetragen", a.shown(R.id.born_value))
+        assertEquals("Geburtsjahr eintragen", a.shown(R.id.born_value))
         a.save()
         assertNull(age(saved(e.id)))
         assertEquals(day, Store.nextDate(dayOf(saved(e.id))))
@@ -137,7 +136,7 @@ class BirthYearTest {
         val e = birthday("Ronny", year = 1985)
         val a = editing(e)
         a.setDay(day.plusDays(3))
-        assertEquals("1985", a.shown(R.id.born_value))
+        assertEquals("Geburtsjahr 1985", a.shown(R.id.born_value))
         a.save()
         val after = saved(e.id)
         assertEquals(day.plusDays(3).withYear(1985), dayOf(after))
@@ -153,11 +152,11 @@ class BirthYearTest {
         val a = editing(birthday("Ronny"))
         a.setDay(LocalDate.of(1985, 2, 14))
         assertEquals("14. Februar", a.shown(R.id.date_value))
-        assertEquals("1985", a.shown(R.id.born_value))
+        assertEquals("Geburtsjahr 1985", a.shown(R.id.born_value))
         // A day of this year, or of the last months, is only a day.
         val b = editing(birthday("Mia"))
         b.setDay(today.minusDays(20))
-        assertEquals("Noch nicht eingetragen", b.shown(R.id.born_value))
+        assertEquals("Geburtsjahr eintragen", b.shown(R.id.born_value))
         b.save()
         val mia = Db(app).all().single { it.title == "Geburtstag Mia" }
         assertNull(age(mia))
@@ -168,13 +167,13 @@ class BirthYearTest {
     @Test fun theFormFitsABirthday() {
         val e = birthday("Ronny")
         val a = editing(e)
-        for (id in listOf(R.id.row_time, R.id.row_end, R.id.row_repeat, R.id.edit_note)) assertFalse(a.findViewById<View>(id).isShown)
-        for (id in listOf(R.id.row_date, R.id.row_born, R.id.row_remind)) assertTrue(a.findViewById<View>(id).isShown)
+        for (id in listOf(R.id.row_all_day, R.id.time_value, R.id.add_end, R.id.row_repeat, R.id.edit_hint, R.id.kinds)) assertFalse(a.findViewById<View>(id).isShown)
+        for (id in listOf(R.id.date_value, R.id.row_born, R.id.add_remind, R.id.edit_note_text)) assertTrue(a.findViewById<View>(id).isShown)
         a.findViewById<View>(R.id.edit_as_appointment).performClick()
-        for (id in listOf(R.id.row_date, R.id.row_time, R.id.row_end, R.id.row_repeat, R.id.row_remind)) assertTrue(a.findViewById<View>(id).isShown)
+        for (id in listOf(R.id.row_all_day, R.id.date_value, R.id.add_end, R.id.row_repeat, R.id.add_remind)) assertTrue(a.findViewById<View>(id).isShown)
         assertFalse(a.findViewById<View>(R.id.row_born).isShown)
-        assertEquals("Eintrag ändern", a.findViewById<MaterialToolbar>(R.id.toolbar).title.toString())
-        assertEquals(Format.fullDate(app, day), a.shown(R.id.date_value))
+        assertEquals("Eintrag ändern", a.title.toString())
+        assertEquals(Format.mediumDate(app, day), a.shown(R.id.date_value))
         a.setRepeat(null)
         a.save()
         assertNull(saved(e.id).repeat)
@@ -197,7 +196,7 @@ class BirthYearTest {
         val new = Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app, Taking.BIRTHDAY)).setup().get()
         new.findViewById<EditText>(R.id.edit_text).setText("Oma wird 80")
         new.setDay(day)
-        assertEquals((day.year - 80).toString(), new.shown(R.id.born_value))
+        assertEquals("Geburtsjahr ${day.year - 80}", new.shown(R.id.born_value))
         new.save()
         val oma = Db(app).all().single { it.title == "Geburtstag Oma" }
         assertEquals("wird 80", age(oma))
@@ -219,7 +218,7 @@ class BirthYearTest {
         val c = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, e.id)).setup()
         c.get().setBorn(1985)
         c.recreate()
-        assertEquals("1985", c.get().shown(R.id.born_value))
+        assertEquals("Geburtsjahr 1985", c.get().shown(R.id.born_value))
         c.get().onBackPressedDispatcher.onBackPressed()
         idle()
         assertTrue("asked before it is lost", ShadowDialog.getLatestDialog().isShowing)
@@ -387,12 +386,12 @@ class BirthYearTest {
         ).let { it.copy(id = Db(app).insert(it)) }
         val e = old("Geburtstag Oma", day.withYear(1946))
         assertEquals("wird ${day.year - 1946}", age(saved(e.id)))
-        assertEquals("1946", editing(e).shown(R.id.born_value))
+        assertEquals("Geburtsjahr 1946", editing(e).shown(R.id.born_value))
         // Taken over from a calendar the first year says nothing, but it can be entered.
         val copy = old("Mia Muster", day.withYear(1970), Store.CALENDAR_MARK + "Geburtstage")
         assertNull(age(copy))
         val a = editing(copy)
-        assertEquals("Noch nicht eingetragen", a.shown(R.id.born_value))
+        assertEquals("Geburtsjahr eintragen", a.shown(R.id.born_value))
         a.setBorn(2015)
         a.save()
         assertEquals("wird ${day.year - 2015}", age(saved(copy.id)))
@@ -453,13 +452,13 @@ class BirthYearTest {
         Prefs.setBirthdayLeads(app, emptyList())
         assertEquals(day.atTime(9, 0), next(e))
         val a = editing(e)
-        assertTrue(a.findViewById<View>(R.id.row_time).isShown)
-        assertEquals("Wie eingestellt: zur Uhrzeit", a.shown(R.id.remind_value))
+        assertEquals("09:00", a.shown(R.id.time_value))
+        assertEquals(listOf("Zur Uhrzeit"), a.reminders())
     }
 
     @Test fun theSettingsHaveBothApart() {
         val e = birthday("Ronny")
-        val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val s = settings(SettingsActivity.Page.REMINDERS)
         fun value(id: Int) = s.findViewById<TextView>(id).text.toString()
         assertEquals("Am Vorabend um 18 Uhr, 1 Stunde vorher", value(R.id.leads_value))
         assertEquals("Am Vorabend um 18 Uhr, am Tag selbst", value(R.id.birthday_leads_value))
@@ -495,15 +494,22 @@ class BirthYearTest {
     @Test fun oneBirthdayCanRemindDifferently() {
         val e = birthday("Ronny")
         val a = editing(e)
-        assertEquals("Wie eingestellt: am Vorabend um 18 Uhr, am Tag selbst", a.shown(R.id.remind_value))
+        assertEquals(listOf("Am Vorabend um 18 Uhr", "Am Tag selbst um 08:00 Uhr"), a.reminders())
         a.setRemind(listOf(Ahead.WEEK))
-        assertEquals("1 Woche vorher", a.shown(R.id.remind_value))
+        assertEquals(listOf("1 Woche vorher um 08:00 Uhr"), a.reminders())
         a.save()
         assertEquals(listOf(Ahead.WEEK), saved(e.id).remind)
         assertEquals(day.minusDays(7).atTime(8, 0), next(saved(e.id)))
         // A whole day of any other kind has no hours to count back from either.
         val visit = Store.save(app, Parsed(Kind.APPOINTMENT, "Besuch", day.atStartOfDay(), null, true), "x")
-        assertEquals("Wie eingestellt: am Vorabend um 18 Uhr, am Tag selbst", editing(visit).shown(R.id.remind_value))
+        assertEquals(listOf("Am Vorabend um 18 Uhr", "Am Tag selbst um 08:00 Uhr"), editing(visit).reminders())
+        // What is on the birthdays tab reminds as birthdays do, and the form says so: a wedding day, too.
+        Prefs.setBirthdayLeads(app, listOf(Ahead.WEEK))
+        Prefs.setBirthdayTime(app, LocalTime.of(10, 0))
+        val wedding = Store.save(app, Parsed(Kind.APPOINTMENT, "Hochzeitstag", day.atStartOfDay(), null, true, Repeat(RepeatUnit.YEAR, 1)), "x")
+        assertEquals(listOf("1 Woche vorher um 10:00 Uhr"), editing(wedding).reminders())
+        assertEquals(day.minusDays(7).atTime(10, 0), next(wedding))
+        assertEquals(listOf("Am Vorabend um 18 Uhr", "Am Tag selbst um 08:00 Uhr"), editing(visit).reminders())
     }
 
     /** The reminder says when, and how old someone turns. */

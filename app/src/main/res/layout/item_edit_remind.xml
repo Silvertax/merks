@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One time an entry reminds, with a cross to take it off; a tap on it leads to all of them. -->
+<de.silvertax.merks.IconRow xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Merks.FormRow">
+
+    <ImageView
+        android:id="@+id/remind_icon"
+        style="@style/Merks.FormRow.Icon"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_bell" />
+
+    <TextView
+        android:id="@+id/remind_value"
+        style="@style/Merks.FormRow.Text" />
+
+    <!-- What it takes off is said in code, with its name. -->
+    <ImageButton
+        android:id="@+id/remove_remind"
+        style="@style/Merks.FormRow.Remove"
+        tools:ignore="ContentDescription" />
+</de.silvertax.merks.IconRow>

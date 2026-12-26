@@ -12,9 +12,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ListView
 import android.widget.TextView
-import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.tabs.TabLayout
-import com.google.android.material.textfield.TextInputLayout
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.Repeat
@@ -183,24 +181,22 @@ class AddingByTabTest {
         Robolectric.buildActivity(EditActivity::class.java, EditActivity.newIntent(app, taking)).setup().get()
 
     private fun EditActivity.type(text: String) = findViewById<EditText>(R.id.edit_text).setText(text)
-    private fun EditActivity.error() = findViewById<TextInputLayout>(R.id.edit_text_box).error?.toString()
-    private fun EditActivity.title() = findViewById<MaterialToolbar>(R.id.toolbar).title.toString()
 
     @Test fun aBirthdayTypedAmongTheBirthdays() {
         val edit = writing(Taking.BIRTHDAY)
-        assertEquals("Neuer Geburtstag", edit.title())
+        assertEquals("Neuer Geburtstag", edit.title.toString())
         // A day, but no time and no rhythm to choose: every year, the whole day.
-        assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.row_date).visibility)
-        assertEquals(View.GONE, edit.findViewById<View>(R.id.row_time).visibility)
-        assertEquals(View.GONE, edit.findViewById<View>(R.id.row_repeat).visibility)
-        assertTrue(edit.findViewById<TextView>(R.id.edit_note).text.startsWith("Ein Geburtstag braucht seinen Tag"))
+        assertEquals("Tag hinzufügen", edit.findViewById<TextView>(R.id.date_value).text.toString())
+        for (id in listOf(R.id.row_all_day, R.id.time_part, R.id.add_end, R.id.row_repeat)) assertEquals(View.GONE, edit.findViewById<View>(id).visibility)
+        assertTrue(edit.findViewById<TextView>(R.id.edit_hint).text.startsWith("Du kannst den Tag gleich mitschreiben"))
 
         edit.type("Ronny 14. Februar um 15 Uhr")
         // Saved with the word for it.
-        assertEquals("Wird gespeichert als „Geburtstag Ronny“", edit.findViewById<TextInputLayout>(R.id.edit_text_box).helperText.toString())
+        assertEquals("Wird gespeichert als „Geburtstag Ronny“", edit.below())
         assertNull(edit.time)
         assertEquals(14, edit.day!!.dayOfMonth)
-        assertEquals("Kommt jedes Jahr wieder und steht eine Woche vorher bei den Terminen.", edit.findViewById<TextView>(R.id.edit_note).text.toString())
+        assertEquals("14. Februar", edit.findViewById<TextView>(R.id.date_value).text.toString())
+        assertEquals(View.GONE, edit.findViewById<View>(R.id.edit_hint).visibility)
         edit.findViewById<View>(R.id.save).performClick()
         assertTrue(edit.isFinishing)
         val e = Db(app).all().single()
@@ -216,11 +212,11 @@ class AddingByTabTest {
         edit.type("Ronny")
         edit.findViewById<View>(R.id.save).performClick()
         assertFalse(edit.isFinishing)
-        assertEquals("Ein Geburtstag braucht seinen Tag: schreib ihn dazu oder tippe auf „Tag“.", edit.error())
+        assertEquals("Ein Geburtstag braucht seinen Tag: schreib ihn dazu oder tippe auf „Tag hinzufügen“.", edit.below())
         edit.type("14. Februar")
         edit.findViewById<View>(R.id.save).performClick()
         assertFalse(edit.isFinishing)
-        assertEquals("Wessen Geburtstag ist es? Schreib den Namen dazu.", edit.error())
+        assertEquals("Wessen Geburtstag ist es? Schreib den Namen dazu.", edit.below())
         // The day picked by hand: all the words are whose.
         edit.type("Tante Erika")
         edit.setDay(LocalDate.now().plusMonths(2))
@@ -231,10 +227,9 @@ class AddingByTabTest {
 
     @Test fun aNoteTypedAmongTheNotesKeepsItsDay() {
         val edit = writing(Taking.NOTE)
-        assertEquals("Neue Notiz", edit.title())
-        assertEquals(View.GONE, edit.findViewById<View>(R.id.row_date).visibility)
-        assertEquals(View.GONE, edit.findViewById<View>(R.id.row_time).visibility)
-        assertEquals(View.GONE, edit.findViewById<View>(R.id.row_repeat).visibility)
+        assertEquals("Neue Notiz", edit.title.toString())
+        // All of it is text: no day, no reminder, no other note.
+        for (id in listOf(R.id.when_part, R.id.remind_part, R.id.note_part)) assertEquals(View.GONE, edit.findViewById<View>(id).visibility)
         edit.type("Morgen Brot kaufen")
         assertNull(edit.day)
         assertEquals(View.GONE, edit.findViewById<View>(R.id.edit_as_text).visibility)
@@ -252,13 +247,13 @@ class AddingByTabTest {
         val plain = Store.save(app, Parsed(Kind.NOTE, "Milch kaufen", null, null, false), "Milch kaufen")
         fun edit(e: Entry) = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, e.id)).setup().get()
         val withText = edit(receipt)
-        assertEquals(View.VISIBLE, withText.findViewById<View>(R.id.edit_note_box).visibility)
+        assertEquals(View.VISIBLE, withText.findViewById<View>(R.id.note_part).visibility)
         assertEquals("Sendungsnummer RT 1234 5678 9DE", withText.findViewById<EditText>(R.id.edit_note_text).text.toString())
         withText.findViewById<EditText>(R.id.edit_note_text).setText("Sendungsnummer RT 1234 5678 9DE, abgegeben in Dresden")
         withText.findViewById<View>(R.id.save).performClick()
         assertEquals("Sendungsnummer RT 1234 5678 9DE, abgegeben in Dresden", Db(app).get(receipt.id)!!.note)
         // A note that is all text has no second field.
-        assertEquals(View.GONE, edit(plain).findViewById<View>(R.id.edit_note_box).visibility)
+        assertEquals(View.GONE, edit(plain).findViewById<View>(R.id.note_part).visibility)
     }
 
     // An appointment that is someone's day, made a birthday afterwards.

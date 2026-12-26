@@ -180,7 +180,7 @@ class MerksCalendarTest {
     @Test fun theSettingsOfferItWithMerksAsTheCalendar() {
         val phone = phone()
         appointment("Zahnarzt")
-        val screen = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val screen = settings(SettingsActivity.Page.CALENDAR)
         val row = screen.findViewById<View>(R.id.row_show_others)
         // Only together with "Merks als Kalender".
         assertFalse(row.isEnabled)
@@ -214,7 +214,7 @@ class MerksCalendarTest {
         phone.calendars.remove(phone.merks())
         phone.events.clear()
 
-        val screen = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val screen = settings(SettingsActivity.Page.CALENDAR)
         waitFor { !Prefs.showToOthers(app) }
         waitFor { !screen.findViewById<CompoundButton>(R.id.show_others).isChecked }
         assertNull(Db(app).get(dentist.id)!!.calendarEventId)

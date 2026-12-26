@@ -11,14 +11,17 @@ import android.text.style.ForegroundColorSpan
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
@@ -32,11 +35,31 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
+import com.google.android.material.R as M
 
-/** Settings: look, recording, calendar and reminders, update check, and the optional AI sorting with its status. */
+/**
+ * The settings. First only what they are about, a few names one below the other; behind each of them a page
+ * with the settings themselves (see [Page]).
+ */
 class SettingsActivity : MerksActivity() {
-    private lateinit var root: View
-    private lateinit var widgets: WidgetPicker
+    /** What some of the settings are about: its name, what is behind it in a few words, its symbol, and its page. */
+    enum class Page(val title: Int, val about: Int, val icon: Int, val layout: Int) {
+        LOOK(R.string.section_look, R.string.about_look, R.drawable.ic_palette, R.layout.settings_look),
+        WIDGETS(R.string.settings_page_widgets, R.string.about_widgets, R.drawable.ic_widgets, R.layout.settings_widgets),
+        SPEAKING(R.string.section_recording, R.string.about_speaking, R.drawable.ic_mic, R.layout.settings_speaking),
+        REMINDERS(R.string.section_reminders, R.string.about_reminders, R.drawable.ic_bell, R.layout.settings_reminders),
+        CALENDAR(R.string.section_calendar, R.string.about_calendar, R.drawable.ic_event, R.layout.settings_calendar),
+        AI(R.string.settings_page_ai, R.string.about_ai, R.drawable.ic_sparkle, R.layout.settings_ai),
+        BACKUP(R.string.section_backup, R.string.about_backup, R.drawable.ic_save, R.layout.settings_backup),
+        UPDATES(R.string.settings_page_updates, R.string.about_updates, R.drawable.ic_update, R.layout.settings_updates),
+    }
+
+    /** The page this is; null for the first one, with the names of all others. */
+    private var page: Page? = null
+
+    private lateinit var root: ViewGroup
+
+    // On the page for the AI only.
     private lateinit var key: EditText
     private lateinit var model: EditText
     private lateinit var status: TextView
@@ -55,30 +78,80 @@ class SettingsActivity : MerksActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        page = intent.getStringExtra(EXTRA_PAGE)?.let { name -> Page.entries.firstOrNull { it.name == name } }
         setContentView(R.layout.activity_settings)
         root = findViewById(R.id.settings_root)
-        findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
+        // Read out when the page opens, and shown on top of it.
+        setTitle(page?.title ?: R.string.settings)
+        findViewById<MaterialToolbar>(R.id.toolbar).apply {
+            title = this@SettingsActivity.title
+            setNavigationOnClickListener { finish() }
+        }
+        page?.let { layoutInflater.inflate(it.layout, root) }
+        when (page) {
+            null -> showPages()
+            Page.LOOK -> setUpLook()
+            Page.WIDGETS -> setUpWidgets()
+            Page.SPEAKING -> setUpSpeaking()
+            Page.REMINDERS -> setUpReminders()
+            Page.CALENDAR -> setUpCalendar(first = savedInstanceState == null)
+            Page.AI -> setUpAi()
+            Page.BACKUP -> setUpBackup()
+            Page.UPDATES -> setUpUpdateCheck()
+        }
+    }
 
-        val language = findViewById<TextView>(R.id.language_value)
-        language.text = languageName(Prefs.lang(this))
+    // ---------- The first page ----------
+
+    /** The names, those that go together close to one another: what one sees and does, when it reminds, and the rest. */
+    private fun showPages() {
+        for (group in listOf(listOf(Page.LOOK, Page.WIDGETS, Page.SPEAKING), listOf(Page.REMINDERS, Page.CALENDAR), listOf(Page.AI, Page.BACKUP, Page.UPDATES))) {
+            val rows = layoutInflater.inflate(R.layout.settings_group, root, false) as ViewGroup
+            for (p in group) {
+                if (p == Page.UPDATES && !Updater.available) continue
+                val row = layoutInflater.inflate(R.layout.item_settings_page, rows, false)
+                row.tag = p
+                row.findViewById<ImageView>(R.id.page_icon).setImageResource(p.icon)
+                row.findViewById<TextView>(R.id.page_title).setText(p.title)
+                row.setOnClickListener { startActivity(intent(this, p)) }
+                rows.addView(row)
+            }
+            root.addView(rows)
+        }
+    }
+
+    /** What is behind each name; for the AI and the updates how it stands, which may have changed on their pages. */
+    private fun showAbout() {
+        val newer = Prefs.foundUpdate(this)?.takeIf { Versions.newer(it.tag, Updater.currentVersion(this)) }
+        for (p in Page.entries) {
+            val about = root.findViewWithTag<View>(p)?.findViewById<TextView>(R.id.page_about) ?: continue
+            val failed = p == Page.AI && Prefs.apiKey(this).isNotEmpty() && Prefs.aiAt(this) > 0 && !Prefs.aiOk(this)
+            about.text = when {
+                failed -> getString(R.string.about_ai_failed)
+                p == Page.AI && Prefs.apiKey(this).isNotEmpty() -> getString(R.string.about_ai_on)
+                p == Page.UPDATES && newer != null -> getString(R.string.update_banner, newer.tag.removePrefix("v"))
+                p == Page.UPDATES -> getString(p.about, Updater.currentVersion(this))
+                else -> getString(p.about)
+            }
+            // Something to look at.
+            val colour = when {
+                failed -> M.attr.colorError
+                p == Page.UPDATES && newer != null -> M.attr.colorPrimary
+                else -> M.attr.colorOnSurfaceVariant
+            }
+            about.setTextColor(MaterialColors.getColor(about, colour))
+        }
+    }
+
+    // ---------- How it looks ----------
+
+    private fun setUpLook() {
+        findViewById<TextView>(R.id.language_value).text = languageName(Prefs.lang(this))
         findViewById<View>(R.id.row_language).setOnClickListener { chooseLanguage() }
-
         findViewById<TextView>(R.id.theme_value).text = themeName(Prefs.theme(this))
         findViewById<View>(R.id.row_theme).setOnClickListener { chooseTheme() }
-
         findViewById<TextView>(R.id.accent_value).text = accentName(Prefs.accent(this))
-        showMascot()
-        findViewById<View>(R.id.row_mascot).setOnClickListener { chooseMascot() }
-        widgets = WidgetPicker(this)
-        findViewById<View>(R.id.row_widgets).setOnClickListener { widgets.show() }
-        findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
-        findViewById<View>(R.id.row_screen).setOnClickListener { ScreenWays(this).show() }
-        switchRow(R.id.row_mascot_widget, R.id.mascot_widget, Prefs.mascotInWidgets(this)) { on ->
-            Prefs.setMascotInWidgets(this, on)
-            ButtonWidget.updateAll(this)
-        }
         findViewById<View>(R.id.row_accent).setOnClickListener { chooseAccent() }
-
         switchRow(R.id.row_oled, R.id.oled, Prefs.oled(this)) { on ->
             Prefs.setOled(this, on)
             // The widgets follow; in the light design they stay as they are.
@@ -87,25 +160,35 @@ class SettingsActivity : MerksActivity() {
             if (Appearance.isDark(this)) recreate()
         }
         // In the light design the OLED switch has nothing to do.
-        val light = !Appearance.isDark(this)
-        val oledRow = findViewById<View>(R.id.row_oled)
-        oledRow.isEnabled = !light
-        oledRow.alpha = if (light) 0.5f else 1f
-        findViewById<View>(R.id.oled).isEnabled = !light
+        usable(R.id.row_oled, Appearance.isDark(this))
+        findViewById<View>(R.id.oled).isEnabled = Appearance.isDark(this)
+        showMascot()
+        findViewById<View>(R.id.row_mascot).setOnClickListener { chooseMascot() }
+        switchRow(R.id.row_mascot_widget, R.id.mascot_widget, Prefs.mascotInWidgets(this)) { on ->
+            Prefs.setMascotInWidgets(this, on)
+            ButtonWidget.updateAll(this)
+        }
+    }
+
+    // ---------- Widgets and quick start ----------
+
+    private fun setUpWidgets() {
+        val widgets = WidgetPicker(this)
+        findViewById<View>(R.id.row_widgets).setOnClickListener { widgets.show() }
+        findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
+        findViewById<View>(R.id.row_screen).setOnClickListener { ScreenWays(this).show() }
+    }
+
+    // ---------- Speaking ----------
+
+    private fun setUpSpeaking() {
         switchRow(R.id.row_compact, R.id.compact, Prefs.compact(this)) { on -> Prefs.setCompact(this, on) }
         setUpPause()
-        switchRow(R.id.row_own_calendar, R.id.own_calendar, Prefs.ownCalendar(this)) { on -> ownCalendarChanged(on) }
-        switchRow(R.id.row_show_others, R.id.show_others, Prefs.ownCalendar(this) && Prefs.showToOthers(this)) { on ->
-            if (!quiet) showOthersChanged(on)
-        }
-        showOthersRow()
-        checkOwnCalendarIsThere()
-        findViewById<View>(R.id.row_import).setOnClickListener { importCalendars() }
-        // Opened for it from the empty list: straight to it, once.
-        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_IMPORT, false)) {
-            intent.removeExtra(EXTRA_IMPORT)
-            importCalendars()
-        }
+    }
+
+    // ---------- Reminders ----------
+
+    private fun setUpReminders() {
         wholeTimes(findViewById(R.id.leads_value), findViewById(R.id.birthday_leads_value))
         showLeads()
         findViewById<View>(R.id.row_leads).setOnClickListener { chooseLeads() }
@@ -120,17 +203,38 @@ class SettingsActivity : MerksActivity() {
                 Toast.makeText(this, R.string.notifications_off, Toast.LENGTH_LONG).show()
             }
         }
-        setUpUpdateCheck()
+    }
+
+    // ---------- The calendar ----------
+
+    private fun setUpCalendar(first: Boolean) {
+        switchRow(R.id.row_own_calendar, R.id.own_calendar, Prefs.ownCalendar(this)) { on -> ownCalendarChanged(on) }
+        switchRow(R.id.row_show_others, R.id.show_others, Prefs.ownCalendar(this) && Prefs.showToOthers(this)) { on ->
+            if (!quiet) showOthersChanged(on)
+        }
+        showOthersRow()
+        checkOwnCalendarIsThere()
+        findViewById<View>(R.id.row_import).setOnClickListener { importCalendars() }
+        // Opened for it from the empty list: straight to it, once.
+        if (first && intent.getBooleanExtra(EXTRA_IMPORT, false)) {
+            intent.removeExtra(EXTRA_IMPORT)
+            importCalendars()
+        }
+    }
+
+    // ---------- The backup ----------
+
+    private fun setUpBackup() {
         findViewById<View>(R.id.backup_save).setOnClickListener { saveBackup.launch(Backup.fileName(this)) }
         findViewById<View>(R.id.backup_restore).setOnClickListener {
             // Some file managers call a .json file plain text or just "a file".
             openBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
         }
-        if (!Updater.available) {
-            findViewById<View>(R.id.section_app).visibility = View.GONE
-            findViewById<View>(R.id.card_app).visibility = View.GONE
-        }
+    }
 
+    // ---------- The AI ----------
+
+    private fun setUpAi() {
         key = findViewById(R.id.api_key)
         model = findViewById(R.id.model)
         status = findViewById(R.id.ai_status)
@@ -157,6 +261,14 @@ class SettingsActivity : MerksActivity() {
             Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show()
             finish()
         }
+    }
+
+    // ---------- What the pages do ----------
+
+    /** Whether a row can be used: if not, it is there all the same, only paler. */
+    private fun usable(row: Int, on: Boolean) = findViewById<View>(row).run {
+        isEnabled = on
+        alpha = if (on) 1f else 0.5f
     }
 
     private fun languageName(choice: String): String = getString(
@@ -361,21 +473,33 @@ class SettingsActivity : MerksActivity() {
         private const val IMPORT_REQUEST = 8
         private const val SHOW_REQUEST = 9
         private const val BIRTHDAY_TIME = "birthday_time"
+        private const val EXTRA_PAGE = "page"
         private const val EXTRA_UPDATE_TAG = "update_tag"
         private const val EXTRA_IMPORT = "import"
 
-        /** Opens the settings and starts taking over the calendars' appointments: from the empty list. */
-        fun importIntent(ctx: Context): Intent = Intent(ctx, SettingsActivity::class.java).putExtra(EXTRA_IMPORT, true)
+        /** Opens the settings, or one page of them. */
+        fun intent(ctx: Context, page: Page? = null): Intent =
+            Intent(ctx, SettingsActivity::class.java).apply { if (page != null) putExtra(EXTRA_PAGE, page.name) }
 
-        /** Opens the settings and installs [info] right away: "Update now" in the list. */
-        fun updateIntent(ctx: Context, info: Updater.Info): Intent =
-            Intent(ctx, SettingsActivity::class.java).putExtra(EXTRA_UPDATE_TAG, info.tag)
+        /** Opens the settings for the calendar and starts taking over the calendars' appointments: from the empty list. */
+        fun importIntent(ctx: Context): Intent = intent(ctx, Page.CALENDAR).putExtra(EXTRA_IMPORT, true)
+
+        /** Opens the page for the updates and installs [info] right away: "Update now" in the list. */
+        fun updateIntent(ctx: Context, info: Updater.Info): Intent = intent(ctx, Page.UPDATES).putExtra(EXTRA_UPDATE_TAG, info.tag)
     }
 
-    /** Back from the page with the permission, or restarted because of it: carry on with the installation. */
     override fun onResume() {
         super.onResume()
-        // Set up meanwhile, in the system's settings or with the module: shown as it is now.
+        when (page) {
+            null -> showAbout()
+            Page.WIDGETS -> showScreenWays()
+            Page.UPDATES -> carryOnInstalling()
+            else -> Unit
+        }
+    }
+
+    /** Which ways to read the screen are set up: meanwhile, in the system's settings or with the module, too. */
+    private fun showScreenWays() {
         val ready = ScreenSearch.ready(this)
         findViewById<TextView>(R.id.screen_hint).text = when {
             ready.isNotEmpty() -> getString(
@@ -393,6 +517,10 @@ class SettingsActivity : MerksActivity() {
             ScreenSearch.routedHere(this) -> getString(R.string.settings_screen_off)
             else -> getString(R.string.settings_screen_share)
         }
+    }
+
+    /** Back from the page with the permission, or restarted because of it: carry on with the installation. */
+    private fun carryOnInstalling() {
         val tag = Prefs.pendingUpdate(this) ?: return
         // The explanation is still on the screen; its buttons decide.
         if (allowDialog?.isShowing == true) return
@@ -477,7 +605,6 @@ class SettingsActivity : MerksActivity() {
         }
     }
 
-    /** Teal, red, pink, purple, blue or green, or several of them mixed, for the app and the widgets alike. */
     /** Asks the phone to add the "Speak" tile; where it cannot, says how. */
     private fun addTile() {
         if (!SpeakTileService.canRequest()) {
@@ -502,6 +629,7 @@ class SettingsActivity : MerksActivity() {
             .open()
     }
 
+    /** Teal, red, pink, purple, blue or green, or several of them mixed, for the app and the widgets alike. */
     private fun chooseAccent() {
         val choices = Appearance.ACCENTS + Appearance.MIXED
         MaterialAlertDialogBuilder(this)
@@ -645,11 +773,7 @@ class SettingsActivity : MerksActivity() {
         }
         findViewById<TextView>(R.id.birthday_time_value).text = Format.clockTime(this, Prefs.birthdayTime(this))
         // Without a reminder, or only on the evening before, there is no time to choose.
-        val timed = birthdays.any { it != Ahead.EVE }
-        findViewById<View>(R.id.row_birthday_time).apply {
-            isEnabled = timed
-            alpha = if (timed) 1f else 0.5f
-        }
+        usable(R.id.row_birthday_time, birthdays.any { it != Ahead.EVE })
     }
 
     /** Any number of times before an appointment, e.g. a day and an hour ahead. Existing entries follow right away. */
@@ -733,10 +857,7 @@ class SettingsActivity : MerksActivity() {
     /** "Für andere Apps sichtbar" belongs to "Merks als Kalender": usable only with it. */
     private fun showOthersRow() {
         val own = Prefs.ownCalendar(this)
-        findViewById<View>(R.id.row_show_others).apply {
-            isEnabled = own
-            alpha = if (own) 1f else 0.5f
-        }
+        usable(R.id.row_show_others, own)
         findViewById<View>(R.id.show_others).isEnabled = own
     }
 
@@ -931,14 +1052,16 @@ class SettingsActivity : MerksActivity() {
 
     /** Key and model are kept whenever the screen is left, not only via the button. */
     override fun onPause() {
-        Prefs.setApiKey(this, key.text.toString())
-        Prefs.setModel(this, model.text.toString())
+        if (page == Page.AI) {
+            Prefs.setApiKey(this, key.text.toString())
+            Prefs.setModel(this, model.text.toString())
+        }
         super.onPause()
     }
 
     /** A tap (not a scroll) outside the text fields ends the input, as people expect. */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
+        if (page == Page.AI) when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.rawX
                 downY = ev.rawY

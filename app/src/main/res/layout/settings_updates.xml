@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which version this is, and whether there is a newer one. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <de.silvertax.merks.RowGroup
+        android:id="@+id/card_app"
+        style="@style/Merks.SettingGroup">
+
+        <LinearLayout
+            style="@style/Merks.Setting"
+            android:background="@null"
+            android:gravity="start"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/update_state"
+                style="@style/Merks.Setting.Title" />
+
+            <de.silvertax.merks.FitButton
+                android:id="@+id/update_get"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:minHeight="56dp"
+                android:text="@string/update_get"
+                android:visibility="gone" />
+
+            <de.silvertax.merks.FitButton
+                android:id="@+id/check_updates"
+                style="@style/Widget.Merks.Button.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="56dp"
+                android:text="@string/settings_updates" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_auto_updates"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_auto_updates" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/auto_updates"
+                style="@style/Merks.Setting.Switch"
+                android:contentDescription="@string/settings_auto_updates" />
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+
+    <TextView
+        style="@style/Merks.SettingAbout"
+        android:text="@string/settings_updates_hint" />
+</merge>

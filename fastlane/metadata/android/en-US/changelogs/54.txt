@@ -1,0 +1,5 @@
+• Tidier settings: first only the headings, a tap opens the page behind them
+• A new, clear form for appointments and birthdays: the title large, below it day, time, end, reminders and note
+• "All day" as a switch, reminders taken off one by one with a cross
+• Switch between appointment, note and birthday while typing
+• Appointments with a time can end days later, too

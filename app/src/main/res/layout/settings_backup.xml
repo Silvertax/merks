@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything in one file and back, e.g. for a new phone. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <TextView
+        style="@style/Merks.SettingAbout"
+        android:text="@string/backup_text" />
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <LinearLayout
+            android:id="@+id/backup_save"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/backup_save" />
+            </LinearLayout>
+
+            <ImageView
+                style="@style/Merks.Setting.Icon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_save" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/backup_restore"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/backup_restore" />
+            </LinearLayout>
+
+            <ImageView
+                style="@style/Merks.Setting.Icon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_restore" />
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+</merge>

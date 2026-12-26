@@ -166,7 +166,7 @@ class CalendarImportTest {
 
     @Test fun theSettingsAskWhichCalendars() {
         calendars()
-        val screen = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val screen = settings(SettingsActivity.Page.CALENDAR)
         screen.findViewById<View>(R.id.row_import).performClick()
         waitFor { (ShadowDialog.getLatestDialog() as? AlertDialog)?.listView?.adapter?.count == 3 }
         val choice = ShadowDialog.getLatestDialog() as AlertDialog
@@ -208,7 +208,7 @@ class CalendarImportTest {
     @Test fun withNothingNewItSaysSo() {
         val calendar = calendars()
         calendar.events.clear()
-        val screen = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val screen = settings(SettingsActivity.Page.CALENDAR)
         screen.findViewById<View>(R.id.row_import).performClick()
         waitFor { (ShadowDialog.getLatestDialog() as? AlertDialog)?.findViewById<TextView>(android.R.id.message)?.text?.startsWith("Nichts Neues") == true }
     }

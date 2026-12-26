@@ -4,6 +4,8 @@ import android.content.pm.PackageManager
 import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,8 +19,9 @@ class PlayBuildTest {
         assertTrue(BuildConfig.STORE)
         assertFalse(Updater.available)
         val app = org.robolectric.RuntimeEnvironment.getApplication()
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        assertEquals(View.GONE, settings.findViewById<View>(R.id.card_app).visibility)
+        val names = settings().findViewById<View>(R.id.settings_root)
+        assertNull(names.findViewWithTag<View>(SettingsActivity.Page.UPDATES))
+        assertNotNull(names.findViewWithTag<View>(SettingsActivity.Page.BACKUP))
         // Opening the app asks nobody anything.
         Prefs.setAskedPermissions(app)
         var asked = 0
@@ -40,7 +43,7 @@ class PlayBuildTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         assertFalse(ScreenSearch.shortcutAvailable(app))
         assertTrue(ScreenSearch.assistantAvailable(app))
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.WIDGETS)
         settings.findViewById<View>(R.id.row_screen).performClick()
         val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         assertEquals(3, dialog.findViewById<android.view.ViewGroup>(R.id.screen_ways)!!.childCount)

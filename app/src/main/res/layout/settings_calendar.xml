@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merks and the calendars of the phone. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <!-- For people who keep their appointments in Merks and never open the phone's calendar. -->
+        <LinearLayout
+            android:id="@+id/row_own_calendar"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_own_calendar" />
+
+                <TextView
+                    style="@style/Merks.Setting.Hint"
+                    android:text="@string/settings_own_calendar_hint" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/own_calendar"
+                style="@style/Merks.Setting.Switch"
+                android:contentDescription="@string/settings_own_calendar" />
+        </LinearLayout>
+
+        <!-- With Merks as the calendar: a calendar "Merks" on the phone, for widgets, a watch or apps like Shima. -->
+        <LinearLayout
+            android:id="@+id/row_show_others"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_show_others" />
+
+                <TextView
+                    style="@style/Merks.Setting.Hint"
+                    android:text="@string/settings_show_others_hint" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/show_others"
+                style="@style/Merks.Setting.Switch"
+                android:contentDescription="@string/settings_show_others" />
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <!-- The coming appointments of the phone's calendars, as copies in Merks. -->
+        <LinearLayout
+            android:id="@+id/row_import"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_import" />
+
+                <TextView
+                    style="@style/Merks.Setting.Hint"
+                    android:text="@string/settings_import_hint" />
+            </LinearLayout>
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+</merge>

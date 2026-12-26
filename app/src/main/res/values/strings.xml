@@ -46,7 +46,7 @@
     <string name="next_up_widget_description">Shows what comes next</string>
     <string name="channel_next_up">Up next</string>
     <string name="settings_next_up">Always show what\'s next</string>
-    <string name="settings_next_up_hint">A quiet notification shows what comes next, also on the lock screen.</string>
+    <string name="settings_next_up_hint">As a quiet notification, also on the lock screen.</string>
     <string name="notifications_off">Notifications are off for Merks. Please allow them in the Android settings.</string>
     <string name="undone">Removed again</string>
 
@@ -86,29 +86,30 @@
     <string name="note_attached">Noted with “%1$s”</string>
     <string name="edit_note_field">Note, e.g. what to bring</string>
     <string name="edit_note_field_short">Note</string>
-    <string name="edit_note_field_birthday">Note, e.g. a present</string>
     <string name="close">Close</string>
     <string name="edit_write">Edit by typing</string>
     <string name="edit_title">Edit entry</string>
     <string name="edit_birthday_title">Edit birthday</string>
-    <string name="edit_text">Text</string>
-    <string name="edit_birthday_name">Name</string>
+    <string name="edit_add_title">Add a title</string>
+    <string name="edit_add_name">Add a name</string>
+    <string name="edit_add_text">Write a note</string>
+    <string name="edit_add_day">Add a day</string>
+    <string name="edit_add_end">Add an end</string>
+    <string name="edit_remove_end">Remove the end</string>
+    <string name="edit_add_remind">Add a reminder</string>
+    <string name="edit_remove_remind">Remove “%1$s”</string>
+    <string name="edit_add_note">Add a note</string>
+    <string name="edit_add_note_birthday">Add a note or a gift idea</string>
     <string name="edit_when">When</string>
     <string name="edit_date">Day</string>
     <string name="edit_born">Year of birth</string>
-    <string name="edit_born_none">Not entered yet</string>
-    <string name="edit_born_hint">With it, Merks always shows how old someone turns.</string>
+    <string name="edit_born_year">Born in %1$d</string>
     <string name="edit_as_appointment">Edit like an appointment</string>
     <string name="edit_time">Time</string>
-    <string name="edit_no_date">No day</string>
-    <string name="edit_no_time">No time (all day)</string>
-    <string name="edit_remove_time">Remove the time</string>
-    <string name="edit_end">Ends</string>
-    <string name="edit_no_end">No end set</string>
-    <string name="edit_one_day">Only this day</string>
-    <string name="edit_end_change">Change&#160;…</string>
+    <string name="edit_end">End</string>
+    <string name="edit_last_day">Last day</string>
+    <string name="edit_named">%1$s: %2$s</string>
     <string name="edit_remind">Reminder</string>
-    <string name="edit_remind_default">As in the settings: %1$s</string>
     <string name="edit_remind_as_set">As in the settings</string>
     <string name="edit_remind_on_time">at that time</string>
     <string name="edit_save">Save</string>
@@ -116,6 +117,7 @@
     <string name="edit_repeat">Repeat</string>
     <string name="edit_repeat_end">Set an end&#160;…</string>
     <string name="repeat_never">Never</string>
+    <string name="edit_once">Does not repeat</string>
     <string name="edit_series_day">The day you choose is the next date; the series goes on from there.</string>
     <string name="edit_note_hint">With a day, the note becomes an appointment.</string>
     <string name="share">Share</string>
@@ -146,7 +148,7 @@
 
     <string name="settings_compact">Small display while speaking</string>
     <string name="settings_pause">Pauses while speaking</string>
-    <string name="settings_pause_hint">How long Merks waits for you to go on after a pause, before it saves. All the way left it is off: Merks then listens until you tap “Done speaking”.</string>
+    <string name="settings_pause_hint">How long Merks waits for you to go on. All the way left, it listens until you tap “Done speaking”.</string>
     <string name="pause_off">Off: until I tap “Done speaking”</string>
     <string name="pause_off_short">Off</string>
     <string name="pause_seconds_short">%1$s s</string>
@@ -154,9 +156,9 @@
         <item quantity="one">%1$s second</item>
         <item quantity="other">%1$s seconds</item>
     </plurals>
-    <string name="settings_compact_hint">While you speak, only a small card appears at the bottom; afterwards a notification shows what was added. Off: listening and confirmation fill the whole screen.</string>
+    <string name="settings_compact_hint">Just a card at the bottom instead of the whole screen.</string>
     <string name="settings_updates">Check for updates now</string>
-    <string name="settings_updates_hint">Asks GitHub for the latest version: whenever you open the app (if switched on below) or when you tap the button. Nothing is installed until you tap “Update now”. No personal data is sent.</string>
+    <string name="settings_updates_hint">Merks asks GitHub for this. No personal data is sent, and nothing is installed until you tap “Update now”.</string>
     <string name="update_later">Later</string>
     <string name="update_banner">Version %1$s is out.</string>
     <string name="remind_banner_off">Merks is not allowed to show reminders. You would not notice when something is due.</string>
@@ -193,17 +195,28 @@
     <string name="ai_test_sample">Tomorrow at 10 dentist</string>
     <string name="ai_test_failed">Test failed:\n%1$s</string>
 
-    <string name="settings_ai_title">Better understanding with AI (optional)</string>
     <string name="section_recording">Speaking</string>
     <string name="section_look">Appearance</string>
+    <string name="settings_page_widgets">Widgets and quick start</string>
+    <string name="settings_page_updates">Updates</string>
+    <string name="settings_page_ai">AI</string>
+    <string name="about_look">Language, theme, colour, mascot</string>
+    <string name="about_widgets">Tile, reading screenshots</string>
+    <string name="about_speaking">Pauses, small display</string>
+    <string name="about_reminders">Appointments and birthdays</string>
+    <string name="about_calendar">Merks and the phone\'s calendar</string>
+    <string name="about_ai">Optional, for better understanding</string>
+    <string name="about_ai_on">Switched on</string>
+    <string name="about_ai_failed">The last request failed</string>
+    <string name="about_backup">For a new phone</string>
+    <string name="about_updates">Version %1$s</string>
     <string name="settings_oled">OLED mode</string>
-    <string name="settings_oled_hint">Pure black background in the dark theme, saves power on OLED screens.</string>
+    <string name="settings_oled_hint">Pure black in the dark theme. Saves power on OLED screens.</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_auto">Automatic (like the phone)</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="settings_accent">Colour</string>
-    <string name="settings_accent_hint">For the app and its widgets.</string>
     <string name="accent_teal">Teal</string>
     <string name="accent_red">Red</string>
     <string name="accent_rose">Pink</string>
@@ -213,9 +226,8 @@
     <string name="accent_mixed">Mixed colours</string>
     <string name="accent_mix_title">Which colours to mix?</string>
     <string name="section_reminders">Reminders</string>
-    <string name="section_app">App</string>
     <string name="back">Back</string>
-    <string name="settings_ai_text">Without a key, the app understands clear phrases like “tomorrow at 10” on its own and reads photos on the phone. With an Anthropic API key it also understands free speech and reads photos better, even handwriting; the spoken text and the photo are then sent to Anthropic. Without internet, the built-in rules take over automatically.</string>
+    <string name="settings_ai_text">Merks understands clear phrases like “tomorrow at 10” without AI. With an Anthropic API key it also understands free speech and handwriting on photos. The spoken text and the photo are then sent to Anthropic.</string>
     <string name="settings_ai_hint">API key (sk-ant-…)</string>
     <string name="settings_saved">Saved</string>
     <string name="widget_description">One tap, then speak</string>
@@ -345,9 +357,9 @@
     <!-- Merks as the calendar, and when appointments remind -->
     <string name="section_calendar">Calendar</string>
     <string name="settings_own_calendar">Merks as the calendar</string>
-    <string name="settings_own_calendar_hint">Appointments don\'t go into the phone\'s calendar. They stay in Merks only, and Merks reminds you of them.</string>
+    <string name="settings_own_calendar_hint">Appointments stay in Merks only, not in the phone\'s calendar.</string>
     <string name="settings_show_others">Visible to other apps</string>
-    <string name="settings_show_others_hint">A calendar of its own, “Merks”, on this phone, not in your Google account, so widgets, your watch or apps like Shima show your appointments; they cannot be changed there.</string>
+    <string name="settings_show_others_hint">So your watch or apps like Shima show your appointments too. Not in your Google account.</string>
     <plurals name="shown_to_others">
         <item quantity="one">%d appointment in the calendar “Merks”</item>
         <item quantity="other">%d appointments in the calendar “Merks”</item>
@@ -356,7 +368,6 @@
     <string name="settings_leads">Remind me of appointments</string>
     <string name="settings_leads_hint">All-day appointments notify you at 8 in the morning.</string>
     <string name="settings_birthday_leads">Remind me of birthdays</string>
-    <string name="settings_birthday_leads_hint">For everything on the “Birthdays” tab, whatever is set for appointments.</string>
     <string name="settings_birthday_time">Time of day for birthdays</string>
     <string name="lead_week">1 week before</string>
     <string name="lead_day">1 day before</string>
@@ -368,6 +379,7 @@
     <string name="lead_start">when it starts</string>
     <string name="lead_90">1½ hours before</string>
     <string name="lead_same_day">on the day itself</string>
+    <string name="lead_at">%1$s at %2$s</string>
     <plurals name="lead_minutes">
         <item quantity="one">%1$d minute before</item>
         <item quantity="other">%1$d minutes before</item>
@@ -397,7 +409,7 @@
     <string name="not_now">Not now</string>
     <string name="calendar_permission_needed">Without access to the calendar, appointments stay in Merks only.</string>
     <string name="settings_import">Import appointments</string>
-    <string name="settings_import_hint">From Google Calendar and other calendars on the phone, with birthdays and series. Can be done again later, without duplicates.</string>
+    <string name="settings_import_hint">From Google Calendar and others. Can be done again, without duplicates.</string>
     <string name="import_reading">Reading the calendars&#160;…</string>
     <string name="import_choose">Which calendars?</string>
     <string name="import_go">Import</string>
@@ -474,7 +486,7 @@
     <string name="section_notes">Notes</string>
     <string name="section_done">Ticked off</string>
     <string name="section_backup">Backup</string>
-    <string name="backup_text">All entries and settings in one file, e.g. for a new phone or before trying another version of the app. The AI key is left out.</string>
+    <string name="backup_text">All entries and settings in one file, e.g. for a new phone. The AI key is left out.</string>
     <string name="backup_save">Back up to a file</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="backup_file_name">Merks-backup-%1$s.json</string>
@@ -503,7 +515,7 @@
         <item quantity="other">Backup from %1$s with %2$d entries. It replaces everything that is in Merks now.</item>
     </plurals>
     <string name="settings_mascot">Mascot</string>
-    <string name="settings_mascot_hint">A little friend in the app: it listens along and cheers when something is saved.</string>
+    <string name="settings_mascot_hint">A little friend that listens while you speak.</string>
     <string name="mascot_none">None</string>
     <string name="mascot_cat">Cat</string>
     <string name="mascot_owl">Owl</string>
@@ -535,13 +547,12 @@
     </plurals>
     <string name="write">Type it in</string>
     <string name="write_title">Type it in</string>
-    <string name="write_what">What?</string>
-    <string name="write_example">e.g. Friday 3 pm hairdresser</string>
+    <string name="write_hint">You can write it all at once, e.g. “Friday 3 pm hairdresser”. Without a day it becomes a note.</string>
     <string name="write_saved_as">Saved as “%1$s”</string>
-    <string name="write_note_hint">Without a day it becomes a note. You can also simply write the day and time into the text, e.g. “tomorrow at 10”.</string>
     <string name="written">Typed: “%1$s”</string>
     <string name="write_short">Type</string>
-    <string name="settings_widgets_hint">Widgets to speak, to photograph and to read a file, one that shows what comes next, and one with all your notes.</string>
+    <string name="settings_widgets_hint">For the home screen, e.g. with your appointments or notes.</string>
+    <string name="settings_widgets">Add a widget</string>
     <string name="countdown_now">Now</string>
     <string name="countdown_minutes">in %1$d min</string>
     <string name="countdown_hours">in %1$d hr</string>
@@ -567,8 +578,9 @@
     <string name="shortcut_write_long">Type an appointment</string>
     <string name="shortcut_file">File</string>
     <string name="shortcut_file_long">Read a picture or file</string>
-    <string name="settings_tile">Speak from the quick settings</string>
-    <string name="settings_tile_hint">A tile to start speaking without opening the app. A long press on the Merks icon also offers Speak, Photo, Type and File.</string>
+    <string name="settings_tile">Tile to speak</string>
+    <string name="settings_tile_hint">In the quick settings, to start speaking without opening the app.</string>
+    <string name="settings_icon_tip">Tip: a long press on the Merks icon offers Speak, Photo, Type and File.</string>
     <string name="tile_added">The “Speak” tile is in the quick settings now</string>
     <string name="tile_already">The “Speak” tile is already in the quick settings</string>
     <string name="tile_how_title">Add the tile</string>
@@ -654,14 +666,9 @@
         <item quantity="other">… and %1$d more</item>
     </plurals>
     <string name="write_note_title">New note</string>
-    <string name="write_note_what">Note</string>
-    <string name="write_note_example">e.g. Buy bread and milk</string>
     <string name="write_birthday_title">New birthday</string>
-    <string name="write_birthday_what">Whose birthday, and when?</string>
-    <string name="write_birthday_what_short">Who, and when?</string>
-    <string name="write_birthday_example">e.g. Ronny February 14, 1985</string>
-    <string name="write_birthday_needs_day">A birthday needs its day: write it in or tap “Day”.</string>
-    <string name="write_birthday_every_year">Comes back every year and shows with what is coming up a week before.</string>
+    <string name="write_birthday_hint">You can write the day with it, e.g. “Ronny February 14, 1985”.</string>
+    <string name="write_birthday_needs_day">A birthday needs its day: write it in or tap “Add a day”.</string>
     <string name="write_birthday_who">Whose birthday is it? Write the name in.</string>
     <string name="make_birthday">Make it a birthday</string>
     <string name="made_birthday">“%1$s” is now with the birthdays</string>

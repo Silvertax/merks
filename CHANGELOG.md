@@ -2,6 +2,24 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.29.0
+
+### New
+
+- **Another kind while typing**: "Appointment", "Note" or "Birthday" below the title says what a new entry is to be, and a tap changes it. What is written stays.
+- **An end some days later**: an appointment with a time can end on any day, such as Friday 6 pm until Sunday noon. Its day and its time are picked each on its own.
+
+### Changed
+
+- **Tidier settings**: first only what they are about, a few names on one screen; a tap opens the page with just those settings. The hints are shorter, and the first page says whether the AI is on and whether there is a new version.
+- **A new form for appointments**, laid out like a calendar's: the title large on top with "Save" always in sight, and below it a row each for the day and the time, the end, how often it comes back, the reminders and the note. "All day" is a switch. The reminders are listed one by one, each with a cross to take it off. What is not there yet asks to be added.
+- **The same for birthdays**: the day with how old someone turns beside it, the year of birth, the reminders with their time of day, and room for a gift idea.
+
+### Fixed
+
+- An appointment that goes on for days (Friday 6 pm until Sunday noon) was cut short when it was moved by typing, and one of exactly 24 hours lost its end.
+- When typing, a wedding anniversary or another yearly day showed the reminder times for appointments instead of those it has, the ones for birthdays.
+
 ## 0.28.0
 
 ### New

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- When Merks reminds: of appointments, of birthdays at times of their own, and what comes next all the time. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <LinearLayout
+            android:id="@+id/row_leads"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_leads" />
+
+                <TextView
+                    style="@style/Merks.Setting.Hint"
+                    android:text="@string/settings_leads_hint" />
+
+                <TextView
+                    android:id="@+id/leads_value"
+                    style="@style/Merks.Setting.Value" />
+            </LinearLayout>
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <LinearLayout
+            android:id="@+id/row_birthday_leads"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_birthday_leads" />
+
+                <TextView
+                    android:id="@+id/birthday_leads_value"
+                    style="@style/Merks.Setting.Value" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_birthday_time"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_birthday_time" />
+
+                <TextView
+                    android:id="@+id/birthday_time_value"
+                    style="@style/Merks.Setting.Value" />
+            </LinearLayout>
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <LinearLayout
+            android:id="@+id/row_next_up"
+            style="@style/Merks.Setting">
+
+            <LinearLayout style="@style/Merks.Setting.Words">
+
+                <TextView
+                    style="@style/Merks.Setting.Title"
+                    android:text="@string/settings_next_up" />
+
+                <TextView
+                    style="@style/Merks.Setting.Hint"
+                    android:text="@string/settings_next_up_hint" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/next_up"
+                style="@style/Merks.Setting.Switch"
+                android:contentDescription="@string/settings_next_up" />
+        </LinearLayout>
+    </de.silvertax.merks.RowGroup>
+</merge>

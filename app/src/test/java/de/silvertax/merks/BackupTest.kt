@@ -228,7 +228,7 @@ class BackupTest {
 
     /** The buttons in the settings ask the phone where to save, and which file to read. */
     @Test fun settingsOfferBackupAndRestore() {
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val settings = settings(SettingsActivity.Page.BACKUP)
         settings.findViewById<View>(R.id.backup_save).performClick()
         val save = shadowOf(settings).nextStartedActivityForResult.intent
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, save.action)

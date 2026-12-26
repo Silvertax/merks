@@ -43,10 +43,12 @@ object Format {
     }
 
     /** "Fr., 13. Nov." / "Fri, Nov 13"; with the year when it needs one. */
-    private fun mediumDate(ctx: Context, t: ZonedDateTime): String {
-        val year = needsYear(t.toLocalDate())
-        return pattern(ctx, if (Lang.isGerman(ctx)) (if (year) "EEE, d. MMM yyyy" else "EEE, d. MMM") else (if (year) "EEE, MMM d, yyyy" else "EEE, MMM d")).format(t)
+    fun mediumDate(ctx: Context, day: LocalDate): String {
+        val year = needsYear(day)
+        return pattern(ctx, if (Lang.isGerman(ctx)) (if (year) "EEE, d. MMM yyyy" else "EEE, d. MMM") else (if (year) "EEE, MMM d, yyyy" else "EEE, MMM d")).format(day)
     }
+
+    private fun mediumDate(ctx: Context, t: ZonedDateTime): String = mediumDate(ctx, t.toLocalDate())
 
     /** "Fr., 13. Nov., 14:30 Uhr" / "Fri, Nov 13, 2:30 PM", with the end when there is one. */
     private fun dayAndTime(ctx: Context, e: Entry, t: ZonedDateTime): String = mediumDate(ctx, t) + ", " + clock(ctx, e, t)
@@ -104,10 +106,13 @@ object Format {
     }
 
     /** The start time alone, large on the list's cards: "10:00" / "10:00 AM". */
-    fun startClock(ctx: Context, start: Long): String = when {
+    fun startClock(ctx: Context, start: Long): String = plainClock(ctx, zoned(start).toLocalTime())
+
+    /** A time without a word to it, where its place says what it is: "10:00" / "10:00 AM". */
+    fun plainClock(ctx: Context, t: LocalTime): String = when {
         Lang.isGerman(ctx) || DateFormat.is24HourFormat(ctx) -> pattern(ctx, "HH:mm")
         else -> pattern(ctx, "h:mm a")
-    }.format(zoned(start))
+    }.format(t)
 
     /** From when until when, where the time has a line of its own: "10:00–10:45" / "10:00 AM – 10:45 AM". */
     fun clocks(ctx: Context, e: Entry, start: Long): String {
@@ -148,12 +153,17 @@ object Format {
     fun turning(ctx: Context, e: Entry): String? =
         Plan.currentStart(e, System.currentTimeMillis(), ZoneId.systemDefault())?.let { turning(ctx, e, it) }
 
-    /** "Wird 81 am 3. März." for someone born in [year] whose birthday is on [day] (its year does not matter); null before the first one. */
+    /** How old someone born in [year] gets the next time, whose birthday is on [day] (its year does not matter); null before the first one. */
+    private fun nextAge(day: LocalDate, year: Int): Int? = (Store.nextDate(day).year - year).takeIf { it in 1..130 }
+
+    /** "wird 81" for them. */
+    fun turning(ctx: Context, day: LocalDate, year: Int): String? = nextAge(day, year)?.let { Lang.context(ctx).getString(R.string.turning, it) }
+
+    /** "Wird 81 am 3. März." for them, "Wird heute 81." on the day. */
     fun age(ctx: Context, day: LocalDate, year: Int): String? {
         val c = Lang.context(ctx)
-        val next = Store.nextDate(day)
-        val n = (next.year - year).takeIf { it in 1..130 } ?: return null
-        return if (next == LocalDate.now()) c.getString(R.string.birthday_turns_today, n) else c.getString(R.string.birthday_turns_on, n, dayAndMonth(ctx, day))
+        val n = nextAge(day, year) ?: return null
+        return if (Store.nextDate(day) == LocalDate.now()) c.getString(R.string.birthday_turns_today, n) else c.getString(R.string.birthday_turns_on, n, dayAndMonth(ctx, day))
     }
 
     /**

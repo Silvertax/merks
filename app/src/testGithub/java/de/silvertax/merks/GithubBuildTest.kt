@@ -3,6 +3,7 @@ package de.silvertax.merks
 import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,8 +16,8 @@ class GithubBuildTest {
     @Test fun updateCheckInTheGithubBuild() {
         assertFalse(BuildConfig.STORE)
         assertTrue(Updater.available)
-        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        assertEquals(View.VISIBLE, settings.findViewById<View>(R.id.card_app).visibility)
+        assertNotNull(settings().findViewById<View>(R.id.settings_root).findViewWithTag<View>(SettingsActivity.Page.UPDATES))
+        assertTrue(settings(SettingsActivity.Page.UPDATES).findViewById<View>(R.id.check_updates).isShown)
     }
 
     /** The accessibility shortcut that reads the screen: it may take a picture, and gets nothing else. */

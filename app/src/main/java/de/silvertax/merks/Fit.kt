@@ -221,8 +221,9 @@ open class ButtonRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet
         lines.clear()
         val room = room(widthMeasureSpec, paddingLeft, paddingRight) ?: Int.MAX_VALUE
         var line = mutableListOf<View>()
-        for (child in (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }) {
-            measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, 0)
+        val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
+        for (child in shown) {
+            measureChildWithMargins(child, widthMeasureSpec, kept(child, shown), heightMeasureSpec, 0)
             if (line.isNotEmpty() && line.sumOf { it.wide } + child.wide > room) {
                 lines += line
                 line = mutableListOf()
@@ -235,19 +236,22 @@ open class ButtonRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet
         setMeasuredDimension(resolveSize(width, widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
-    /** Where in a line [wide] of [room] the child [i] of [count] begins, from the start of the line. */
-    protected open fun shift(i: Int, count: Int, wide: Int, room: Int): Int = room - wide
+    /** The width a [child] has to leave to those beside it, instead of taking all of the line when it is long. */
+    protected open fun kept(child: View, shown: List<View>): Int = 0
+
+    /** Where in the [line], [wide] of [room], the child [i] of [count] begins, from the start of the line. */
+    protected open fun shift(line: Int, i: Int, count: Int, wide: Int, room: Int): Int = room - wide
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val room = width - paddingLeft - paddingRight
         val mirrored = layoutDirection == LAYOUT_DIRECTION_RTL
         var y = paddingTop
-        for (line in lines) {
+        lines.forEachIndexed { n, line ->
             val high = line.maxOf { it.high }
             val wide = line.sumOf { it.wide }
             var x = 0
             line.forEachIndexed { i, child ->
-                val at = x + shift(i, line.size, wide, room)
+                val at = x + shift(n, i, line.size, wide, room)
                 val left = paddingLeft + (if (mirrored) room - at - child.wide else at) + child.around.leftMargin
                 val top = y + (high - child.high) / 2 + child.around.topMargin
                 child.layout(left, top, left + child.measuredWidth, top + child.measuredHeight)
@@ -265,5 +269,25 @@ open class ButtonRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet
 
 /** A heading and what goes with it at the other end of its line; below it where there is no room for both. */
 class HeadRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : ButtonRow(ctx, attrs) {
-    override fun shift(i: Int, count: Int, wide: Int, room: Int): Int = if (i > 0 && i == count - 1) room - wide else 0
+    override fun shift(line: Int, i: Int, count: Int, wide: Int, room: Int): Int = if (i > 0 && i == count - 1) room - wide else 0
+}
+
+/**
+ * A day and what goes with it at the other end of the line, its time or a cross to take it off: there also when
+ * it needs a line of its own, so that the times stand below each other. A cross alone always stays beside the
+ * day, whose words take two lines for it if they have to.
+ */
+class PartsRow @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : ButtonRow(ctx, attrs) {
+    /** On a line of its own what goes with it stands below the first words instead: how old someone gets, below the day. */
+    var below = false
+
+    override fun kept(child: View, shown: List<View>): Int {
+        val last = shown.last()
+        if (child === last) return 0
+        last.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        return if (last.measuredWidth <= 64 * resources.displayMetrics.density) last.measuredWidth else 0
+    }
+
+    override fun shift(line: Int, i: Int, count: Int, wide: Int, room: Int): Int =
+        if (if (line > 0) !below else i > 0 && i == count - 1) room - wide else 0
 }
