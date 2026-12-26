@@ -2,6 +2,24 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.31.1
+
+Calendar files (.ics) find their way into Merks from everywhere.
+
+### Fixed
+
+- **Merks was not always there to be chosen** for a calendar file: some apps pass it on as "some data" or under a name of their own. Now "Share" and "Open with" offer Merks for all of them, for several files at once too, and the file picker shows them all.
+- **Files that were turned away are read**: ones that leave out the usual first line, that an older program wrote, or that are packed in an archive, as Google Calendar hands out its calendars.
+- **Times in some invitations from Outlook** were one hour late, in summer two: a time zone called "(UTC+01:00) Amsterdam, Berlin, Bern" was taken for UTC. Time zones a file describes itself are understood now, too.
+- **No date is missing**: dates listed one by one, tasks with a day, and a first date that is not part of the series. A series that goes by the clock of another country comes as its dates, each at the right time.
+- **Whole days stay whole days**, also when they are written as midnight to midnight in another time zone.
+- **Merks says what is the matter**: that everything in a calendar file is over, or that it cannot read this kind of file, instead of "No date found" or "The photo could not be opened".
+
+### New
+
+- **Settings → Calendar → "Open a calendar file"**, for those who look for it there.
+- **"Select all"** above a long list of dates: take a whole calendar, or untick everything and pick a few.
+
 ## 0.31.0
 
 The month at a glance, and settings that all look alike.

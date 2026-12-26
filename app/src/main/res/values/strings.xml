@@ -346,6 +346,7 @@
         <item quantity="one">The file holds one later appointment that is not listed here.</item>
         <item quantity="other">The file holds %d later appointments that are not listed here.</item>
     </plurals>
+    <string name="photo_pick_all">Select all</string>
     <string name="photo_group_open">Show the single dates</string>
     <string name="photo_group_close">Hide the single dates</string>
     <string name="span">%1$s to %2$s</string>
@@ -411,6 +412,8 @@
     <string name="calendar_permission_needed">Without access to the calendar, appointments stay in Merks only.</string>
     <string name="settings_import">Import appointments</string>
     <string name="settings_import_hint">From Google Calendar and others, nothing comes twice</string>
+    <string name="settings_calendar_file">Open a calendar file</string>
+    <string name="settings_calendar_file_hint">An .ics file, e.g. of refuse collections, a club or another calendar</string>
     <string name="import_reading">Reading the calendars&#160;…</string>
     <string name="import_choose">Which calendars?</string>
     <string name="import_go">Import</string>
@@ -472,6 +475,15 @@
     <string name="photo_tip_file">Tip: a sharp, straight photo of the letter itself reads best. A calendar file (.ics) is taken over exactly.</string>
     <string name="photo_text_title_file">Text read</string>
     <string name="photo_file_unreadable">The file could not be opened.</string>
+    <string name="photo_file_unreadable_tip">Save it on the phone, then pick it here.</string>
+    <string name="photo_file_kind">Merks can\'t read this kind of file.</string>
+    <string name="photo_file_kinds">Merks reads pictures, PDFs, texts and calendar files (.ics).</string>
+    <string name="photo_calendar_over">Nothing still to come</string>
+    <plurals name="photo_calendar_over_text">
+        <item quantity="one">The appointment in this calendar file is over or called off.</item>
+        <item quantity="other">All %d appointments in this calendar file are over or called off.</item>
+    </plurals>
+    <string name="photo_calendar_empty">There is no appointment in the calendar file.</string>
     <string name="photo_no_picker">No app found for choosing files.</string>
     <string name="read_from_file">Taken from a file or message: “%1$s”</string>
     <string name="section_today">Today</string>

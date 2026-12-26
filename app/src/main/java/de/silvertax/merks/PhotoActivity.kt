@@ -90,6 +90,7 @@ class PhotoActivity : MerksActivity() {
     private lateinit var titleText: EditText
     private lateinit var noteText: EditText
     private lateinit var rows: LinearLayout
+    private lateinit var pickAll: MaterialCheckBox
     private lateinit var sourceHint: TextView
 
     /** Where the camera puts the photo: a folder of its own in the cache, emptied before each photo. */
@@ -105,6 +106,7 @@ class PhotoActivity : MerksActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         model = ViewModelProvider(this)[PhotoModel::class.java]
+        whole = savedInstanceState != null
         // Android ended the app while the camera was open: the model is new, the saved state is not.
         if (model.stage == PhotoModel.Stage.START && savedInstanceState != null) model.restore(savedInstanceState)
         setContentView(R.layout.activity_photo)
@@ -143,6 +145,10 @@ class PhotoActivity : MerksActivity() {
         titleText = findViewById(R.id.photo_title)
         noteText = findViewById(R.id.photo_note)
         rows = findViewById(R.id.dates)
+        pickAll = findViewById(R.id.pick_all)
+        // What is ticked lives in the model.
+        pickAll.isSaveEnabled = false
+        pickAll.setOnCheckedChangeListener { _, on -> if (!marking) chooseAll(on) }
         // Short lines: closer to the edges, as the list has it.
         if (shortLines) rows.setPaddingRelative(px(6), rows.paddingTop, px(10), rows.paddingBottom)
         sourceHint = findViewById(R.id.source_hint)
@@ -189,6 +195,15 @@ class PhotoActivity : MerksActivity() {
             PhotoModel.Stage.SAVING -> if (!model.busy) model.stage = if (model.noting) PhotoModel.Stage.NOTE else PhotoModel.Stage.REVIEW
             else -> {}
         }
+        show()
+    }
+
+    /** Another file while this one is still on the screen, as some apps pass it on: now it is about that one. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        model.startOver()
+        begin()
         show()
     }
 
@@ -448,9 +463,20 @@ class PhotoActivity : MerksActivity() {
                 only()
             }
             PhotoModel.Stage.NOTHING -> {
+                // A calendar file is read to the letter: there is nothing in it that is still to come, or nothing at all.
+                val calendar = find != null && find.exact && !birthdays
                 val noText = find == null || (!find.byAi && find.text.isBlank())
-                status.setText(if (noText) R.string.photo_no_text else if (birthdays) R.string.photo_no_birthday else R.string.photo_no_date)
-                detail.text = if (birthdays && !noText) getString(R.string.photo_tip_birthdays) else when (model.source) {
+                status.setText(
+                    when {
+                        calendar -> if (find!!.over > 0) R.string.photo_calendar_over else R.string.photo_calendar_empty
+                        noText -> R.string.photo_no_text
+                        birthdays -> R.string.photo_no_birthday
+                        else -> R.string.photo_no_date
+                    },
+                )
+                detail.text = if (calendar) {
+                    if (find!!.over > 0) resources.getQuantityString(R.plurals.photo_calendar_over_text, find.over, find.over) else ""
+                } else if (birthdays && !noText) getString(R.string.photo_tip_birthdays) else when (model.source) {
                     PhotoModel.Source.CAMERA -> listOfNotNull(
                         getString(R.string.photo_tip),
                         getString(R.string.photo_tip_handwriting).takeIf { Prefs.apiKey(this).isEmpty() },
@@ -461,8 +487,8 @@ class PhotoActivity : MerksActivity() {
                 }
                 val tryAgain = if (again) retake else null
                 // Something read, but no date in it: it can still be kept, as a note.
-                val keep = if (find != null && model.noteWorthy(find)) asNote else null
-                val text = if (find != null && find.text.isNotBlank()) showText else null
+                val keep = if (find != null && !calendar && model.noteWorthy(find)) asNote else null
+                val text = if (find != null && !calendar && find.text.isNotBlank()) showText else null
                 only(*listOfNotNull(keep, tryAgain, byHand, text).toTypedArray())
             }
             PhotoModel.Stage.SAVED -> {
@@ -477,7 +503,12 @@ class PhotoActivity : MerksActivity() {
             }
             PhotoModel.Stage.FAILED -> {
                 status.setText(model.failure.takeIf { it != 0 } ?: R.string.photo_unreadable)
-                detail.text = ""
+                detail.text = when (model.failure) {
+                    R.string.photo_file_kind -> getString(R.string.photo_file_kinds)
+                    // Some apps pass a file on without letting others read it; from the phone's own files it works.
+                    R.string.photo_file_unreadable -> getString(R.string.photo_file_unreadable_tip)
+                    else -> ""
+                }
                 when {
                     model.failure == R.string.photo_no_camera || model.failure == R.string.photo_no_picker -> only(done)
                     !again -> only(done)
@@ -529,8 +560,10 @@ class PhotoActivity : MerksActivity() {
         noteBox.visibility = View.VISIBLE
         label.setText(R.string.photo_note_label)
         titleText.visibility = View.VISIBLE
+        coming?.let { handler.removeCallbacks(it) }
         rows.removeAllViews()
         rows.visibility = View.GONE
+        pickAll.visibility = View.GONE
         findViewById<View>(R.id.more_dates).visibility = View.GONE
         noteText.setHint(R.string.edit_add_text)
         // Dates were found too: back to them, should it have been a slip of the finger.
@@ -617,22 +650,83 @@ class PhotoActivity : MerksActivity() {
         }
         sourceHint.visibility = if (sourceHint.text.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.review_show_text).visibility = if (f.text.isBlank()) View.GONE else View.VISIBLE
-        rows.removeAllViews()
         others = Db(this).all()
         fun wasMarked(i: Int) = f.dates.getOrNull(i)?.chosen ?: true
         val groups = model.byName()
+        // One after the other, each adding its row: see [list].
+        val build = ArrayList<() -> Unit>()
+        fun single(i: Int) { build += { rows.addView(row(i, model.dates[i]) { markAll() }) } }
         if (groups != null) {
-            for ((name, own) in groups) {
-                if (model.bundled(own)) addGroup(name, own) else own.forEach { rows.addView(row(it, model.dates[it])) }
-            }
+            for ((name, own) in groups) if (model.bundled(own)) build += group(name, own) else own.forEach(::single)
         } else if (marked && !folded) {
             // All shown: the marked ones stay on top, the others follow under a heading of their own.
-            model.dates.indices.filter { wasMarked(it) }.forEach { rows.addView(row(it, model.dates[it])) }
-            rows.addView(layoutInflater.inflate(R.layout.item_photo_section, rows, false).also { androidx.core.view.ViewCompat.setAccessibilityHeading(it, true) })
-            model.dates.indices.filterNot { wasMarked(it) }.forEach { rows.addView(row(it, model.dates[it])) }
+            model.dates.indices.filter { wasMarked(it) }.forEach(::single)
+            build += { rows.addView(layoutInflater.inflate(R.layout.item_photo_section, rows, false).also { androidx.core.view.ViewCompat.setAccessibilityHeading(it, true) }) }
+            model.dates.indices.filterNot { wasMarked(it) }.forEach(::single)
         } else {
-            for ((i, d) in model.dates.withIndex()) if (!folded || wasMarked(i)) rows.addView(row(i, d))
+            model.dates.indices.filter { !folded || wasMarked(it) }.forEach(::single)
         }
+        // The kinds in it count, not the dates one of them was opened to show.
+        val tiles = groups?.sumOf { (_, own) -> if (model.bundled(own)) 1 else own.size } ?: build.size
+        pickAll.visibility = if (!folded && tiles > PhotoReader.MAX_DATES) View.VISIBLE else View.GONE
+        markAll()
+        list(build)
+    }
+
+    /** The rest of a long list, on its way. */
+    private var coming: Runnable? = null
+
+    /** The list is to be there in one go, once. */
+    private var whole = false
+
+    /**
+     * Fills the list with what [build] adds, row by row. The hundreds of a whole calendar would hold the screen up
+     * for seconds, so the first ones are there at once and the others follow in small lots; as many as there were
+     * before stay, so that the page does not jump after a change far down.
+     */
+    private fun list(build: List<() -> Unit>) {
+        coming?.let { handler.removeCallbacks(it) }
+        // Turned round, the page goes back to where it was: then all of it has to be there.
+        val before = if (whole) build.size else rows.childCount
+        whole = false
+        rows.removeAllViews()
+        val rest = build.iterator()
+        fun some(n: Int) {
+            repeat(n) { if (rest.hasNext()) rest.next()() }
+            coming = if (rest.hasNext()) Runnable { some(LOT) }.also { handler.post(it) } else null
+        }
+        some(maxOf(FIRST_LOT, before))
+    }
+
+    // What is in Merks already is not ticked along with the others, unless it is all of them.
+    private fun meant(own: Collection<Int>) = own.filterNot { model.dates[it].known }.ifEmpty { own.toList() }
+
+    private var marking = false
+
+    /** The tick above a long list: for all of them, for none, or for some. */
+    private fun markAll() {
+        if (marking) return
+        val all = meant(model.dates.indices.toList())
+        marking = true
+        pickAll.checkedState = state(all.count { model.dates[it].chosen }, all.size)
+        marking = false
+    }
+
+    private fun state(on: Int, all: Int) = when (on) {
+        0 -> MaterialCheckBox.STATE_UNCHECKED
+        all -> MaterialCheckBox.STATE_CHECKED
+        else -> MaterialCheckBox.STATE_INDETERMINATE
+    }
+
+    /** All of a whole calendar, or none, when only a few are wanted from it. */
+    private fun chooseAll(on: Boolean) {
+        for (i in meant(model.dates.indices.toList())) model.dates[i] = model.dates[i].copy(chosen = on)
+        if (model.byName() != null) return fillReview()
+        // The rows stay as they are but for their ticks: building hundreds anew would take its time.
+        marking = true
+        for (k in 0 until rows.childCount) rows.getChildAt(k).findViewById<MaterialCheckBox>(R.id.date_pick)?.run { isChecked = model.dates[tag as Int].chosen }
+        marking = false
+        markAll()
     }
 
     // What is in Merks already, for the hints beside the dates.
@@ -652,30 +746,25 @@ class PhotoActivity : MerksActivity() {
      * The many dates of one name in a calendar file as one row: "Restabfall, 26 Termine, 5. Januar bis 21.
      * Dezember", to be ticked or not all at once. The arrow shows them one by one below.
      */
-    private fun addGroup(name: String, own: List<Int>) {
+    private fun group(name: String, own: List<Int>): List<() -> Unit> {
         val v = layoutInflater.inflate(R.layout.item_photo_date, rows, false)
         wholeTimes(v.findViewById(R.id.date_day), v.findViewById(R.id.date_time))
         val dates = own.map { model.dates[it] }
         val open = name in model.open
         val pick = v.findViewById<MaterialCheckBox>(R.id.date_pick)
         pick.isSaveEnabled = false
-        // What is in Merks already is not ticked along with the others, unless it is all of them.
-        val meant = own.filterNot { model.dates[it].known }.ifEmpty { own }
-        var marking = false
+        val meant = meant(own)
         fun mark() {
-            val on = meant.count { model.dates[it].chosen }
             marking = true
-            pick.checkedState = when (on) {
-                0 -> MaterialCheckBox.STATE_UNCHECKED
-                meant.size -> MaterialCheckBox.STATE_CHECKED
-                else -> MaterialCheckBox.STATE_INDETERMINATE
-            }
+            pick.checkedState = state(meant.count { model.dates[it].chosen }, meant.size)
             marking = false
+            markAll()
         }
         mark()
         pick.setOnCheckedChangeListener { _, on ->
             if (marking) return@setOnCheckedChangeListener
             for (i in meant) model.dates[i] = model.dates[i].copy(chosen = on)
+            markAll()
             if (open) fillReview() else paint(v, on)
         }
         val number = resources.getQuantityString(R.plurals.photo_group, own.size, own.size)
@@ -714,16 +803,18 @@ class PhotoActivity : MerksActivity() {
                 fillReview()
             }
         }
-        rows.addView(v)
-        if (!open) return
+        val itself = listOf { rows.addView(v) }
+        if (!open) return itself
         val side = (24 * resources.displayMetrics.density).toInt()
-        for (i in own) {
-            val one = row(i, model.dates[i]) { mark() }
-            // Its name stands above, and what goes for all of them.
-            one.findViewById<View>(R.id.date_title).visibility = View.GONE
-            if (detail != null) one.findViewById<View>(R.id.date_detail).visibility = View.GONE
-            (one.layoutParams as android.view.ViewGroup.MarginLayoutParams).marginStart = side
-            rows.addView(one)
+        return itself + own.map { i ->
+            {
+                val one = row(i, model.dates[i]) { mark() }
+                // Its name stands above, and what goes for all of them.
+                one.findViewById<View>(R.id.date_title).visibility = View.GONE
+                if (detail != null) one.findViewById<View>(R.id.date_detail).visibility = View.GONE
+                (one.layoutParams as android.view.ViewGroup.MarginLayoutParams).marginStart = side
+                rows.addView(one)
+            }
         }
     }
 
@@ -739,6 +830,7 @@ class PhotoActivity : MerksActivity() {
         pick.isSaveEnabled = false
         pick.visibility = if (several) View.VISIBLE else View.GONE
         pick.isChecked = d.chosen
+        pick.tag = i
         v.findViewById<View>(R.id.date_words).updateLayoutParams<android.view.ViewGroup.MarginLayoutParams> { marginStart = px(if (!several) 10 else if (shortLines) 0 else 2) }
         // All of the words that fit: closer to the pencil, which can be hit beside it too.
         if (shortLines) v.findViewById<View>(R.id.date_change).updateLayoutParams { width = px(40) }
@@ -1003,15 +1095,22 @@ class PhotoActivity : MerksActivity() {
 
         /**
          * What the file picker offers. Many web sites hand out calendar files (refuse collections, matches)
-         * as "some data": what is really in a file is looked at when it is read.
+         * as "some data", or under a name of their own: what is really in a file is looked at when it is read.
+         * An archive is how Google hands out its calendars.
          */
         private val PICKED = arrayOf(
-            "image/*", "application/pdf", "text/calendar", "text/plain", "application/ics", "text/x-vcalendar",
-            "application/octet-stream", "application/force-download", "application/x-download",
+            "image/*", "application/pdf", "text/calendar", "text/*",
+            "application/ics", "application/x-ics", "application/ical", "application/calendar", "application/icalendar",
+            "application/octet-stream", "binary/octet-stream", "application/force-download", "application/x-download", "application/download",
+            "application/unknown", "application/x-unknown", "application/zip", "application/x-zip-compressed",
         )
         private const val DAY = "photo_day"
         private const val TIME = "photo_time"
         private const val CLOSE_AFTER_MS = 10_000
+
+        /** So many rows are there at once, more than any screen shows, and the others come so many at a time. */
+        private const val FIRST_LOT = 40
+        private const val LOT = 10
     }
 }
 
@@ -1089,6 +1188,32 @@ class PhotoModel : ViewModel() {
 
     private val main = Handler(Looper.getMainLooper())
 
+    /** Counts what was begun here: what an earlier one still brings after [startOver] is of no interest any more. */
+    private var round = 0
+
+    /** Forgets what is on the screen, for another file. */
+    fun startOver() {
+        round++
+        busy = false
+        stage = Stage.START
+        source = Source.CAMERA
+        find = null
+        dates.clear()
+        typed.clear()
+        noting = false
+        insteadOfDates = false
+        uris = emptyList()
+        shared = null
+        failure = 0
+        saved = emptyList()
+        savedBefore = emptyList()
+        editing = -1
+        pickedDay = null
+        filled = false
+        showAll = false
+        open.clear()
+    }
+
     fun fail(why: Int) {
         failure = why
         stage = Stage.FAILED
@@ -1119,13 +1244,14 @@ class PhotoModel : ViewModel() {
      */
     fun readShared(ctx: Context, uris: List<Uri>, text: String?) {
         val app = ctx.applicationContext
-        val dir = File(app.cacheDir, PhotoActivity.IMPORT_DIR)
+        // A folder of its own: cleaning up after an earlier file must not take this one away.
+        val dir = File(File(app.cacheDir, PhotoActivity.IMPORT_DIR), "$round")
         work(ctx, R.string.photo_file_unreadable, { dir.deleteRecursively() }) {
-            dir.deleteRecursively()
+            dir.parentFile?.deleteRecursively()
             dir.mkdirs()
             val files = uris.take(MAX_FILES).mapIndexedNotNull { i, uri -> copy(app, uri, File(dir, "in$i")) }
             if (files.isEmpty() && text.isNullOrBlank()) throw PhotoScan.Unreadable(R.string.photo_file_unreadable)
-            PhotoScan.readAll(app, files, text?.take(PhotoScan.MAX_TEXT), birthdays = taking == Taking.BIRTHDAY)
+            PhotoScan.readAll(app, files, text, birthdays = taking == Taking.BIRTHDAY)
         }
     }
 
@@ -1156,6 +1282,7 @@ class PhotoModel : ViewModel() {
     /** Runs [reading] in the background, then [cleanUp] whatever happens, and shows what was found. */
     private fun work(ctx: Context, unreadable: Int, cleanUp: () -> Unit, reading: () -> PhotoFind) {
         val app = ctx.applicationContext
+        val mine = round
         stage = Stage.READING
         busy = true
         Thread {
@@ -1163,7 +1290,7 @@ class PhotoModel : ViewModel() {
             var shown: List<PhotoDate> = emptyList()
             var why = unreadable
             try {
-                found = reading().let { if (taking == Taking.BIRTHDAY) it.copy(dates = birthdays(app, it.dates)) else it }
+                found = reading().let { if (taking == Taking.BIRTHDAY) it.copy(dates = birthdays(app, it.dates, it.title)) else it }
                 val all = Db(app).all()
                 shown = found.dates.map { recognised(app, it, all, found.title) }
             } catch (e: PhotoScan.Unreadable) {
@@ -1174,6 +1301,7 @@ class PhotoModel : ViewModel() {
                 runCatching(cleanUp)
             }
             main.post {
+                if (mine != round) return@post
                 busy = false
                 val f = found
                 if (f == null) {
@@ -1187,7 +1315,8 @@ class PhotoModel : ViewModel() {
                     showAll = false
                     open.clear()
                     stage = when {
-                        taking == Taking.NOTE && noteWorthy(f) -> Stage.NOTE
+                        // A calendar file is about dates, wherever it was opened from.
+                        taking == Taking.NOTE && noteWorthy(f) && !(f.exact && f.dates.isNotEmpty()) -> Stage.NOTE
                         f.dates.isEmpty() -> Stage.NOTHING
                         else -> Stage.REVIEW
                     }
@@ -1198,8 +1327,9 @@ class PhotoModel : ViewModel() {
     }
 
     /** Whose day it is and when, as birthdays every year; what names nobody stays out. */
-    private fun birthdays(ctx: Context, dates: List<PhotoDate>): List<PhotoDate> = dates.mapNotNull { d ->
-        Store.asBirthday(ctx, d.toParsed(d.title.orEmpty()))?.let { b ->
+    private fun birthdays(ctx: Context, dates: List<PhotoDate>, title: String): List<PhotoDate> = dates.mapNotNull { d ->
+        // The only one in a calendar file has its name above it.
+        Store.asBirthday(ctx, d.toParsed(title))?.let { b ->
             d.copy(title = b.title, time = null, end = null, lastDay = null, repeat = b.repeat, chosen = true)
         }
     }
@@ -1249,6 +1379,7 @@ class PhotoModel : ViewModel() {
         val read = find?.text?.trim().orEmpty().ifEmpty { text }.take(PhotoNote.MAX * 2)
         val from = mark() + read.ifEmpty { title }
         noting = true
+        val mine = round
         stage = Stage.SAVING
         busy = true
         Thread {
@@ -1258,6 +1389,7 @@ class PhotoModel : ViewModel() {
                 null
             }
             main.post {
+                if (mine != round) return@post
                 busy = false
                 if (id == null) {
                     fail(R.string.err_save)
@@ -1277,6 +1409,7 @@ class PhotoModel : ViewModel() {
         val picked = dates.filter { it.chosen || dates.size == 1 }
         val mark = mark()
         noting = false
+        val mine = round
         stage = Stage.SAVING
         busy = true
         Thread {
@@ -1293,6 +1426,7 @@ class PhotoModel : ViewModel() {
                 null
             }
             main.post {
+                if (mine != round) return@post
                 busy = false
                 if (ids == null) {
                     fail(R.string.err_save)
@@ -1350,16 +1484,21 @@ class PhotoModel : ViewModel() {
             .put("dates", JSONArray(dates.map { dateJson(it) }))
         if (f != null) {
             o.put("title", f.title).put("note", f.note ?: JSONObject.NULL).put("text", f.text).put("ai", f.byAi)
-                .put("exact", f.exact).put("left", f.left)
+                .put("exact", f.exact).put("left", f.left).put("over", f.over)
                 .put("summary", f.summary ?: JSONObject.NULL)
                 // What the page itself had marked, apart from what is ticked by now.
                 .put("marked", JSONArray(f.dates.map { it.chosen }))
         }
-        out.putString(STATE, o.toString())
+        // Packed: with the hundreds of dates of a whole calendar it is more than Android likes to keep.
+        val packed = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(packed).use { it.write(o.toString().toByteArray()) }
+        out.putByteArray(STATE, packed.toByteArray())
     }
 
     fun restore(from: Bundle) {
-        val o = from.getString(STATE)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        val o = from.getByteArray(STATE)?.let { packed ->
+            runCatching { JSONObject(java.util.zip.GZIPInputStream(packed.inputStream()).use { String(it.readBytes()) }) }.getOrNull()
+        } ?: return
         stage = runCatching { Stage.valueOf(o.getString("stage")) }.getOrDefault(Stage.START)
         source = runCatching { Source.valueOf(o.getString("source")) }.getOrDefault(Source.CAMERA)
         taking = Taking.from(o.optString("taking"))
@@ -1385,6 +1524,7 @@ class PhotoModel : ViewModel() {
                 if (o.isNull("summary")) null else o.optString("summary").ifEmpty { null },
                 o.optBoolean("exact"),
                 o.optInt("left"),
+                o.optInt("over"),
             )
         }
         // Once filled, the fields keep what was typed: Android puts it back by itself.
@@ -1432,8 +1572,8 @@ class PhotoModel : ViewModel() {
         /** From so many dates of one name on they are one row (see [byName]). */
         const val GROUP = 3
 
-        /** A letter, a few photos or the pages of a booking: more at once is something else. */
-        const val MAX_FILES = 5
+        /** A letter, a few photos, the pages of a booking or a handful of invitations: more at once is something else. */
+        const val MAX_FILES = 25
         const val MAX_FILE_BYTES = 30L * 1024 * 1024
     }
 }

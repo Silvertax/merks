@@ -341,6 +341,7 @@
         <item quantity="one">Die Datei enthält noch einen späteren Termin, der hier nicht dabei ist.</item>
         <item quantity="other">Die Datei enthält noch %d spätere Termine, die hier nicht dabei sind.</item>
     </plurals>
+    <string name="photo_pick_all">Alle auswählen</string>
     <string name="photo_group_open">Einzelne Termine zeigen</string>
     <string name="photo_group_close">Einzelne Termine ausblenden</string>
     <string name="span">%1$s bis %2$s</string>
@@ -406,6 +407,8 @@
     <string name="calendar_permission_needed">Ohne Zugriff auf den Kalender bleiben die Termine nur in Merks.</string>
     <string name="settings_import">Termine übernehmen</string>
     <string name="settings_import_hint">Aus dem Google-Kalender und anderen, nichts kommt doppelt</string>
+    <string name="settings_calendar_file">Kalenderdatei öffnen</string>
+    <string name="settings_calendar_file_hint">Eine .ics-Datei, z.&#160;B. von der Müllabfuhr, vom Verein oder aus einem anderen Kalender</string>
     <string name="import_reading">Die Kalender werden gelesen&#160;…</string>
     <string name="import_choose">Welche Kalender übernehmen?</string>
     <string name="import_go">Übernehmen</string>
@@ -464,6 +467,15 @@
     <string name="photo_tip_file">Tipp: Ein scharfes, gerades Foto vom Brief selbst liest sich am besten. Eine Kalenderdatei (.ics) wird genau übernommen.</string>
     <string name="photo_text_title_file">Gelesener Text</string>
     <string name="photo_file_unreadable">Die Datei ließ sich nicht öffnen.</string>
+    <string name="photo_file_unreadable_tip">Speichere sie auf dem Handy und wähle sie dann hier aus.</string>
+    <string name="photo_file_kind">Diese Art von Datei kann Merks nicht lesen.</string>
+    <string name="photo_file_kinds">Merks liest Bilder, PDFs, Texte und Kalenderdateien (.ics).</string>
+    <string name="photo_calendar_over">Nichts, was noch kommt</string>
+    <plurals name="photo_calendar_over_text">
+        <item quantity="one">Der Termin in dieser Kalenderdatei ist schon vorbei oder abgesagt.</item>
+        <item quantity="other">Alle %d Termine in dieser Kalenderdatei sind schon vorbei oder abgesagt.</item>
+    </plurals>
+    <string name="photo_calendar_empty">In der Kalenderdatei steht kein Termin.</string>
     <string name="photo_no_picker">Keine App zum Auswählen von Dateien gefunden.</string>
     <string name="read_from_file">Aus Datei oder Nachricht übernommen: „%1$s“</string>
     <string name="section_today">Heute</string>

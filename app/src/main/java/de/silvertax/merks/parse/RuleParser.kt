@@ -55,6 +55,19 @@ data class Repeat(val unit: RepeatUnit, val every: Int, val until: LocalDate? = 
         else month.with(TemporalAdjusters.dayOfWeekInMonth(nth, first.dayOfWeek))
     }
 
+    /** The days of the series when it begins on [first], in order and without a look at [until]. */
+    fun days(first: LocalDate): Sequence<LocalDate> =
+        if (unit == RepeatUnit.WORKDAY) generateSequence(first) { it.plusDays(1) }.filter { it.dayOfWeek.value <= 5 }
+        else generateSequence(0L) { it + every }.map { n ->
+            when (unit) {
+                RepeatUnit.DAY -> first.plusDays(n)
+                RepeatUnit.WEEK -> first.plusWeeks(n)
+                RepeatUnit.MONTH -> first.plusMonths(n)
+                RepeatUnit.YEAR -> first.plusYears(n)
+                else -> dayInMonth(first, n)
+            }
+        }
+
     companion object {
         /** Which one of its weekday in its month [day] is: 1 for the first Monday, 2 for the second. */
         fun nth(day: LocalDate): Int = (day.dayOfMonth - 1) / 7 + 1

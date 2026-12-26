@@ -18,6 +18,7 @@ import de.silvertax.merks.parse.AiPhotoResult
 import de.silvertax.merks.parse.BirthdayReader
 import de.silvertax.merks.parse.IcsReader
 import de.silvertax.merks.parse.Kind
+import de.silvertax.merks.parse.Letters
 import de.silvertax.merks.parse.OcrWord
 import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.PhotoDate
@@ -28,8 +29,11 @@ import de.silvertax.merks.parse.PlanReader
 import de.silvertax.merks.parse.ScreenReader
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.zip.ZipInputStream
 
 /**
  * From a photo, a picture, a PDF, a calendar file or a text to the appointments in it. With an AI
@@ -56,8 +60,9 @@ object PhotoScan {
     /** A message or a text file; longer is no message about an appointment. */
     const val MAX_TEXT = 20_000
 
-    /** A calendar file is read whole, but not without end: years of appointments fit. */
-    const val MAX_CALENDAR = 4_000_000
+    /** From an archive so many calendars are read, and so much of it is unpacked at most. */
+    private const val MAX_UNPACKED = 25
+    private const val MAX_UNPACKED_BYTES = 60L * 1024 * 1024
 
     /** The parts that need a camera picture, native code or the network. Tests put stand-ins here. */
     interface Parts {
@@ -99,23 +104,34 @@ object PhotoScan {
     class Unreadable(val why: Int) : Exception()
 
     /** What a file is, by its first bytes: names and types given by other apps are often wrong. */
-    enum class Content { PICTURE, PDF, CALENDAR, TEXT }
+    enum class Content { PICTURE, PDF, CALENDAR, TEXT, ARCHIVE }
 
     fun contentOf(file: File): Content {
-        val head = file.inputStream().use { input -> ByteArray(512).let { it.copyOf(input.read(it).coerceAtLeast(0)) } }
-        val text = String(head, Charsets.UTF_8)
+        val head = headOf(file)
+        val wide = Letters.utf16(head)
+        val text = String(head, wide ?: Charsets.UTF_8)
         return when {
             text.startsWith("%PDF-") -> Content.PDF
+            text.startsWith("PK\u0003\u0004") -> Content.ARCHIVE
             IcsReader.isCalendar(text) -> Content.CALENDAR
             // Pictures start with bytes no text has: JPEG, PNG, GIF, WebP, HEIC.
-            head.isNotEmpty() && head.take(512).none { it == 0.toByte() } && looksLikeText(head) -> Content.TEXT
+            head.isNotEmpty() && (wide != null || head.none { it == 0.toByte() }) && looksLikeText(text) -> Content.TEXT
             else -> Content.PICTURE
         }
     }
 
-    private fun looksLikeText(head: ByteArray): Boolean {
-        val s = String(head, Charsets.UTF_8)
-        return s.count { it == '\uFFFD' || (it < ' ' && it != '\n' && it != '\r' && it != '\t') } <= s.length / 50
+    private fun headOf(file: File): ByteArray = file.inputStream().use { input -> ByteArray(1024).let { it.copyOf(input.read(it).coerceAtLeast(0)) } }
+
+    // An "ü" as Windows wrote it is no sign in UTF-8, and a German text has some.
+    private fun looksLikeText(s: String): Boolean =
+        s.count { it < ' ' && it != '\n' && it != '\r' && it != '\t' } <= s.length / 50 && s.count { it == '\uFFFD' } <= s.length / 12
+
+    /** Whether [file] begins like a picture; what is none is another kind of file, which Merks cannot read. */
+    private fun isPicture(file: File): Boolean {
+        val head = runCatching { headOf(file) }.getOrNull() ?: return false
+        fun has(at: Int, vararg bytes: Int) = head.size >= at + bytes.size && bytes.indices.all { head[at + it].toInt() and 0xFF == bytes[it] }
+        fun says(at: Int, word: String) = has(at, *word.map { it.code }.toIntArray())
+        return has(0, 0xFF, 0xD8) || has(0, 0x89, 0x50, 0x4E, 0x47) || says(0, "GIF8") || says(0, "RIFF") && says(8, "WEBP") || says(0, "BM") || says(4, "ftyp")
     }
 
     /**
@@ -125,27 +141,68 @@ object PhotoScan {
      * what is read is a list of birthdays, not appointments.
      */
     fun readAll(ctx: Context, files: List<File>, text: String?, birthdays: Boolean = false): PhotoFind {
-        val contents = files.associateWith { runCatching { contentOf(it) }.getOrNull() }
+        fun kind(f: File) = runCatching { contentOf(f) }.getOrNull()
+        val contents = files.flatMap { f -> if (kind(f) == Content.ARCHIVE) unpacked(f).ifEmpty { listOf(f) } else listOf(f) }.associateWith { kind(it) }
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
-        val calendars = contents.filterValues { it == Content.CALENDAR }.keys.map { IcsReader.read(it.readText().take(MAX_CALENDAR), now, zone) }
+        val calendars = contents.filterValues { it == Content.CALENDAR }.keys.map { f -> f.inputStream().use { IcsReader.read(IcsReader.lines(it), now, zone) } }
         if (calendars.any { it.dates.isNotEmpty() }) return merged(calendars)
-        val texts = (listOfNotNull(text) + contents.filterValues { it == Content.TEXT }.keys.map { it.readText().take(MAX_TEXT) })
+        val texts = (listOfNotNull(text?.let { if (IcsReader.isCalendar(it.take(1024))) it else it.take(MAX_TEXT) }) + contents.filterValues { it == Content.TEXT }.keys.map { Letters.text(it.readBytes()).take(MAX_TEXT) })
             .map { it.trim() }.filter { it.isNotEmpty() }
         val pictures = contents.filterValues { it == Content.PICTURE || it == Content.PDF }.keys.toList()
         if (pictures.isNotEmpty()) {
             val read = try {
                 read(ctx, pictures, birthdays = birthdays)
             } catch (e: Unreadable) {
-                if (texts.isEmpty()) throw e
+                // No picture at all, but a song or a letter from a word processor: say what can be read.
+                if (texts.isEmpty() && calendars.isEmpty()) throw if (e.why == R.string.photo_unreadable && pictures.none { isPicture(it) }) Unreadable(R.string.photo_file_kind) else e
                 null
             }
             if (read != null && (read.dates.isNotEmpty() || texts.isEmpty())) return read
         }
+        // A calendar with nothing to come says so itself, more plainly than the mail it came with.
+        if (calendars.isNotEmpty() && (texts.isEmpty() || calendars.any { it.over > 0 })) return merged(calendars)
         if (texts.isNotEmpty()) return texts.joinToString("\n\n").let { if (birthdays) birthdaysIn(it, now) else readText(ctx, it) }
-        if (calendars.isNotEmpty()) return merged(calendars)
-        throw Unreadable(R.string.photo_file_unreadable)
+        throw Unreadable(if (contents.containsValue(Content.ARCHIVE)) R.string.photo_file_kind else R.string.photo_file_unreadable)
     }
+
+    /** The calendar files in the archive [file], unpacked beside it: Google hands out its calendars in one. */
+    private fun unpacked(file: File): List<File> {
+        val dir = File(file.parentFile, file.name + "-files").apply { mkdirs() }
+        val out = mutableListOf<File>()
+        var room = MAX_UNPACKED_BYTES
+        try {
+            ZipInputStream(file.inputStream().buffered()).use { zip ->
+                while (out.size < MAX_UNPACKED && room > 0) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.isDirectory || CALENDAR_ENDS.none { entry.name.endsWith(it, ignoreCase = true) }) continue
+                    // Under a name of its own: the one in the archive could lead anywhere.
+                    val to = File(dir, "in${out.size}")
+                    to.outputStream().use { room -= copy(zip, it, room) }
+                    if (contentOf(to) == Content.CALENDAR) out += to
+                }
+            }
+        } catch (e: java.io.IOException) {
+            // Damaged, or locked with a password: what came out of it until then counts.
+        }
+        return out
+    }
+
+    /** Copies [from] until it ends or [most] bytes are through, and returns how many there were. */
+    private fun copy(from: InputStream, to: OutputStream, most: Long): Long {
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (total < most) {
+            val n = from.read(buffer, 0, minOf(buffer.size.toLong(), most - total).toInt())
+            if (n < 0) break
+            to.write(buffer, 0, n)
+            total += n
+        }
+        return total
+    }
+
+    /** How the names of calendar files end. */
+    private val CALENDAR_ENDS = listOf(".ics", ".ical", ".icalendar", ".ifb", ".vcs")
 
     private fun merged(finds: List<PhotoFind>): PhotoFind {
         if (finds.size == 1) return finds[0]
@@ -154,7 +211,10 @@ object PhotoScan {
         val dates = finds.flatMap { f -> f.dates.map { it.copy(title = it.title ?: f.title.ifEmpty { null }, detail = it.detail ?: f.note) } }
             .sortedWith(compareBy({ it.day }, { it.time }))
         val shown = dates.take(IcsReader.MAX)
-        return first.copy(note = null, dates = shown, text = finds.joinToString("\n\n") { it.text }, left = finds.sumOf { it.left } + dates.size - shown.size)
+        return first.copy(
+            note = null, dates = shown, text = finds.joinToString("\n\n") { it.text }, left = finds.sumOf { it.left } + dates.size - shown.size,
+            over = if (dates.isEmpty()) finds.sumOf { it.over } else 0,
+        )
     }
 
     /** Reads the photo in [file]. */
@@ -395,10 +455,11 @@ object PhotoScan {
      * dentist") by the rules for speaking.
      */
     fun readText(ctx: Context, text: String): PhotoFind {
-        val clean = text.trim().take(MAX_TEXT)
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
-        if (IcsReader.isCalendar(clean)) return IcsReader.read(clean, now, zone)
+        // Read whole: cut off after some pages, a calendar would lose dates.
+        if (IcsReader.isCalendar(text.take(1024))) return IcsReader.read(text, now, zone)
+        val clean = text.trim().take(MAX_TEXT)
         val ai = Store.askAi(ctx) { key, model -> parts.aiText(key, model, clean, now, zone) }?.find
         if (ai != null && ai.dates.isNotEmpty()) return ai.copy(text = clean)
         val spoken = Store.readAllByRules(ctx, clean, now).filter { p ->

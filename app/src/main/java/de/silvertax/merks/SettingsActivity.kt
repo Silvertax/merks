@@ -244,6 +244,7 @@ class SettingsActivity : MerksActivity() {
         showOthersRow()
         checkOwnCalendarIsThere()
         findViewById<View>(R.id.row_import).setOnClickListener { importCalendars() }
+        findViewById<View>(R.id.row_calendar_file).setOnClickListener { startActivity(PhotoActivity.pickIntent(this)) }
         // Opened for it from the empty list: straight to it, once.
         if (first && intent.getBooleanExtra(EXTRA_IMPORT, false)) {
             intent.removeExtra(EXTRA_IMPORT)

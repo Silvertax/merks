@@ -34,5 +34,14 @@
             app:rowHint="@string/settings_import_hint"
             app:rowIcon="@drawable/ic_download"
             app:rowTitle="@string/settings_import" />
+
+        <!-- The same from a file, for those who look for it here: the button "File" on the main screen opens it, too. -->
+        <de.silvertax.merks.SettingRow
+            android:id="@+id/row_calendar_file"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/settings_calendar_file_hint"
+            app:rowIcon="@drawable/ic_attach"
+            app:rowTitle="@string/settings_calendar_file" />
     </de.silvertax.merks.RowGroup>
 </merge>

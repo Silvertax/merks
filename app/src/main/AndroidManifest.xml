@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -67,14 +68,33 @@
             android:exported="true"
             android:taskAffinity="de.silvertax.merks.photo"
             android:windowSoftInputMode="adjustResize">
+            <!--
+                Calendar files go by many names, and some apps only know them as "some data": what is
+                really in a file is looked at when it is read. Capital letters count here, and the older
+                files (.vcs) are passed on with one.
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="text/calendar" />
-                <data android:mimeType="application/ics" />
                 <data android:mimeType="text/x-vcalendar" />
+                <data android:mimeType="text/x-vCalendar" tools:ignore="AppLinkUrlError" />
+                <data android:mimeType="text/vcalendar" />
+                <data android:mimeType="text/ical" />
+                <data android:mimeType="text/ics" />
+                <data android:mimeType="application/ics" />
+                <data android:mimeType="application/x-ics" />
+                <data android:mimeType="application/ical" />
+                <data android:mimeType="application/calendar" />
+                <data android:mimeType="application/icalendar" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
             <!--
@@ -86,18 +106,57 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-                <data android:mimeType="application/pdf" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:mimeType="text/calendar" />
-                <data android:mimeType="application/ics" />
                 <data android:mimeType="text/x-vcalendar" />
+                <data android:mimeType="text/x-vCalendar" tools:ignore="AppLinkUrlError" />
+                <data android:mimeType="text/vcalendar" />
+                <data android:mimeType="text/ical" />
+                <data android:mimeType="text/ics" />
+                <data android:mimeType="application/ics" />
+                <data android:mimeType="application/x-ics" />
+                <data android:mimeType="application/ical" />
+                <data android:mimeType="application/calendar" />
+                <data android:mimeType="application/icalendar" />
+            </intent-filter>
+            <!--
+                Opened under any other name, or none: by how the file is called. Before Android 12 the
+                pattern has to say how many dots come before the ending ("Termin 24.12.2026.ics").
+            -->
+            <intent-filter tools:ignore="UnusedAttribute">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathSuffix=".ics" />
+                <data android:pathSuffix=".ICS" />
+                <data android:pathSuffix=".ical" />
+                <data android:pathSuffix=".vcs" />
+                <data android:pathPattern=".*\\.ics" />
+                <data android:pathPattern=".*\\..*\\.ics" />
+                <data android:pathPattern=".*\\..*\\..*\\.ics" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.ics" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.ics" />
+                <data android:pathPattern=".*\\.ICS" />
+                <data android:pathPattern=".*\\..*\\.ICS" />
+                <data android:pathPattern=".*\\.ical" />
+                <data android:pathPattern=".*\\..*\\.ical" />
+                <data android:pathPattern=".*\\.vcs" />
+                <data android:pathPattern=".*\\..*\\.vcs" />
+            </intent-filter>
+            <intent-filter tools:ignore="UnusedAttribute">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:pathSuffix=".ics" />
+                <data android:pathSuffix=".ICS" />
+                <data android:pathPattern=".*\\.ics" />
+                <data android:pathPattern=".*\\..*\\.ics" />
+                <data android:pathPattern=".*\\..*\\..*\\.ics" />
             </intent-filter>
         </activity>
 

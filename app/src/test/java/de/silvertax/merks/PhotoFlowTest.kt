@@ -821,7 +821,7 @@ class PhotoFlowTest {
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, asked.intent.action)
         // Calendar files too as web sites hand them out, as "some data".
         val offered = asked.intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)!!.toList()
-        assertTrue(offered.toString(), offered.containsAll(listOf("image/*", "application/pdf", "text/calendar", "text/plain", "application/octet-stream")))
+        assertTrue(offered.toString(), offered.containsAll(listOf("image/*", "application/pdf", "text/calendar", "text/*", "application/octet-stream")))
         shadowOf(activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(offer("Brief.jpg", jpegBytes)))
         waitFor { !model(activity).busy && model(activity).stage != PhotoModel.Stage.READING }
         assertEquals(PhotoModel.Stage.REVIEW, model(activity).stage)

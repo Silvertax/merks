@@ -213,6 +213,20 @@
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
+                <!-- Above a long list: of a whole calendar, sometimes only a few are wanted. -->
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/pick_all"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="@dimen/form_side"
+                    android:minHeight="48dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="@string/photo_pick_all"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:visibility="gone" />
+
                 <LinearLayout
                     android:id="@+id/dates"
                     android:layout_width="match_parent"

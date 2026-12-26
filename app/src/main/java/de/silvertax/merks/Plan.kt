@@ -490,7 +490,9 @@ object Plan {
             .filter { it.id != e.id && it.kind == Kind.APPOINTMENT && !it.allDay && !it.done && it.start != null }
             .mapNotNull { o ->
                 val length = (o.end?.takeIf { it > o.start!! } ?: (o.start!! + ASSUMED_LENGTH)) - o.start!!
-                occurrences(o, zone).map { it.toInstant().toEpochMilli() }
+                if (o.repeat == null) return@mapNotNull (o to o.start!!).takeIf { (_, at) -> at < until && at + length > from }
+                // Not from the beginning: a daily series has hundreds of dates behind it, and this is asked for every date of a calendar.
+                occurrences(o, zone, Instant.ofEpochMilli(from - length).atZone(zone).toLocalDate()).map { it.toInstant().toEpochMilli() }
                     .takeWhile { it < until }
                     .firstOrNull { it + length > from }
                     ?.let { o to it }

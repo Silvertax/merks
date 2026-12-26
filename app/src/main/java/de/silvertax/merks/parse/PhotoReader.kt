@@ -62,6 +62,8 @@ data class PhotoFind(
     val exact: Boolean = false,
     /** So many later dates of a calendar file were too many to be listed. */
     val left: Int = 0,
+    /** So many appointments are in a calendar file of which none is to come: over or called off. */
+    val over: Int = 0,
 )
 
 /**
