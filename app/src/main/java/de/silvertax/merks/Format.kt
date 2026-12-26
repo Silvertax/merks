@@ -66,10 +66,6 @@ object Format {
         return t.plus(Duration.ofMillis(end - start))
     }
 
-    /** Whether [end] has to say its day: a night out from 10 to 1 is plain, a congress until Sunday is not. */
-    private fun daysApart(t: ZonedDateTime, end: ZonedDateTime): Boolean =
-        end.toLocalDate() != t.toLocalDate() && !end.isBefore(t.plusHours(18))
-
     /**
      * "14:00 Uhr", or "14:00–16:00 Uhr" / "2:00 PM – 4:00 PM" when the end is known, past midnight too
      * ("22:00–01:00 Uhr"); days later "18:00 Uhr – So., 20. Dez., 12:00 Uhr".
@@ -77,7 +73,7 @@ object Format {
     private fun clock(ctx: Context, e: Entry, t: ZonedDateTime): String {
         val end = endOf(e, t) ?: return time(ctx, t)
         return when {
-            daysApart(t, end) -> time(ctx, t) + " – " + mediumDate(ctx, end) + ", " + time(ctx, end)
+            Plan.daysApart(t, end) -> time(ctx, t) + " – " + mediumDate(ctx, end) + ", " + time(ctx, end)
             Lang.isGerman(ctx) -> pattern(ctx, "HH:mm").format(t) + "–" + time(ctx, end)
             DateFormat.is24HourFormat(ctx) -> time(ctx, t) + "–" + time(ctx, end)
             else -> time(ctx, t) + " – " + time(ctx, end)
@@ -120,7 +116,7 @@ object Format {
     /** From when until when, without a word to it: "10:00–10:45" / "10:00 AM – 10:45 AM". */
     fun clocks(ctx: Context, e: Entry, start: Long): String {
         val t = zoned(start)
-        val end = endOf(e, t)?.takeIf { !daysApart(t, it) } ?: return startClock(ctx, start)
+        val end = endOf(e, t)?.takeIf { !Plan.daysApart(t, it) } ?: return startClock(ctx, start)
         val plain = Lang.isGerman(ctx) || DateFormat.is24HourFormat(ctx)
         return startClock(ctx, start) + (if (plain) "–" else " – ") + startClock(ctx, end.toInstant().toEpochMilli())
     }
@@ -132,7 +128,7 @@ object Format {
     fun blockTime(ctx: Context, e: Entry, start: Long): String? {
         if (e.allDay) return null
         val t = zoned(start)
-        return if (endOf(e, t)?.let { daysApart(t, it) } == true) time(ctx, t) else clock(ctx, e, t)
+        return if (endOf(e, t)?.let { Plan.daysApart(t, it) } == true) time(ctx, t) else clock(ctx, e, t)
     }
 
     /**
@@ -143,7 +139,7 @@ object Format {
         if (start == null) return ""
         val c = Lang.context(ctx)
         val t = zoned(start)
-        endOf(e, t)?.takeIf { daysApart(t, it) }?.let { return c.getString(R.string.until_day, mediumDate(ctx, it) + ", " + time(ctx, it)) }
+        endOf(e, t)?.takeIf { Plan.daysApart(t, it) }?.let { return c.getString(R.string.until_day, mediumDate(ctx, it) + ", " + time(ctx, it)) }
         if (!e.allDay) return ""
         lastDay(e, t)?.let { return c.getString(R.string.until_day, mediumDate(ctx, it)) }
         // Someone's day is a whole one anyway.

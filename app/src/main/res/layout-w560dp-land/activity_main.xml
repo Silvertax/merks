@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The main screen held sideways: the list on the left with all of the height, the buttons beside it. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<de.silvertax.merks.RoomLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/colorBackground"
@@ -38,6 +39,8 @@
 
             <include layout="@layout/main_header" />
 
+            <include layout="@layout/main_month" />
+
             <Space
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -46,4 +49,4 @@
             <include layout="@layout/main_buttons" />
         </LinearLayout>
     </ScrollView>
-</LinearLayout>
+</de.silvertax.merks.RoomLayout>

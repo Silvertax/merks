@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What one setting consists of, see SettingRow; a switch is added where there is one. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <ImageView
+        android:id="@+id/row_symbol"
+        style="@style/Merks.Setting.Symbol"
+        android:importantForAccessibility="no" />
+
+    <!-- The track of a slider begins a little before the words. -->
+    <LinearLayout
+        android:id="@+id/row_words"
+        style="@style/Merks.Setting.Words"
+        android:clipChildren="false">
+
+        <de.silvertax.merks.WholeWords
+            android:id="@+id/row_name"
+            style="@style/Merks.Setting.Title" />
+
+        <de.silvertax.merks.WholeWords
+            android:id="@+id/row_line"
+            style="@style/Merks.Setting.Hint" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/row_sign"
+        style="@style/Merks.Setting.Icon"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+</merge>

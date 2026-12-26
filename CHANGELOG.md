@@ -2,6 +2,30 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
+## 0.31.0
+
+The month at a glance, and settings that all look alike.
+
+### New
+
+- **The month**: tap the date at the top, or swipe down on it, and the month unfolds, with a dot under each day for what is on it, in the colour of what it is. Tap a day to see what is on it and what comes after. A swipe to the side goes on to the next day or the next month; the name of the month, "Back" or a swipe up folds it again.
+- **Add on a day**: with a day chosen, what you say or type goes on that day, unless you name another. On a free day, a tap on "Nothing planned" opens the form for it.
+- **Each date of a series**: in the month a series is on every one of its dates, and the details of one can leave out just that date, however far ahead it is.
+
+### Changed
+
+- **The settings look alike on every page**: a symbol in front, the name, and one line below it that says what is chosen or what the setting does. What else there is to know stands once below the group. What does not apply is not there, instead of pale.
+- **Colours and mascots** are shown as large dots and pictures in line with their names, and the one chosen stands in front of its setting.
+- **AI**: the page says first whether it is on and how the last request went. Key and model are kept as you type them, without a button.
+- **Appointments from the screen** has a page of its own, with a tick on each way that is set up.
+- **Pauses while speaking**: a sentence above the slider says how long Merks waits.
+- **Restoring a backup** asks with two choices that each say what they do.
+
+### Fixed
+
+- A long word in the title of a question was broken in very large print.
+- Dates in headings stay in one piece where a line ends.
+
 ## 0.30.0
 
 The rest of the app in the look of the settings and forms of 0.29.0, laid out like a calendar.

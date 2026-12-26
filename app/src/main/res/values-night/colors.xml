@@ -11,6 +11,8 @@
     <!-- Birthdays: a rose as calm as the other two. -->
     <color name="m_birthday">#69264A</color>
     <color name="m_on_birthday">#FFD9E3</color>
+    <color name="m_reminder_mark">#FFC46B</color>
+    <color name="m_birthday_mark">#FFB0C9</color>
     <color name="m_background">#141312</color>
     <color name="m_on_background">#E8E4DD</color>
     <color name="m_surface">#141312</color>

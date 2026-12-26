@@ -45,8 +45,8 @@
     <string name="next_up_none">Nothing planned</string>
     <string name="next_up_widget_description">Shows what comes next</string>
     <string name="channel_next_up">Up next</string>
-    <string name="settings_next_up">Always show what\'s next</string>
-    <string name="settings_next_up_hint">As a quiet notification, also on the lock screen.</string>
+    <string name="settings_next_up">Show what\'s next</string>
+    <string name="settings_next_up_hint">All the time, as a quiet notification, also on the lock screen</string>
     <string name="notifications_off">Notifications are off for Merks. Please allow them in the Android settings.</string>
     <string name="undone">Removed again</string>
 
@@ -127,7 +127,7 @@
     <string name="notif_reminder_late">Missed: %1$s</string>
 
     <string name="channel_confirm">Confirmations</string>
-    <string name="update_text">Version %1$s is available.</string>
+    <string name="update_text">Version %1$s is available</string>
     <string name="update_get">Update now</string>
     <string name="update_downloading">Downloading version %1$s&#160;…</string>
     <string name="update_downloading_percent">Downloading version %1$s&#160;… %2$d %%</string>
@@ -140,28 +140,29 @@
     <string name="update_not_allowed">Without that permission, Merks cannot install the update itself.</string>
     <string name="update_installed">Installed: version %1$s</string>
     <string name="update_checking">Checking&#160;…</string>
-    <string name="update_none">You have the latest version (%1$s).</string>
+    <string name="update_none">You have the latest version (%1$s)</string>
     <string name="update_failed">The check did not work. Check your internet connection.</string>
 
-    <string name="settings_compact">Small display while speaking</string>
+    <string name="settings_compact">Small display</string>
     <string name="settings_pause">Pauses while speaking</string>
-    <string name="settings_pause_hint">How long Merks waits for you to go on. All the way left, it listens until you tap “Done speaking”.</string>
-    <string name="pause_off">Off: until I tap “Done speaking”</string>
+    <string name="pause_off">Merks listens until you tap “Done speaking”</string>
     <string name="pause_off_short">Off</string>
     <string name="pause_seconds_short">%1$s s</string>
+    <!-- %1$s is the number as the language writes it, with its half. -->
     <plurals name="pause_seconds">
-        <item quantity="one">%1$s second</item>
-        <item quantity="other">%1$s seconds</item>
+        <item quantity="one">Merks waits %1$s second for more words</item>
+        <item quantity="other">Merks waits %1$s seconds for more words</item>
     </plurals>
-    <string name="settings_compact_hint">Just a card at the bottom instead of the whole screen.</string>
-    <string name="settings_updates">Check for updates now</string>
-    <string name="settings_updates_hint">Merks asks GitHub for this. No personal data is sent, and nothing is installed until you tap “Update now”.</string>
+    <string name="settings_compact_hint">While speaking just a card at the bottom</string>
+    <string name="settings_updates">Check for updates</string>
+    <string name="settings_updates_hint">Merks asks GitHub for this and sends no personal data. Nothing is installed until you tap “Update now”.</string>
     <string name="update_later">Later</string>
     <string name="update_banner">Version %1$s is out.</string>
     <string name="remind_banner_off">Merks is not allowed to show reminders. You would not notice when something is due.</string>
     <string name="remind_banner_late">Reminders may come late: the phone does not let Merks ring to the minute.</string>
     <string name="remind_banner_on">Switch on</string>
-    <string name="settings_auto_updates">Look for updates when opening</string>
+    <string name="settings_auto_updates">Check automatically</string>
+    <string name="settings_auto_updates_hint">When opening Merks</string>
 
 
     <string name="action_done">Done</string>
@@ -172,7 +173,6 @@
     <string name="is_done">Done ✓</string>
 
     <string name="settings_model_title">Model</string>
-    <string name="settings_model_label">Leave empty for the default. Key and model are checked as soon as you leave a field.</string>
     <string name="settings_model_hint" translatable="false">claude-haiku-5-5</string>
     <string name="ai_model_reset">Invalid entry (“%1$s”), reset to Haiku 5.5.</string>
     <string name="ai_default_gone">Anthropic no longer offers the default model Haiku 5.5. Please enter another model.</string>
@@ -182,10 +182,14 @@
     <string name="ai_key_invalid">Anthropic does not accept this key. Please check it.</string>
     <string name="ai_model_unchecked">Couldn\'t check right now (no internet?). “%1$s” stays as entered.</string>
     <string name="settings_test">Test AI now</string>
-    <string name="ai_status_off">AI is off: no key entered. The built-in rules are used.</string>
-    <string name="ai_status_unused">AI is set up but hasn\'t been used yet.</string>
-    <string name="ai_status_ok">Last AI request (%1$s): worked.</string>
-    <string name="ai_status_failed">Last AI request (%1$s): failed, the built-in rules stepped in.</string>
+    <string name="ai_is_off">AI is off</string>
+    <string name="ai_is_on">AI is on</string>
+    <string name="ai_is_failing">AI is not working right now</string>
+    <string name="settings_test_hint">With a sample sentence</string>
+    <string name="ai_status_off">Merks understands clear phrases without it. With a key from Anthropic (sk-ant-…) it also understands free speech and handwriting on photos.</string>
+    <string name="ai_status_unused">Not used yet</string>
+    <string name="ai_status_ok">Last request (%1$s): worked.</string>
+    <string name="ai_status_failed">Last request (%1$s): failed, the built-in rules stepped in.</string>
     <string name="ai_test_no_key">Please enter a key first to test.</string>
     <string name="ai_test_running">Testing&#160;…</string>
     <string name="ai_test_ok">Works with %1$s.\nExample “%2$s” understood as: %3$s, %4$s</string>
@@ -197,8 +201,9 @@
     <string name="settings_page_widgets">Widgets and quick start</string>
     <string name="settings_page_updates">Updates</string>
     <string name="settings_page_ai">AI</string>
+    <string name="settings_key_title">API key</string>
     <string name="about_look">Language, theme, colour, mascot</string>
-    <string name="about_widgets">Tile, reading screenshots</string>
+    <string name="about_widgets">Tile, appointments from the screen</string>
     <string name="about_speaking">Pauses, small display</string>
     <string name="about_reminders">Appointments and birthdays</string>
     <string name="about_calendar">Merks and the phone\'s calendar</string>
@@ -208,7 +213,7 @@
     <string name="about_backup">For a new phone</string>
     <string name="about_updates">Version %1$s</string>
     <string name="settings_oled">OLED mode</string>
-    <string name="settings_oled_hint">Pure black in the dark theme. Saves power on OLED screens.</string>
+    <string name="settings_oled_hint">Pure black in the dark theme, saves power</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_auto">Automatic (like the phone)</string>
     <string name="theme_light">Light</string>
@@ -224,13 +229,13 @@
     <string name="accent_mix_title">Which colours to mix?</string>
     <string name="section_reminders">Reminders</string>
     <string name="back">Back</string>
-    <string name="settings_ai_text">Merks understands clear phrases like “tomorrow at 10” without AI. With an Anthropic API key it also understands free speech and handwriting on photos. The spoken text and the photo are then sent to Anthropic.</string>
-    <string name="settings_ai_hint">API key (sk-ant-…)</string>
+    <string name="settings_ai_hint">Paste it here</string>
+    <string name="settings_ai_note">With a key, the spoken text and photos to be read are sent to Anthropic. With no model entered, Merks takes the default.</string>
     <string name="settings_saved">Saved</string>
     <string name="widget_description">One tap, then speak</string>
 
     <string name="settings_language">Language</string>
-    <string name="settings_language_auto">Automatic (phone language)</string>
+    <string name="settings_language_auto">Automatic (like the phone)</string>
     <string name="language_de" translatable="false">Deutsch</string>
     <string name="language_en" translatable="false">English</string>
 
@@ -352,15 +357,16 @@
     <!-- Merks as the calendar, and when appointments remind -->
     <string name="section_calendar">Calendar</string>
     <string name="settings_own_calendar">Merks as the calendar</string>
-    <string name="settings_own_calendar_hint">Appointments stay in Merks only, not in the phone\'s calendar.</string>
+    <string name="settings_own_calendar_hint">Appointments only in Merks, not in the phone\'s calendar</string>
     <string name="settings_show_others">Visible to other apps</string>
-    <string name="settings_show_others_hint">So your watch or apps like Shima show your appointments too. Not in your Google account.</string>
+    <string name="settings_show_others_hint">Your watch or apps like Shima show your appointments too</string>
     <plurals name="shown_to_others">
         <item quantity="one">%d appointment in the calendar “Merks”</item>
         <item quantity="other">%d appointments in the calendar “Merks”</item>
     </plurals>
     <string name="show_others_failed">This phone does not allow a calendar of Merks\'s own.</string>
     <string name="settings_leads">Remind me of appointments</string>
+    <string name="settings_leads_title">Appointments</string>
     <string name="settings_leads_hint">All-day appointments notify you at 8 in the morning.</string>
     <string name="settings_birthday_leads">Remind me of birthdays</string>
     <string name="settings_birthday_time">Time of day for birthdays</string>
@@ -404,7 +410,7 @@
     <string name="not_now">Not now</string>
     <string name="calendar_permission_needed">Without access to the calendar, appointments stay in Merks only.</string>
     <string name="settings_import">Import appointments</string>
-    <string name="settings_import_hint">From Google Calendar and others. Can be done again, without duplicates.</string>
+    <string name="settings_import_hint">From Google Calendar and others, nothing comes twice</string>
     <string name="import_reading">Reading the calendars&#160;…</string>
     <string name="import_choose">Which calendars?</string>
     <string name="import_go">Import</string>
@@ -479,16 +485,20 @@
     <string name="section_notes">Notes</string>
     <string name="section_done">Ticked off</string>
     <string name="section_backup">Backup</string>
-    <string name="backup_text">All entries and settings in one file, e.g. for a new phone. The AI key is left out.</string>
     <string name="backup_save">Back up to a file</string>
+    <string name="backup_save_hint">All entries and settings</string>
     <string name="backup_restore">Restore from a file</string>
+    <string name="backup_restore_hint">For example on a new phone</string>
+    <string name="backup_note">The AI key is not put into the file.</string>
     <string name="backup_file_name">Merks-backup-%1$s.json</string>
     <string name="backup_failed">The backup could not be saved.</string>
     <string name="backup_not_one">This file is not a Merks backup.</string>
     <string name="backup_restore_title">Restore the backup?</string>
     <string name="backup_restore_go">Restore</string>
-    <string name="backup_replace">Replace</string>
+    <string name="backup_replace">Replace everything</string>
+    <string name="backup_replace_hint">What is in Merks now goes away, the settings too</string>
     <string name="backup_add">Only add</string>
+    <string name="backup_add_hint">Everything here stays, and what is missing is added</string>
     <string name="backup_restored">Restored.</string>
     <string name="backup_restore_failed">That did not work. Everything is as it was before.</string>
     <plurals name="backup_saved">
@@ -500,22 +510,22 @@
         <item quantity="other">%d entries added.</item>
     </plurals>
     <plurals name="backup_restore_choice">
-        <item quantity="one">Backup of %1$s with %2$d entry. “Replace” puts it in place of everything in Merks now, with its settings. “Only add” leaves everything here and takes what is missing.</item>
-        <item quantity="other">Backup of %1$s with %2$d entries. “Replace” puts it in place of everything in Merks now, with its settings. “Only add” leaves everything here and takes what is missing.</item>
+        <item quantity="one">Backup of %1$s with %2$d entry</item>
+        <item quantity="other">Backup of %1$s with %2$d entries</item>
     </plurals>
     <plurals name="backup_restore_text">
         <item quantity="one">Backup from %1$s with %2$d entry. It replaces everything that is in Merks now.</item>
         <item quantity="other">Backup from %1$s with %2$d entries. It replaces everything that is in Merks now.</item>
     </plurals>
     <string name="settings_mascot">Mascot</string>
-    <string name="settings_mascot_hint">A little friend that listens while you speak.</string>
     <string name="mascot_none">None</string>
     <string name="mascot_cat">Cat</string>
     <string name="mascot_owl">Owl</string>
     <string name="mascot_fox">Fox</string>
     <string name="mascot_hedgehog">Hedgehog</string>
     <string name="mascot_seal">Seal</string>
-    <string name="settings_mascot_widget">Also on the “Speak” button of the widgets</string>
+    <string name="settings_mascot_widget">On the widgets too</string>
+    <string name="settings_mascot_widget_hint">Instead of the microphone on the button to speak</string>
     <string name="note_done">Done: remove “%1$s”</string>
     <string name="note_taken_off">“%1$s” removed</string>
     <string name="ticked_off">Done: %1$s</string>
@@ -544,7 +554,7 @@
     <string name="write_saved_as">Saved as “%1$s”</string>
     <string name="written">Typed: “%1$s”</string>
     <string name="write_short">Type</string>
-    <string name="settings_widgets_hint">For the home screen, e.g. with your appointments or notes.</string>
+    <string name="settings_widgets_hint">For the home screen, e.g. with your appointments or notes</string>
     <string name="settings_widgets">Add a widget</string>
     <string name="countdown_now">Now</string>
     <string name="countdown_minutes">in %1$d min</string>
@@ -571,8 +581,8 @@
     <string name="shortcut_file">File</string>
     <string name="shortcut_file_long">Read a picture or file</string>
     <string name="settings_tile">Tile to speak</string>
-    <string name="settings_tile_hint">In the quick settings, to start speaking without opening the app.</string>
-    <string name="settings_icon_tip">Tip: a long press on the Merks icon offers Speak, Photo, Type and File.</string>
+    <string name="settings_tile_hint">In the quick settings, to speak from anywhere</string>
+    <string name="settings_icon_tip">A long press on the Merks icon offers Speak, Photo, Type and File.</string>
     <string name="tile_added">The “Speak” tile is in the quick settings now</string>
     <string name="tile_already">The “Speak” tile is already in the quick settings</string>
     <string name="tile_how_title">Add the tile</string>
@@ -588,30 +598,41 @@
     <string name="screen_unreadable">The screen could not be read. Some apps, such as banking apps, keep their screen out of pictures.</string>
     <string name="read_from_screen">Read from the screen: “%1$s”</string>
     <string name="settings_screen">Appointments from the screen</string>
-    <string name="settings_screen_share">Share a screenshot with Merks, and it reads the appointments on it.</string>
+    <string name="settings_screen_share">Share a screenshot with Merks, and it reads the appointments on it</string>
     <string name="settings_screen_off">Almost done: the long press on the bar is still switched off. Tap “Action” on the Merks module in your root manager.</string>
     <string name="screen_unreadable_assistant">The screen could not be read. Is “Use screenshot” on in the digital assistant’s settings? Some apps, such as banking apps, keep their screen out of pictures.</string>
     <string name="screen_access_label">Merks: read the screen</string>
     <string name="screen_access_description">With its shortcut, such as holding both volume keys or the accessibility button, Merks takes a picture of the screen and reads the appointments on it. Otherwise Merks sees nothing of the screen. The picture is read on the phone and deleted right after; only with an AI key of your own is it sent to Anthropic to be read.</string>
-    <string name="screen_ways_intro">Merks reads what is on the screen and turns it into appointments to check. These are the ways:</string>
     <string name="screen_way_share">Share a screenshot</string>
-    <string name="screen_way_share_text">Take a screenshot and share it with Merks. Works on every phone.</string>
+    <string name="screen_way_share_text">Works on every phone: take a screenshot and share it with Merks</string>
     <string name="screen_way_assistant">Hold the power button</string>
-    <string name="screen_way_assistant_text">Or swipe up from a bottom corner, or hold Home with buttons: however the phone starts its assistant. For this, choose Merks as the digital assistant; Google Assistant or Gemini are then no longer there.</string>
-    <string name="screen_way_shortcut">Hold both volume keys</string>
-    <string name="screen_way_shortcut_text">Or tap the accessibility button. For this, switch on “Merks: read the screen” and its shortcut in the accessibility settings. The assistant stays as it is.</string>
-    <string name="screen_way_bar">Press and hold the bar at the bottom</string>
-    <string name="screen_way_bar_text">Instead of Circle to Search. Needs root and the Merks module; the guide explains it.</string>
+    <string name="screen_way_assistant_text">Depending on the phone also: swipe up from a bottom corner, or hold Home.</string>
+    <string name="screen_way_assistant_todo">For this, choose Merks as the digital assistant instead of Google Assistant or Gemini.</string>
+    <string name="screen_way_shortcut">Hold the volume keys</string>
+    <string name="screen_way_shortcut_text">Both together. Or tap the accessibility button.</string>
+    <string name="screen_way_shortcut_todo">For this, switch on “Merks: read the screen” with its shortcut in the accessibility settings.</string>
+    <string name="screen_way_bar">Hold the bar at the bottom</string>
+    <string name="screen_way_bar_text">Instead of Circle to Search.</string>
+    <string name="screen_way_bar_todo">Needs root and the Merks module.</string>
     <string name="screen_way_ready">Set up.</string>
-    <string name="screen_way_set_up">Tap to set it up.</string>
     <string name="screen_way_name_assistant">power button</string>
     <string name="screen_way_name_shortcut">volume keys</string>
     <string name="screen_way_name_bar">bar at the bottom</string>
-    <string name="settings_screen_ready">Set up: %1$s. Sharing a screenshot works as well.</string>
+    <string name="settings_screen_ready">Set up: %1$s</string>
+    <string name="screen_ways_note">Merks reads the screen and turns it into appointments to check.</string>
     <!-- Tabs on the main screen, the notes widget -->
     <string name="tab_agenda">Upcoming</string>
     <string name="tab_notes">Notes</string>
     <string name="tab_birthdays">Birthdays</string>
+    <!-- The month that unfolds below the date. -->
+    <string name="month_show">Show the month</string>
+    <string name="month_hide">Fold the month</string>
+    <string name="month_today">Go to today</string>
+    <string name="month_before">Previous month</string>
+    <string name="month_next">Next month</string>
+    <string name="month_after">After that</string>
+    <string name="month_add">Add something</string>
+    <string name="meant_day">For %1$s</string>
     <plurals name="tab_description">
         <item quantity="one">%1$s, %2$d entry</item>
         <item quantity="other">%1$s, %2$d entries</item>

@@ -17,7 +17,17 @@
     <!-- A birthday in the list, apart from appointments (the app's colour) and reminders (amber). -->
     <attr name="merksBirthday" format="color" />
     <attr name="merksOnBirthday" format="color" />
+    <!-- The dots under a day of the month, on the ground of the screen: a reminder, a birthday. An appointment has the app's colour. -->
+    <attr name="merksReminderMark" format="color" />
+    <attr name="merksBirthdayMark" format="color" />
 
     <!-- The ground of what opens on top of a screen, a dialog or a sheet from below: see Theme.Merks.Look. -->
     <attr name="merksOver" format="color" />
+
+    <!-- One setting, see SettingRow: its symbol, what it is called, and what it is good for. -->
+    <declare-styleable name="SettingRow">
+        <attr name="rowIcon" format="reference" />
+        <attr name="rowTitle" format="string" />
+        <attr name="rowHint" format="string" />
+    </declare-styleable>
 </resources>

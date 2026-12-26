@@ -27,6 +27,7 @@ import java.time.ZoneId
 /**
  * The list of everything that was dictated, plus a big button to speak. Three tabs: what is coming up,
  * the notes, the birthdays and other days that come back every year (in the first tab a week before).
+ * A tap on the day on top unfolds the month in place of the tabs; the list then has what is on the day chosen there.
  */
 class MainActivity : MerksActivity() {
     /** The tabs, in their order. */
@@ -44,17 +45,30 @@ class MainActivity : MerksActivity() {
     /** Everything with a date still to come, birthdays far off included: what a note can join. */
     private var coming: List<Entry> = emptyList()
     private var starts: Map<Long, Long?> = emptyMap()
-    private var heads: Map<Int, String> = emptyMap()
 
-    /** The day each of them stands under; none for a note. */
-    private var days: List<LocalDate?> = emptyList()
+    /**
+     * A row of the list: [entry] with the date of it that is meant, under its [day] (none for a note), below the
+     * heading [head] where a new part begins. [next]: what comes next, as the widgets have it, larger and with how
+     * long until it starts. Without an entry: that nothing is planned on that day.
+     */
+    private class Row(val entry: Entry?, val start: Long?, val day: LocalDate?, val head: String? = null, val next: Boolean = false)
 
-    /** What comes next, as the widgets have it: the first card, larger, with how long until it starts. */
-    private var hero: Entry? = null
+    /** What the list shows: the entries of the tab, or with the month unfolded what is on the day chosen, and after it. */
+    private var rows: List<Row> = emptyList()
+
+    /** The entries of the tab. */
+    private var listed: List<Row> = emptyList()
+
+    /** The day chosen in the month; null while that is folded. */
+    private var chosen: LocalDate? = null
+    private var agenda = Agenda(emptyList(), 0L, ZoneId.systemDefault())
+    private lateinit var month: MonthPanel
+    private val folding = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = fold()
+    }
 
     // While the list is on screen: "in 3 hr" counts down, and at midnight the header turns to the new day.
     private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
-    private var shownDay: java.time.LocalDate? = null
     private val tick = object : Runnable {
         override fun run() {
             // Also what is over by now leaves the top.
@@ -96,13 +110,14 @@ class MainActivity : MerksActivity() {
     // An entry tapped in the notes widget or on its reminder, or open when the screen was turned: opened once the list is there.
     private var openEntry: Long? = null
 
-    /** The entry whose details are open. */
+    /** The entry whose details are open, and at which date of it. */
     private var shownEntry: Long? = null
+    private var shownStart: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        findViewById<RoomLayout>(R.id.main_root)?.onRoom = ::fitRoom
+        findViewById<RoomLayout>(R.id.main_root).onRoom = ::fitRoom
         val slot = findViewById<ViewGroup>(R.id.notices_slot)
         notices = layoutInflater.inflate(R.layout.main_notices, slot, false).also { slot.addView(it) }
         list = findViewById(R.id.list)
@@ -113,7 +128,7 @@ class MainActivity : MerksActivity() {
             list.setPaddingRelative(px(6), list.paddingTop, side, list.paddingBottom)
             for (id in listOf(R.id.notices_slot, R.id.empty_words, R.id.buttons)) findViewById<View>(id).run { setPaddingRelative(side, paddingTop, side, paddingBottom) }
             findViewById<View>(R.id.tabs).updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = side; marginEnd = side }
-            findViewById<View>(R.id.header).run { setPaddingRelative(px(14), paddingTop, px(2), paddingBottom) }
+            findViewById<View>(R.id.header).run { setPaddingRelative(px(6), paddingTop, px(2), paddingBottom) }
         }
         // The notices above the list are as wide as the tabs and the buttons.
         noticeHead = android.widget.FrameLayout(this).apply { setPaddingRelative(side - list.paddingStart, 0, side - list.paddingEnd, 0) }
@@ -122,12 +137,16 @@ class MainActivity : MerksActivity() {
         tab = savedInstanceState?.getString(STATE_TAB)?.let { name -> Tab.entries.find { it.name == name } }
             ?: tabFrom(intent) ?: Tab.AGENDA
         openEntry = if (savedInstanceState == null) entryFrom(intent) else savedInstanceState.getLong(STATE_ENTRY, -1L).takeIf { it > 0 }
+        shownStart = savedInstanceState?.getLong(STATE_START, -1L)?.takeIf { it > 0 }
+        chosen = savedInstanceState?.getLong(STATE_DAY, -1L)?.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
         tabs = findViewById(R.id.tabs)
         setUpTabs()
+        setUpMonth()
 
-        // In the notes tab a note, in the birthdays tab a birthday: what is added goes where it was added.
+        // In the notes tab a note, in the birthdays tab a birthday: what is added goes where it was added. And with
+        // a day chosen in the month, on that day.
         findViewById<View>(R.id.speak).setOnClickListener {
-            startActivity(RecordActivity.takingIntent(this, taking()))
+            startActivity(RecordActivity.takingIntent(this, taking(), meantDay()))
         }
         // From the notes tab, what is read is kept as a note (a receipt, a slip), dates or not; from the
         // birthdays tab as birthdays (a list of them).
@@ -136,7 +155,7 @@ class MainActivity : MerksActivity() {
         }
         // Typed instead of spoken: what, and when.
         findViewById<View>(R.id.write).setOnClickListener {
-            startActivity(EditActivity.newIntent(this, taking()))
+            startActivity(EditActivity.newIntent(this, taking(), meantDay()))
         }
         // A picture someone sent, a PDF, a calendar file: read like a photo.
         findViewById<View>(R.id.empty_import).setOnClickListener { startActivity(SettingsActivity.importIntent(this)) }
@@ -182,10 +201,11 @@ class MainActivity : MerksActivity() {
         setIntent(intent)
         // From a widget: the tab it is about. Asked for, so it wins over showing what was added meanwhile.
         tabFrom(intent)?.let {
+            chosen = null
             select(it)
             leftAt = Long.MAX_VALUE
         }
-        openEntry = entryFrom(intent)
+        openEntry = entryFrom(intent)?.also { chosen = null }
         // The list is usually shown again right after this; at once, in case it is already on the screen.
         reload()
         showOpenEntry()
@@ -194,46 +214,162 @@ class MainActivity : MerksActivity() {
     /** The entry asked for (from the notes widget, a reminder): its details, as if tapped here, in the tab it is in. */
     private fun showOpenEntry() {
         val id = openEntry ?: return
+        val start = shownStart
         openEntry = null
+        shownStart = null
         val e = all.find { it.id == id } ?: return
-        if (entries.none { it.id == id }) {
+        if (chosen == null && entries.none { it.id == id }) {
             select(tabOf(e, System.currentTimeMillis(), ZoneId.systemDefault()))
             reload()
         }
-        entries.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { list.setSelection(it + list.headerViewsCount) }
-        details(e)
+        if (chosen == null) rows.indexOfFirst { it.entry?.id == id }.takeIf { it >= 0 }?.let { list.setSelection(it + list.headerViewsCount) }
+        details(e, start ?: starts[id])
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_TAB, tab.name)
         shownEntry?.let { outState.putLong(STATE_ENTRY, it) }
+        shownStart?.let { outState.putLong(STATE_START, it) }
+        chosen?.let { outState.putLong(STATE_DAY, it.toEpochDay()) }
     }
 
-    // A swipe to the side over the list goes to the next tab.
+    // ---------- The month ----------
+
+    private fun setUpMonth() {
+        month = findViewById(R.id.month)
+        month.onChoose = ::choose
+        val toggle = findViewById<View>(R.id.month_toggle)
+        toggle.setOnClickListener { if (chosen == null) unfold() else fold() }
+        findViewById<View>(R.id.month_before).setOnClickListener { month.turn(-1) }
+        findViewById<View>(R.id.month_next).setOnClickListener { month.turn(1) }
+        findViewById<View>(R.id.month_today).setOnClickListener { choose(LocalDate.now()) }
+        onBackPressedDispatcher.addCallback(this, folding)
+    }
+
+    private fun unfold() {
+        smoothly()
+        chosen = LocalDate.now()
+        reload()
+        if (rows.isNotEmpty()) list.setSelection(0)
+    }
+
+    private fun fold() {
+        smoothly()
+        chosen = null
+        reload()
+        if (rows.isNotEmpty()) list.setSelection(0)
+    }
+
+    /** Shows what is on [day], or on today if that is over. */
+    private fun choose(day: LocalDate) {
+        val today = LocalDate.now()
+        if (chosen == null) return
+        chosen = maxOf(day, today)
+        showRows()
+        list.setSelection(0)
+    }
+
+    /** The day chosen in the month, for what is added there without a day of its own; none for today, where the usual rules find the next time. */
+    private fun meantDay(): LocalDate? = chosen?.takeIf { it != LocalDate.now() }
+
+    /** What unfolds and folds moves into place instead of jumping; what is in the list and in the month is simply there. */
+    private fun smoothly() {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        val motion = android.transition.TransitionSet()
+        for (t in listOf(android.transition.Fade(), android.transition.ChangeBounds())) {
+            for (v in listOf(list, tabs, month)) t.excludeChildren(v, true)
+            motion.addTransition(t)
+        }
+        android.transition.TransitionManager.beginDelayedTransition(findViewById(android.R.id.content), motion.setDuration(MOVE_MS))
+    }
+
+    /** The month, or the tabs in its place; and in the header what goes with it. */
+    private fun showMonth() {
+        val day = chosen
+        fun seen(id: Int, on: Boolean) { findViewById<View>(id).visibility = if (on) View.VISIBLE else View.GONE }
+        folding.isEnabled = day != null
+        fitMonth()
+        seen(R.id.month, day != null)
+        if (day != null) month.show(agenda, day)
+        tabs.visibility = if (day != null || all.isEmpty()) View.GONE else View.VISIBLE
+        val shareable = if (tab == Tab.AGENDA) upcoming else entries.filter { !it.done }
+        seen(R.id.share, day == null && shareable.isNotEmpty())
+        seen(R.id.settings, day == null)
+        for (id in listOf(R.id.month_before, R.id.month_next)) seen(id, day != null)
+        // Its place is kept on today too, so that nothing in the header moves when another day is chosen.
+        findViewById<View>(R.id.month_today).visibility = if (day == null) View.GONE else if (day == LocalDate.now()) View.INVISIBLE else View.VISIBLE
+        findViewById<TextView>(R.id.month_today_number).text = LocalDate.now().dayOfMonth.toString()
+        findViewById<View>(R.id.month_before).isEnabled = day != null && java.time.YearMonth.from(day) > java.time.YearMonth.now()
+        findViewById<View>(R.id.month_arrow).run { if (isLaidOut) animate().rotation(if (day != null) 180f else 0f).setDuration(MOVE_MS) else rotation = if (day != null) 180f else 0f }
+        androidx.core.view.ViewCompat.replaceAccessibilityAction(
+            findViewById(R.id.month_toggle), androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+            getString(if (day == null) R.string.month_show else R.string.month_hide), null,
+        )
+    }
+
+    /** What is on [day], or that there is nothing; then what comes after it, further on under the names of the months. */
+    private fun rowsOf(day: LocalDate): List<Row> {
+        val today = LocalDate.now()
+        val near = Format.nearDay(this, day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), today)
+        val name = listOfNotNull(near, Format.weekdayAndDate(this, day)).joinToString(" · ")
+        val there = agenda.on(day).map { Row(it.entry, it.start, day) }.ifEmpty { listOf(Row(null, null, day)) }
+        val after = agenda.after(day)
+        val days = after.map { agenda.dayOf(it) }
+        fun monthOf(d: LocalDate) = Format.monthHeading(this, d, withYear = d.year != today.year)
+        return there.mapIndexed { i, r -> if (i == 0) Row(r.entry, r.start, r.day, name) else r } + after.mapIndexed { i, u ->
+            val new = java.time.YearMonth.from(days[i]) != java.time.YearMonth.from(if (i == 0) day else days[i - 1])
+            val head = listOfNotNull(getString(R.string.month_after).takeIf { i == 0 }, if (new) monthOf(days[i]) else null).joinToString(" · ")
+            Row(u.entry, u.start, days[i], head.ifEmpty { null })
+        }
+    }
+
+    // A swipe to the side over the list goes to the next tab, or to the next day of the month; one down from the
+    // header unfolds the month, and one up over it folds it again.
     private val swipe by lazy {
         android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onFling(from: android.view.MotionEvent?, to: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
                 val dx = to.rawX - (from ?: return false).rawX
                 val dy = to.rawY - from.rawY
                 val far = 72 * resources.displayMetrics.density
+                if (touched != Touched.LIST) {
+                    val upright = kotlin.math.abs(dy) >= far / 2 && kotlin.math.abs(dy) >= 2 * kotlin.math.abs(dx)
+                    if (!upright || (dy > 0) != (touched == Touched.HEADER)) return false
+                    if (dy > 0) unfold() else fold()
+                    return true
+                }
                 if (kotlin.math.abs(dx) < far || kotlin.math.abs(dx) < 2 * kotlin.math.abs(dy)) return false
-                val next = Tab.entries.getOrNull(tab.ordinal + if (dx < 0) 1 else -1) ?: return false
+                val on = if (dx < 0) 1 else -1
+                chosen?.let {
+                    if (on < 0 && it <= LocalDate.now()) return false
+                    choose(it.plusDays(on.toLong()))
+                    return true
+                }
+                val next = Tab.entries.getOrNull(tab.ordinal + on) ?: return false
                 tabs.getTabAt(next.ordinal)?.select()
                 return true
             }
         })
     }
-    private var swiping = false
+
+    /** Where the finger came down, if a swipe means something there. */
+    private enum class Touched { LIST, HEADER, MONTH }
+    private var touched: Touched? = null
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-            val over = if (entries.isEmpty()) empty else list
-            val at = android.graphics.Rect().also { over.getGlobalVisibleRect(it) }
-            swiping = tabs.visibility == View.VISIBLE && over.isShown && at.contains(ev.rawX.toInt(), ev.rawY.toInt())
+            fun on(v: View) = v.isShown && android.graphics.Rect().also { v.getGlobalVisibleRect(it) }.contains(ev.rawX.toInt(), ev.rawY.toInt())
+            touched = when {
+                (tabs.visibility == View.VISIBLE || chosen != null) && on(if (rows.isEmpty()) empty else list) -> Touched.LIST
+                // Held sideways these scroll.
+                sideways -> null
+                chosen == null && on(findViewById(R.id.header)) -> Touched.HEADER
+                chosen != null && on(month) -> Touched.MONTH
+                else -> null
+            }
         }
-        if (swiping && swipe.onTouchEvent(ev)) {
-            // The finger went to another tab: what it started on is not tapped.
+        if (touched != null && swipe.onTouchEvent(ev)) {
+            // The finger went to another tab or day: what it started on is not tapped.
             val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
             super.dispatchTouchEvent(cancel)
             cancel.recycle()
@@ -327,11 +463,11 @@ class MainActivity : MerksActivity() {
         e.start != null && e.repeat == null && !e.done && e.kind != Kind.NOTE &&
             ((e.kind == Kind.APPOINTMENT && e.allDay) || de.silvertax.merks.parse.Yearly.mentionsDay(e.title))
 
-    /** What is added from the tab shown: anything in the first, a note among the notes, a birthday among the birthdays. */
-    private fun taking() = when (tab) {
-        Tab.AGENDA -> Taking.ANYTHING
-        Tab.NOTES -> Taking.NOTE
-        Tab.BIRTHDAYS -> Taking.BIRTHDAY
+    /** What is added from the tab shown: anything in the first, a note among the notes, a birthday among the birthdays; in the month anything. */
+    private fun taking() = when {
+        chosen != null || tab == Tab.AGENDA -> Taking.ANYTHING
+        tab == Tab.NOTES -> Taking.NOTE
+        else -> Taking.BIRTHDAY
     }
 
     /** Shows tab [t]; the list follows with the next [reload]. */
@@ -485,7 +621,8 @@ class MainActivity : MerksActivity() {
      */
     private fun placeNotices() {
         val any = listOf(R.id.remind_banner, R.id.update_banner).any { notices.findViewById<View>(it).visibility == View.VISIBLE }
-        val inList = any && entries.isNotEmpty()
+        // Not in the month, where the list has little room.
+        val inList = any && chosen == null && entries.isNotEmpty()
         val place = if (inList) noticeHead else findViewById<ViewGroup>(R.id.notices_slot)
         if (notices.parent !== place) {
             (notices.parent as? ViewGroup)?.removeView(notices)
@@ -510,7 +647,7 @@ class MainActivity : MerksActivity() {
     private fun showWidgetHint() {
         val none = !WidgetPicker.anyPlaced(this)
         findViewById<View>(R.id.empty_widget).visibility = if (none && all.isEmpty()) View.VISIBLE else View.GONE
-        val here = none && tab == Tab.AGENDA && entries.isNotEmpty()
+        val here = none && chosen == null && tab == Tab.AGENDA && entries.isNotEmpty()
         if (here && list.footerViewsCount == 0) list.addFooterView(widgetHint, null, false)
         if (!here && list.footerViewsCount > 0) list.removeFooterView(widgetHint)
     }
@@ -523,6 +660,11 @@ class MainActivity : MerksActivity() {
      * list, with sizes of their own (see dimens.xml).
      */
     private fun fitRoom(height: Float) {
+        room = height
+        if (sideways) {
+            fitMonth()
+            return
+        }
         val print = resources.configuration.fontScale.coerceIn(1f, 1.5f)
         low = height < 270 + 410 * print
         roomy = height / print >= 700
@@ -535,7 +677,33 @@ class MainActivity : MerksActivity() {
             minHeight = px(if (low) 58 else 64)
             minimumHeight = minHeight
         }
+        fitMonth()
         showMascot()
+    }
+
+    /** How high the screen is without the bars of the phone, in dp. */
+    private var room = 0f
+
+    /**
+     * The weeks of the month only so high that below them something is seen of the day chosen; where that is not
+     * enough, the small buttons wait until it is folded again: "Speak" stays, and typing is a tap on a day without anything.
+     * Held sideways the month stands beside the list, and only the buttons are below it.
+     */
+    private fun fitMonth() {
+        val c = resources.configuration
+        val print = c.fontScale.coerceIn(1f, 1.35f)
+        val tiles = findViewById<View>(R.id.tiles)
+        if (sideways) {
+            // Most months have five weeks.
+            month.week = MonthPanel.weekFor(this, px(((room - 72 * print - 22 * print - 76) * 6 / 5).toInt()))
+            return
+        }
+        // The header, the weekdays and "Speak"; a heading and two entries of the list; the buttons where they need a line of their own.
+        val rest = room - 62 - 24 * print - 84 - 175 * print
+        val second = if (shortLines) 66 else 0
+        val crowded = chosen != null && (rest - second) / 6 < 38
+        tiles.visibility = if (crowded && second > 0) View.GONE else View.VISIBLE
+        month.week = MonthPanel.weekFor(this, px((rest - (if (crowded) 0 else second)).toInt()))
     }
 
     override fun onPause() {
@@ -544,21 +712,28 @@ class MainActivity : MerksActivity() {
         super.onPause()
     }
 
-    /** "Sonntag, 13. Dezember": the day at a glance; where the line is too short for that, the weekday above the date. */
+    /**
+     * "Sonntag, 13. Dezember": the day at a glance; where the line is too short for that, the weekday above the date.
+     * With the month unfolded, the one that is shown there: "Januar 2027", or the year above it.
+     */
     private fun showToday() {
-        val today = java.time.LocalDate.now()
-        shownDay = today
+        val today = LocalDate.now()
         val date = findViewById<TextView>(R.id.today_date)
         val c = resources.configuration
-        val beside = 20 + 8 + 2 * 48 + (if (entries.isNotEmpty() && Prefs.mascot(this) != null) 48 else 0)
+        val beside = 20 + 28 + 8 + 2 * 48 + (if (entries.isNotEmpty() && Prefs.mascot(this) != null) 48 else 0)
         val room = px((if (sideways) c.screenWidthDp * 2 / 5 else c.screenWidthDp) - beside)
         // The same for every day of the year, whatever its name: otherwise the header would be higher on some.
-        val oneLine = longestDay * .8f <= room
+        val oneLine = longestDay * .72f <= room
+        val day = chosen
         findViewById<TextView>(R.id.today_weekday).run {
             visibility = if (oneLine) View.GONE else View.VISIBLE
-            text = Format.weekday(this@MainActivity, today)
+            text = day?.year?.toString() ?: Format.weekday(this@MainActivity, today)
         }
-        date.text = if (oneLine) Format.weekdayAndDate(this, today) else Format.dayAndMonth(this, today)
+        date.text = when {
+            day != null -> Format.monthHeading(this, day, withYear = oneLine)
+            oneLine -> Format.weekdayAndDate(this, today)
+            else -> Format.dayAndMonth(this, today)
+        }
     }
 
     /** How wide the longest day is, "Donnerstag, 24. September" or so, in the full size of the header. */
@@ -579,8 +754,9 @@ class MainActivity : MerksActivity() {
      */
     private fun showMascot() {
         val m = Prefs.mascot(this)
-        val big = entries.isEmpty() && (roomy || (!low && all.isNotEmpty()))
-        findViewById<MascotView>(R.id.mascot).mascot = m.takeIf { !big }
+        val big = rows.isEmpty() && (roomy || (!low && all.isNotEmpty()))
+        // Beside the month there is no room for it.
+        findViewById<MascotView>(R.id.mascot).mascot = m.takeIf { !big && chosen == null }
         findViewById<MascotView>(R.id.empty_mascot).mascot = m.takeIf { big }
         findViewById<ImageView>(R.id.empty_picture).run {
             visibility = if (m == null && big) View.VISIBLE else View.GONE
@@ -607,15 +783,26 @@ class MainActivity : MerksActivity() {
         Store.clearPast(this, now)
         all = Db(this).all()
         val zone = ZoneId.systemDefault()
-        // Added while the list was away (spoken, from a widget, a photo): shown where it went.
-        all.maxByOrNull { it.created }?.takeIf { it.created > leftAt }?.let { newest ->
-            val there = tabOf(newest, now, zone)
-            if (there != tab && !(tab == Tab.BIRTHDAYS && Plan.isBirthday(newest))) select(there)
-        }
-        leftAt = Long.MAX_VALUE
+        val today = LocalDate.now(zone)
         // The date that counts is the one still going on or coming next: for a series whose time today
         // is over, its next one; for a reminder put off, its new time. Ticked off: the date it had.
         starts = all.associate { it.id to (Plan.upcoming(it, now, zone)?.start ?: Plan.currentStart(it, now, zone)) }
+        // Added while the list was away (spoken, from a widget, a photo): shown where it went, in the month on its day.
+        val added = all.filter { it.created > leftAt }
+        added.maxByOrNull { it.created }?.let { newest ->
+            val first = added.mapNotNull { starts[it.id] }.minOrNull()
+            if (chosen != null && newest.start != null && first != null) {
+                chosen = Instant.ofEpochMilli(first).atZone(zone).toLocalDate()
+            } else {
+                chosen = null
+                val there = tabOf(newest, now, zone)
+                if (there != tab && !(tab == Tab.BIRTHDAYS && Plan.isBirthday(newest))) select(there)
+            }
+        }
+        leftAt = Long.MAX_VALUE
+        // After midnight as well: there is nothing to see on days that are over.
+        chosen = chosen?.let { maxOf(it, today) }
+        agenda = Agenda(all, now, zone)
         // What is still to come, soonest on top, so what is now or next is always at the top.
         coming = all.filter { e -> !e.done && e.start != null }.sortedWith(compareBy({ starts[it.id] }, { it.title.lowercase() }))
         // A birthday is among them only in its last week before; until then it waits in its own tab.
@@ -623,8 +810,8 @@ class MainActivity : MerksActivity() {
         val notes = NotesWidget.notes(all).sortedBy { it.done }
         val birthdays = all.filter { Plan.isBirthday(it) }.sortedWith(compareBy({ starts[it.id] }, { it.title.lowercase() }))
         showCounts(mapOf(Tab.AGENDA to upcoming.size, Tab.NOTES to notes.size, Tab.BIRTHDAYS to birthdays.size))
-        hero = null
-        heads = emptyMap()
+        var hero: Entry? = null
+        var heads = emptyMap<Int, String>()
         when (tab) {
             Tab.AGENDA -> {
                 // What comes next goes first, larger: the same as "Up next" in the widgets (something with
@@ -642,7 +829,6 @@ class MainActivity : MerksActivity() {
                 val firstDay = java.time.temporal.WeekFields.of(Lang.locale(this)).firstDayOfWeek
                 val sections = entries.map { Plan.section(it, starts[it.id], now, zone, firstDay) }
                 val from = if (hero != null) 1 else 0
-                val today = LocalDate.now(zone)
                 // What is far ahead goes by its months, as among the birthdays.
                 val names = sections.mapIndexed { i, s -> if (s == Plan.Section.LATER) laterName(starts[entries[i].id]!!, today, zone) else sectionName(s) }
                 heads = if (hero == null && names.distinct().size < 2) emptyMap() else
@@ -653,24 +839,28 @@ class MainActivity : MerksActivity() {
             Tab.BIRTHDAYS -> {
                 // The next one first, under the name of its month; the year only when it is not this one.
                 entries = birthdays
-                val today = LocalDate.now(zone)
                 val months = entries.map { e -> starts[e.id]?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().withDayOfMonth(1) } }
                 heads = months.withIndex().filter { (i, m) -> m != null && (i == 0 || months[i - 1] != m) }
                     .associate { (i, m) -> i to Format.monthHeading(this, m!!, withYear = m.year != today.year) }
             }
         }
-        days = entries.map { dayOf(it, now, zone) }
+        listed = entries.mapIndexed { i, e -> Row(e, starts[e.id], dayOf(e, now, zone), heads[i], next = i == 0 && e === hero) }
+        showReminderTrouble()
+        showRows()
+        askAboutGone()
+    }
+
+    /** What the tab has, or with the month unfolded what is on the day chosen there. */
+    private fun showRows() {
+        rows = chosen?.let { rowsOf(it) } ?: listed
+        showMonth()
         showToday()
         adapter.notifyDataSetChanged()
-        val shareable = if (tab == Tab.AGENDA) upcoming else entries.filter { !it.done }
-        findViewById<View>(R.id.share).visibility = if (shareable.isEmpty()) View.GONE else View.VISIBLE
         showEmpty()
         showMascot()
-        list.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
-        showReminderTrouble()
+        list.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
         placeNotices()
         showWidgetHint()
-        askAboutGone()
     }
 
     /** The day [e] stands under: the one it begins on, or today when it goes on since an earlier one. */
@@ -693,9 +883,8 @@ class MainActivity : MerksActivity() {
      */
     private fun showEmpty() {
         val nothing = all.isEmpty()
-        tabs.visibility = if (nothing) View.GONE else View.VISIBLE
-        empty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
-        if (entries.isNotEmpty()) return
+        empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        if (rows.isNotEmpty()) return
         val (title, text) = when {
             nothing -> R.string.empty_title to R.string.empty_text
             tab == Tab.AGENDA -> R.string.agenda_none_title to R.string.agenda_none_text
@@ -752,14 +941,13 @@ class MainActivity : MerksActivity() {
      * what can be done with it.
      */
     @android.annotation.SuppressLint("InflateParams") // a sheet of its own, with no parent to fit into
-    private fun details(e: Entry) {
+    private fun details(e: Entry, start: Long?) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val v = layoutInflater.inflate(R.layout.sheet_entry, null)
         sheet.setContentView(v)
         // All of it at once, not half: what is in it should be seen without pulling it up.
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         sheet.behavior.skipCollapsed = true
-        val start = starts[e.id]
         val now = System.currentTimeMillis()
         val birthday = Plan.hasAge(e)
 
@@ -835,7 +1023,7 @@ class MainActivity : MerksActivity() {
             if (birthday && Plan.birthYear(e, ZoneId.systemDefault()) == null) View.VISIBLE else View.GONE
         action(R.id.born_entry) { askBorn(e) }
         action(R.id.share_entry) { Share.send(this, Share.line(this, e, start)) }
-        action(R.id.delete_entry) { delete(e) }
+        action(R.id.delete_entry) { delete(e, start) }
         // A note on its own can join one of the coming appointments instead, a birthday too (the present).
         val attachTo = coming.filter { it.kind != Kind.NOTE && it.id != e.id }
         if (e.kind == Kind.NOTE) {
@@ -856,8 +1044,10 @@ class MainActivity : MerksActivity() {
         }
         action(R.id.done_entry) { tick(e, !e.done) }
         shownEntry = e.id
+        shownStart = start
         sheet.setOnDismissListener {
             shownEntry = null
+            shownStart = null
             if (!isChangingConfigurations && !isFinishing) askAboutGone()
         }
         sheet.show()
@@ -888,8 +1078,8 @@ class MainActivity : MerksActivity() {
         reload()
     }
 
-    /** Deletes [e], with a moment to bring it back; of a series, only its next date if that is what is meant. */
-    private fun delete(e: Entry) {
+    /** Deletes [e], with a moment to bring it back; of a series, only the date that begins at [start] if that is what is meant. */
+    private fun delete(e: Entry, start: Long?) {
         fun all() {
             Store.remove(this, e)
             reload()
@@ -898,7 +1088,6 @@ class MainActivity : MerksActivity() {
                 reload()
             }.show()
         }
-        val start = starts[e.id]
         // A birthday is not called off for a year.
         if (e.repeat == null || start == null || Plan.isBirthday(e)) {
             all()
@@ -980,20 +1169,19 @@ class MainActivity : MerksActivity() {
     }
 
     private val adapter = object : BaseAdapter() {
-        override fun getCount() = entries.size
-        override fun getItem(position: Int) = entries[position]
+        override fun getCount() = rows.size
+        override fun getItem(position: Int) = rows[position]
         // The list may ask for a place that is no longer there, right after a tab was emptied or switched.
-        override fun getItemId(position: Int) = entries.getOrNull(position)?.id ?: -1L
+        override fun getItemId(position: Int) = rows.getOrNull(position)?.entry?.id ?: -1L
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val v = convertView ?: layoutInflater.inflate(R.layout.item_entry, parent, false)
-            val e = entries[position]
-            val start = starts[e.id]
-            val day = days.getOrNull(position)
-            val isNote = e.start == null
-            val head = heads[position]
+            val v = convertView ?: layoutInflater.inflate(R.layout.item_entry, parent, false).also { wholeDates(it.findViewById(R.id.section)) }
+            val row = rows[position]
+            val day = row.day
+            val isNote = day == null
+            val head = row.head
             // The day stands at the first of its blocks.
-            val newDay = position == 0 || head != null || days.getOrNull(position - 1) != day
+            val newDay = position == 0 || head != null || rows[position - 1].day != day
             v.findViewById<DayMark>(R.id.badge).run {
                 if (isNote) visibility = View.GONE else show(day.takeIf { newDay })
             }
@@ -1009,10 +1197,16 @@ class MainActivity : MerksActivity() {
             v.setPadding(0, px(if (position == 0 || head != null) 0 else if (isNote) 3 else if (newDay) 10 else 4), 0, 0)
 
             val block = v.findViewById<EntryBlock>(R.id.card)
-            block.setOnClickListener { details(e) }
             block.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = if (isNote && !shortLines) px(4) else 0 }
-            if (isNote) block.among(first = position == 0, last = position == entries.size - 1)
-            val isHero = e.id == hero?.id && position == 0
+            if (isNote) block.among(first = position == 0, last = position == rows.size - 1)
+            val e = row.entry
+            if (e == null) {
+                nothingOn(day!!, block)
+                return v
+            }
+            val start = row.start
+            block.setOnClickListener { details(e, start) }
+            val isHero = row.next
             val rang = e.kind == Kind.REMINDER && Plan.isOver(e, System.currentTimeMillis(), ZoneId.systemDefault())
             val kind = Block.look(e)
             val look = if (e.done) Block.Look.DONE else if (isHero) Block.Look.NEXT else kind
@@ -1021,7 +1215,7 @@ class MainActivity : MerksActivity() {
                     this@MainActivity, e, start, look,
                     // The tick of one that rang says enough.
                     symbol = if (e.done) R.drawable.ic_check else if (rang) null else Block.symbol(kind),
-                    more = if (tab == Tab.BIRTHDAYS && start != null) untilThen(e, start) else Block.more(this@MainActivity, e, start),
+                    more = if (chosen == null && tab == Tab.BIRTHDAYS && start != null) untilThen(e, start) else Block.more(this@MainActivity, e, start),
                     soon = if (isHero && start != null) Format.countdown(this@MainActivity, e, start, System.currentTimeMillis()) else null,
                 ),
                 Block.tone(tones, kind, day.takeIf { !e.done }),
@@ -1044,6 +1238,14 @@ class MainActivity : MerksActivity() {
                 setOnClickListener { if (plain) takeOff(e) else if (rang) tickOff(e) }
             }
             return v
+        }
+
+        /** Nothing planned on the [day] chosen in the month: a tap adds something. */
+        private fun nothingOn(day: LocalDate, block: EntryBlock) {
+            block.show(Block(Block.Look.FREE, getString(R.string.next_up_none), symbol = R.drawable.ic_add), short = shortLines)
+            block.contentDescription = getString(R.string.next_up_none) + ", " + getString(R.string.month_add)
+            block.tick.visibility = View.GONE
+            block.setOnClickListener { startActivity(EditActivity.newIntent(this@MainActivity, Taking.ANYTHING, day)) }
         }
 
         /** Among the birthdays, which all come back every year: how old someone turns, and how long until it is there. */
@@ -1071,6 +1273,11 @@ class MainActivity : MerksActivity() {
 
         private const val STATE_TAB = "tab"
         private const val STATE_ENTRY = "entry"
+        private const val STATE_START = "start"
+        private const val STATE_DAY = "day"
+
+        /** How long the month takes to unfold. */
+        private const val MOVE_MS = 200L
 
         /**
          * The list on tab [t], e.g. from a widget. Already open on top: it switches there; else it opens

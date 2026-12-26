@@ -46,7 +46,12 @@ class Block(
     val soon: String? = null,
 ) {
     /** What it is decides its colours. */
-    enum class Look { NEXT, APPOINTMENT, REMINDER, BIRTHDAY, NOTE, DONE }
+    enum class Look {
+        NEXT, APPOINTMENT, REMINDER, BIRTHDAY, NOTE, DONE,
+
+        /** Nothing: a day on which something can be added. */
+        FREE,
+    }
 
     companion object {
         /** What [e] looks like, unless it is the next thing or ticked off. */
@@ -93,7 +98,7 @@ class Block(
 
         /** Mixed colours: the tone of the [day] something stands under, the same as in the widgets; null with one colour. */
         fun tone(tones: List<Appearance.Tone>, look: Look, day: LocalDate?): Appearance.Tone? =
-            if (tones.size < 2 || day == null || look == Look.REMINDER || look == Look.DONE || look == Look.NOTE) null
+            if (tones.size < 2 || day == null || look in listOf(Look.REMINDER, Look.DONE, Look.NOTE, Look.FREE)) null
             else tones[Math.floorMod(Appearance.slotOfDay(day), tones.size)]
     }
 }
@@ -142,8 +147,11 @@ class EntryBlock @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             Block.Look.BIRTHDAY -> tone?.let { it.container to it.onContainer } ?: (colour(R.attr.merksBirthday) to colour(R.attr.merksOnBirthday))
             Block.Look.NOTE -> colour(RowGroup.ground(context, over = over)) to colour(M.attr.colorOnSurface)
             Block.Look.DONE -> colour(M.attr.colorSurfaceContainer) to colour(M.attr.colorOnSurfaceVariant)
+            Block.Look.FREE -> android.graphics.Color.TRANSPARENT to colour(M.attr.colorOnSurfaceVariant)
         }
         setCardBackgroundColor(ground)
+        strokeColor = colour(M.attr.colorOutlineVariant)
+        strokeWidth = if (b.look == Block.Look.FREE) density.toInt() else 0
         // On the strong colour of what comes next everything is as clear as can be; elsewhere the lesser words step back.
         val quiet = if (b.look == Block.Look.NEXT || b.look == Block.Look.DONE) ink else ColorUtils.setAlphaComponent(ink, 0xD0)
 
@@ -160,7 +168,7 @@ class EntryBlock @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         }
         val large = next && !short
         // A note is all text: in the plain print, unless it has a text of its own below.
-        val plain = b.look == Block.Look.NOTE && b.note.isNullOrBlank()
+        val plain = b.look == Block.Look.FREE || (b.look == Block.Look.NOTE && b.note.isNullOrBlank())
         findViewById<TextView>(R.id.title).run {
             text = b.title
             style(if (large) M.attr.textAppearanceTitleLarge else if (plain) M.attr.textAppearanceBodyLarge else M.attr.textAppearanceTitleMedium)

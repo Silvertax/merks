@@ -97,49 +97,23 @@
                     android:layout_marginTop="20dp">
 
                     <!-- For what is in the phone's calendars already. -->
-                    <LinearLayout
+                    <de.silvertax.merks.SettingRow
                         android:id="@+id/empty_import"
-                        style="@style/Merks.Setting.Begin">
-
-                        <ImageView
-                            style="@style/Merks.Setting.Symbol"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_event" />
-
-                        <LinearLayout style="@style/Merks.Setting.Words">
-
-                            <TextView
-                                style="@style/Merks.Setting.Title"
-                                android:text="@string/settings_import" />
-
-                            <TextView
-                                style="@style/Merks.Setting.Hint"
-                                android:text="@string/empty_import_hint" />
-                        </LinearLayout>
-                    </LinearLayout>
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:rowHint="@string/empty_import_hint"
+                        app:rowIcon="@drawable/ic_download"
+                        app:rowTitle="@string/settings_import" />
 
                     <!-- Until a widget is on the home screen. -->
-                    <LinearLayout
+                    <de.silvertax.merks.SettingRow
                         android:id="@+id/empty_widget"
-                        style="@style/Merks.Setting.Begin"
-                        android:visibility="gone">
-
-                        <ImageView
-                            style="@style/Merks.Setting.Symbol"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_widgets" />
-
-                        <LinearLayout style="@style/Merks.Setting.Words">
-
-                            <TextView
-                                style="@style/Merks.Setting.Title"
-                                android:text="@string/settings_widgets" />
-
-                            <TextView
-                                style="@style/Merks.Setting.Hint"
-                                android:text="@string/settings_widgets_hint" />
-                        </LinearLayout>
-                    </LinearLayout>
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone"
+                        app:rowHint="@string/settings_widgets_hint"
+                        app:rowIcon="@drawable/ic_widgets"
+                        app:rowTitle="@string/settings_widgets" />
                 </de.silvertax.merks.RowGroup>
             </LinearLayout>
         </LinearLayout>

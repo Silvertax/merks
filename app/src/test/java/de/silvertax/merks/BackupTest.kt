@@ -237,4 +237,42 @@ class BackupTest {
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, shadowOf(settings).nextStartedActivityForResult.intent.action)
         assertNotNull(Uri.EMPTY)
     }
+
+    /** With something in Merks already it asks which of the two it is to be, and says what each does; else it is a plain question. */
+    @Test fun restoringAsksWhatIsToBecomeOfTheRest() {
+        Store.save(app, Parsed(Kind.NOTE, "Milch", null, null, false), "Milch")
+        val file = java.io.File(app.cacheDir, "sicherung.json").also { f -> f.outputStream().use { Backup.write(app, it) } }
+        Db(app).all().forEach { Db(app).delete(it.id) }
+        val settings = settings(SettingsActivity.Page.BACKUP)
+        val askRestore = SettingsActivity::class.java.getDeclaredMethod("askRestore", Uri::class.java).apply { isAccessible = true }
+        fun ask(): androidx.appcompat.app.AlertDialog {
+            askRestore.invoke(settings, Uri.fromFile(file))
+            return org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        }
+        fun rows(d: android.app.Dialog): List<SettingRow> {
+            fun below(v: View): List<View> = listOf(v) + ((v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { below(g.getChildAt(it)) } } ?: emptyList())
+            return below(d.window!!.decorView).filterIsInstance<SettingRow>()
+        }
+        fun titles() = Db(app).all().map { it.title }.sorted()
+        fun waitFor(titles: List<String>) {
+            val until = System.currentTimeMillis() + 5000
+            while (titles() != titles && System.currentTimeMillis() < until) Thread.sleep(20)
+            assertEquals(titles, titles())
+        }
+
+        val plain = ask()
+        assertTrue(rows(plain).isEmpty())
+        assertEquals("Wiederherstellen", plain.getButton(android.content.DialogInterface.BUTTON_POSITIVE).text.toString())
+        plain.dismiss()
+
+        Store.save(app, Parsed(Kind.NOTE, "Brot", null, null, false), "Brot")
+        val choice = ask()
+        assertEquals(listOf("Nur dazunehmen", "Alles ersetzen"), rows(choice).map { it.title.toString() })
+        assertEquals(View.GONE, choice.getButton(android.content.DialogInterface.BUTTON_POSITIVE).visibility)
+        rows(choice)[0].performClick()
+        assertFalse(choice.isShowing)
+        waitFor(listOf("Brot", "Milch"))
+        rows(ask())[1].performClick()
+        waitFor(listOf("Milch"))
+    }
 }

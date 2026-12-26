@@ -31,7 +31,6 @@ import android.speech.SpeechRecognizer
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ListView
@@ -585,9 +584,9 @@ class AppSmokeTest {
      */
     @Test fun pauseLengthInTheSettings() {
         val settings = settings(SettingsActivity.Page.SPEAKING)
-        val value = settings.findViewById<TextView>(R.id.pause_value)
+        fun value() = settings.says(R.id.row_pause)
         val slider = settings.findViewById<com.google.android.material.slider.Slider>(R.id.pause_slider)
-        assertEquals("3 Sekunden", value.text.toString())
+        assertEquals("Merks wartet 3 Sekunden, ob du weitersprichst", value())
         assertEquals(3f, slider.value)
         assertEquals(0f, slider.valueFrom)
         assertEquals(20f, slider.valueTo)
@@ -598,27 +597,27 @@ class AppSmokeTest {
         val left = android.view.KeyEvent.KEYCODE_DPAD_LEFT
 
         press(right, 6)
-        assertEquals("6 Sekunden", value.text.toString())
+        assertEquals("Merks wartet 6 Sekunden, ob du weitersprichst", value())
         assertEquals(6000L, Prefs.speechPause(app))
         assertFalse(Prefs.waitsForTap(app))
         press(left, 9)
-        assertEquals("1,5 Sekunden", value.text.toString())
+        assertEquals("Merks wartet 1,5 Sekunden, ob du weitersprichst", value())
         assertEquals(1500L, Prefs.speechPause(app))
         press(left, 1)
-        assertEquals("1 Sekunde", value.text.toString())
+        assertEquals("Merks wartet 1 Sekunde, ob du weitersprichst", value())
         press(left, 2)
-        assertEquals("Aus: bis ich auf „Fertig gesprochen“ tippe", value.text.toString())
+        assertEquals("Merks hört zu, bis du auf „Fertig gesprochen“ tippst", value())
         assertTrue(Prefs.waitsForTap(app))
         press(left, 1)
         assertEquals(0f, slider.value)
         press(right, 50)
-        assertEquals("20 Sekunden", value.text.toString())
+        assertEquals("Merks wartet 20 Sekunden, ob du weitersprichst", value())
         assertEquals(20_000L, Prefs.speechPause(app))
 
         // Opened again: where it was left.
         val again = settings(SettingsActivity.Page.SPEAKING)
         assertEquals(20f, again.findViewById<com.google.android.material.slider.Slider>(R.id.pause_slider).value)
-        assertEquals("20 Sekunden", again.findViewById<TextView>(R.id.pause_value).text.toString())
+        assertEquals("Merks wartet 20 Sekunden, ob du weitersprichst", again.says(R.id.row_pause))
     }
 
     /**
@@ -749,34 +748,34 @@ class AppSmokeTest {
 
     /** Appointments from the screen: every way there is, whether it is set up, and where to set it up. */
     @Test fun settingsShowTheWaysToReadTheScreen() {
-        val settings = settings(SettingsActivity.Page.WIDGETS)
-        fun hint() = settings.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString()
-        assertEquals("Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.", hint())
-
-        fun ways(): android.view.ViewGroup {
-            settings.findViewById<View>(R.id.row_screen).performClick()
-            val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-            assertTrue(dialog.isShowing)
-            return dialog.findViewById(R.id.screen_ways)!!
-        }
-        fun text(row: View) = row.findViewById<android.widget.TextView>(R.id.choice_title).text.toString() + " | " +
-            row.findViewById<android.widget.TextView>(R.id.choice_text).text.toString()
-        val rows = ways()
-        assertEquals(4, rows.childCount)
-        assertTrue(text(rows.getChildAt(0)), text(rows.getChildAt(0)).startsWith("Bildschirmfoto teilen | "))
-        assertTrue(text(rows.getChildAt(1)), text(rows.getChildAt(1)).startsWith("Ein-Taste gedrückt halten | "))
-        assertTrue(text(rows.getChildAt(1)), text(rows.getChildAt(1)).endsWith("Tippen, um es einzurichten."))
-        assertTrue(text(rows.getChildAt(2)), text(rows.getChildAt(2)).startsWith("Beide Lautstärketasten gedrückt halten | "))
-        assertTrue(text(rows.getChildAt(3)), text(rows.getChildAt(3)).startsWith("Lange auf die Leiste unten drücken | "))
+        val widgets = settings(SettingsActivity.Page.WIDGETS)
+        assertEquals("Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf", widgets.says(R.id.row_screen))
+        widgets.row(R.id.row_screen).performClick()
+        val c = Robolectric.buildActivity(SettingsActivity::class.java, shadowOf(widgets).nextStartedActivity).setup()
+        val settings = c.get()
+        assertEquals("Termine vom Bildschirm", settings.title.toString())
+        fun way(i: Int) = settings.findViewById<android.view.ViewGroup>(R.id.screen_ways).getChildAt(i) as SettingRow
+        fun ticked(i: Int) = shadowOf(way(i).findViewById<ImageView>(R.id.row_sign).drawable).createdFromResId == R.drawable.ic_check
+        assertEquals(4, settings.findViewById<android.view.ViewGroup>(R.id.screen_ways).childCount)
+        assertEquals(
+            listOf("Bildschirmfoto teilen", "Ein-Taste gedrückt halten", "Lautstärketasten halten", "Leiste unten lange drücken"),
+            (0..3).map { way(it).title.toString() },
+        )
+        // The first works as it is; the others say what they take.
+        assertEquals(listOf(true, false, false, false), (0..3).map { ticked(it) })
+        assertFalse(way(0).isClickable)
+        assertTrue(way(0).contentDescription.endsWith("Eingerichtet."))
+        assertTrue(way(1).text.toString(), way(1).text.endsWith("Dafür Merks als digitalen Assistenten wählen, statt Google Assistant oder Gemini."))
+        assertNull(way(1).contentDescription)
 
         // Each opens the page of the system where it is set up.
-        rows.getChildAt(1).performClick()
+        way(1).performClick()
         assertEquals(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS, shadowOf(settings).nextStartedActivity.action)
-        ways().getChildAt(2).performClick()
+        way(2).performClick()
         val access = shadowOf(settings).nextStartedActivity
         assertEquals("android.settings.ACCESSIBILITY_DETAILS_SETTINGS", access.action)
         assertEquals("de.silvertax.merks/de.silvertax.merks.ScreenAccess", access.getStringExtra(android.content.Intent.EXTRA_COMPONENT_NAME))
-        ways().getChildAt(3).performClick()
+        way(3).performClick()
         assertEquals(ScreenSearch.GUIDE_URL, shadowOf(settings).nextStartedActivity.dataString)
 
         // Set up in the system's settings: said so, on coming back.
@@ -786,15 +785,10 @@ class AppSmokeTest {
             android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
             "com.example.other/.Service:de.silvertax.merks/de.silvertax.merks.ScreenAccess",
         )
-        settings(SettingsActivity.Page.WIDGETS).let { again ->
-            assertEquals(
-                "Eingerichtet: Ein-Taste, Lautstärketasten. Ein Bildschirmfoto teilen geht auch.",
-                again.findViewById<android.widget.TextView>(R.id.screen_hint).text.toString(),
-            )
-        }
-        val set = ways()
-        assertTrue(text(set.getChildAt(1)), text(set.getChildAt(1)).endsWith("Eingerichtet."))
-        assertTrue(text(set.getChildAt(2)), text(set.getChildAt(2)).endsWith("Eingerichtet."))
+        c.pause().resume()
+        assertEquals(listOf(true, true, true, false), (0..3).map { ticked(it) })
+        assertEquals("Beide zusammen. Oder auf die Bedienungshilfen-Taste tippen.", way(2).text.toString())
+        assertEquals("Eingerichtet: Ein-Taste, Lautstärketasten", settings(SettingsActivity.Page.WIDGETS).says(R.id.row_screen))
     }
 
     /** A home screen that adds the button: nothing to explain. */
@@ -1045,14 +1039,14 @@ class AppSmokeTest {
         val activity = controller.get()
         idleMain()
         val model = activity.findViewById<EditText>(R.id.model)
-        val status = activity.findViewById<TextView>(R.id.ai_status)
-        val elsewhere = activity.findViewById<View>(R.id.ai_status)
+        val status = activity.row(R.id.row_ai)
+        assertEquals("KI ist aus", status.title.toString())
         assertEquals("claude-haiku-5-5", model.text.toString())
 
         // A spelling is tidied as soon as one taps elsewhere (no key yet, so nothing is sent).
         model.requestFocus()
         model.setText("Sonnet 5.5")
-        tapOn(activity, elsewhere)
+        tapOn(activity, status)
         assertFalse(model.hasFocus())
         assertEquals("claude-sonnet-5-5", model.text.toString())
         assertTrue(status.text.toString().startsWith("„Sonnet 5.5“ als „claude-sonnet-5-5“ übernommen."))
@@ -1065,12 +1059,14 @@ class AppSmokeTest {
         assertEquals("claude-haiku-5-5", model.text.toString())
         assertEquals("Eingabe ungültig („ä“), zurückgesetzt auf Haiku 5.5.", status.text.toString())
 
-        // A tap into the other field simply moves the focus there.
+        // A tap into the other field simply moves the focus there, and so does one beside it on its row.
         val key = activity.findViewById<EditText>(R.id.api_key)
         model.requestFocus()
         tapOn(activity, key)
         assertTrue(key.hasFocus())
         assertFalse(model.hasFocus())
+        activity.row(R.id.row_model).performClick()
+        assertTrue(model.hasFocus())
 
         // Whatever is typed is kept when the screen is left, without pressing a button.
         model.setText("Claude Opus 5.5")
@@ -1736,14 +1732,15 @@ class AppSmokeTest {
         assertEquals(View.VISIBLE, main.findViewById<View>(R.id.empty_picture).visibility)
 
         val settings = settings(SettingsActivity.Page.LOOK)
-        assertEquals("Keins", settings.findViewById<TextView>(R.id.mascot_value).text.toString())
+        assertEquals("Keins", settings.says(R.id.row_mascot))
         settings.findViewById<View>(R.id.row_mascot).performClick()
         val list = (ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).listView
         assertEquals(1 + Mascot.entries.size, list.adapter.count)
         assertTrue(list.adapter.getItem(3).toString().endsWith("Fuchs"))
         list.performItemClick(list.adapter.getView(3, null, list), 3, list.adapter.getItemId(3))
         assertEquals(Mascot.FOX, Prefs.mascot(app))
-        assertEquals("Fuchs", settings.findViewById<TextView>(R.id.mascot_value).text.toString())
+        assertEquals("Fuchs", settings.says(R.id.row_mascot))
+        assertEquals(Mascot.FOX, (settings.row(R.id.row_mascot).getChildAt(0) as MascotView).mascot)
 
         // Nothing in the list yet: big in place of the logo, not in the header as well.
         val empty = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -1797,7 +1794,7 @@ class AppSmokeTest {
         list.performItemClick(list.adapter.getView(seal, null, list), seal, list.adapter.getItemId(seal))
         assertEquals(Mascot.SEAL, Prefs.mascot(app))
         assertEquals(View.VISIBLE, settings.findViewById<View>(R.id.row_mascot_widget).visibility)
-        assertTrue(settings.findViewById<CompoundButton>(R.id.mascot_widget).isChecked)
+        assertTrue(settings.row(R.id.row_mascot_widget).isOn)
 
         // The same views again, as the home screen does: the seal, without the microphone's colour.
         speak().reapply(app, mic)
@@ -2437,13 +2434,12 @@ class AppSmokeTest {
         var asked = 0
         Updater.source = { asked++; answer }
         val settings = settings(SettingsActivity.Page.UPDATES)
-        val state = settings.findViewById<TextView>(R.id.update_state)
-        // Nothing is asked until the button is tapped.
+        // Nothing is asked until the row is tapped.
         idleMain()
         assertEquals(0, asked)
-        assertTrue(state.text.toString().startsWith("Installiert: Version "))
-        val button = settings.findViewById<View>(R.id.check_updates)
-        assertEquals("Jetzt nach Updates suchen", (button as TextView).text.toString())
+        val button = settings.row(R.id.check_updates)
+        assertTrue(button.text.startsWith("Installiert: Version "))
+        assertEquals("Nach Updates suchen", button.title.toString())
         button.performClick()
         waitFor { button.isEnabled }
         assertEquals(1, asked)
@@ -2499,7 +2495,7 @@ class AppSmokeTest {
         shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
         val asked = downloadGives()
         val settings = checkForUpdates(newer)
-        assertEquals("Version 9.0.0 ist verfügbar.", settings.findViewById<TextView>(R.id.update_state).text.toString())
+        assertEquals("Version 9.0.0 ist verfügbar", settings.says(R.id.check_updates))
         val get = settings.findViewById<TextView>(R.id.update_get)
         assertEquals(View.VISIBLE, get.visibility)
         assertEquals("Jetzt aktualisieren", get.text.toString())
@@ -2509,7 +2505,7 @@ class AppSmokeTest {
 
         assertEquals(listOf(apkAddress), asked)
         installerOpened(shadowOf(app).nextStartedActivity)
-        assertTrue(settings.findViewById<TextView>(R.id.update_state).text.toString().startsWith("Das Handy fragt jetzt"))
+        assertTrue(settings.says(R.id.check_updates).startsWith("Das Handy fragt jetzt"))
 
         // A second tap, e.g. after backing out of the installer, does not download again.
         get.performClick()
@@ -2584,7 +2580,7 @@ class AppSmokeTest {
             get.performClick()
             waitFor { get.isEnabled }
             assertEquals(1, asked.size)
-            assertTrue(settings.findViewById<TextView>(R.id.update_state).text.toString().startsWith("Das Herunterladen hat nicht geklappt."))
+            assertTrue(settings.says(R.id.check_updates).startsWith("Das Herunterladen hat nicht geklappt."))
             assertEquals("Mit dem Browser herunterladen", get.text.toString())
             assertNull(shadowOf(app).nextStartedActivity)
             assertFalse(updateFile.exists())
@@ -2605,7 +2601,7 @@ class AppSmokeTest {
 
     @Test fun updateButtonSaysWhenNothingIsNewer() {
         val settings = checkForUpdates(Updater.Info("v0.0.1", "https://github.com/Silvertax/merks/releases/tag/v0.0.1"))
-        assertTrue(settings.findViewById<TextView>(R.id.update_state).text.toString().startsWith("Du hast die neueste Version ("))
+        assertTrue(settings.says(R.id.check_updates).startsWith("Du hast die neueste Version ("))
         assertEquals(View.GONE, settings.findViewById<View>(R.id.update_get).visibility)
     }
 
@@ -2613,7 +2609,7 @@ class AppSmokeTest {
         val settings = checkForUpdates(null)
         assertEquals(
             "Die Suche hat nicht geklappt. Prüfe die Internetverbindung.",
-            settings.findViewById<TextView>(R.id.update_state).text.toString(),
+            settings.says(R.id.check_updates),
         )
         assertEquals(View.GONE, settings.findViewById<View>(R.id.update_get).visibility)
     }
@@ -2644,10 +2640,10 @@ class AppSmokeTest {
         val opened = shadowOf(app).nextStartedActivity
         assertEquals(SettingsActivity::class.java.name, opened.component?.className)
         // The settings offer it too, without asking again; their first page says so already.
-        val about = settings().findViewById<View>(R.id.settings_root).findViewWithTag<View>(SettingsActivity.Page.UPDATES).findViewById<TextView>(R.id.page_about)
-        assertEquals("Version 9.0.0 ist da.", about.text.toString())
+        val about = settings().findViewById<View>(R.id.settings_root).findViewWithTag<SettingRow>(SettingsActivity.Page.UPDATES)
+        assertEquals("Version 9.0.0 ist verfügbar", about.text.toString())
         val settings = settings(SettingsActivity.Page.UPDATES)
-        assertEquals("Version 9.0.0 ist verfügbar.", settings.findViewById<TextView>(R.id.update_state).text.toString())
+        assertEquals("Version 9.0.0 ist verfügbar", settings.says(R.id.check_updates))
         assertEquals(View.VISIBLE, settings.findViewById<View>(R.id.update_get).visibility)
         assertEquals(1, asked)
 
@@ -2667,8 +2663,7 @@ class AppSmokeTest {
             SettingsActivity::class.java,
             SettingsActivity.updateIntent(app, newer),
         ).setup().get()
-        val state = settings.findViewById<TextView>(R.id.update_state)
-        waitFor { state.text.toString().startsWith("Das Handy fragt jetzt") }
+        waitFor { settings.says(R.id.check_updates).startsWith("Das Handy fragt jetzt") }
         assertEquals(listOf(apkAddress), asked)
         installerOpened(shadowOf(app).nextStartedActivity)
     }
@@ -2687,9 +2682,8 @@ class AppSmokeTest {
         assertEquals(View.GONE, main.findViewById<View>(R.id.update_banner).visibility)
         // The switch in the settings.
         val settings = settings(SettingsActivity.Page.UPDATES)
-        val switch = settings.findViewById<android.widget.CompoundButton>(R.id.auto_updates)
-        assertFalse(switch.isChecked)
-        settings.findViewById<View>(R.id.row_auto_updates).performClick()
+        assertFalse(settings.row(R.id.row_auto_updates).isOn)
+        settings.row(R.id.row_auto_updates).performClick()
         assertTrue(Prefs.autoUpdates(app))
     }
 
@@ -2704,29 +2698,30 @@ class AppSmokeTest {
     @Test fun oledSwitchInTheDarkSettings() {
         RuntimeEnvironment.setQualifiers("+night")
         val settings = settings(SettingsActivity.Page.LOOK)
-        assertTrue(settings.findViewById<View>(R.id.row_oled).isEnabled)
-        settings.findViewById<View>(R.id.row_oled).performClick()
+        assertTrue(settings.row(R.id.row_oled).isShown)
+        settings.row(R.id.row_oled).performClick()
         assertTrue(Prefs.oled(app))
         // Black no longer makes the app dark by itself; that is what the design choice is for.
         assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, AppCompatDelegate.getDefaultNightMode())
     }
 
-    @Test fun oledSwitchRestsInTheLightDesign() {
-        val settings = settings(SettingsActivity.Page.LOOK)
-        assertFalse(settings.findViewById<View>(R.id.row_oled).isEnabled)
-        assertFalse(settings.findViewById<View>(R.id.oled).isEnabled)
+    /** By day it can be set for the evening; always light, there is nothing to be black. */
+    @Test fun oledSwitchOnlyWhereItCanBeDark() {
+        assertTrue(settings(SettingsActivity.Page.LOOK).row(R.id.row_oled).isShown)
+        Prefs.setTheme(app, Appearance.LIGHT)
+        assertFalse(settings(SettingsActivity.Page.LOOK).row(R.id.row_oled).isShown)
     }
 
     /** The screen then redraws itself in the new design, which the simulation cannot follow. */
     @Test fun designCanBeChosenInTheSettings() {
         val settings = settings(SettingsActivity.Page.LOOK)
-        assertEquals("Automatisch (wie das Handy)", settings.findViewById<TextView>(R.id.theme_value).text.toString())
+        assertEquals("Automatisch (wie das Handy)", settings.says(R.id.row_theme))
         settings.findViewById<View>(R.id.row_theme).performClick()
         val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         assertEquals("Dunkel", dialog.listView.adapter.getItem(2).toString())
         dialog.listView.performItemClick(dialog.listView.getChildAt(2), 2, 2)
         assertEquals(Appearance.DARK, Prefs.theme(app))
-        assertEquals("Dunkel", settings.findViewById<TextView>(R.id.theme_value).text.toString())
+        assertEquals("Dunkel", settings.says(R.id.row_theme))
         assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
     }
 

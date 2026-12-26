@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ways to appointments from what is on the screen, those there are on this phone: see ScreenWays. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <de.silvertax.merks.RowGroup
+        android:id="@+id/screen_ways"
+        style="@style/Merks.SettingGroup" />
+
+    <de.silvertax.merks.SettingNote
+        style="@style/Merks.SettingNote"
+        android:text="@string/screen_ways_note" />
+</merge>

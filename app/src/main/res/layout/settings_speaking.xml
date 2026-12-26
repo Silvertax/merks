@@ -5,31 +5,19 @@
 
     <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
 
-        <!-- A slider: from off ("until I tap Done speaking") up to 20 seconds, in half seconds. -->
-        <LinearLayout
+        <!-- A slider: from off ("until you tap Done speaking") up to 20 seconds, in half seconds. -->
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_pause"
-            style="@style/Merks.Setting"
-            android:background="@null"
-            android:orientation="vertical">
-
-            <TextView
-                style="@style/Merks.Setting.Title"
-                android:text="@string/settings_pause" />
-
-            <TextView
-                style="@style/Merks.Setting.Hint"
-                android:text="@string/settings_pause_hint" />
-
-            <TextView
-                android:id="@+id/pause_value"
-                style="@style/Merks.Setting.Title"
-                android:layout_marginTop="10dp"
-                android:textColor="?attr/colorPrimary" />
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowIcon="@drawable/ic_timer"
+            app:rowTitle="@string/settings_pause">
 
             <com.google.android.material.slider.Slider
                 android:id="@+id/pause_slider"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:contentDescription="@string/settings_pause"
                 android:stepSize="0.5"
                 android:valueFrom="0"
@@ -41,8 +29,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:importantForAccessibility="noHideDescendants"
-                android:orientation="horizontal"
-                android:paddingHorizontal="12dp">
+                android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
@@ -59,27 +46,14 @@
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
-        </LinearLayout>
+        </de.silvertax.merks.SettingRow>
 
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_compact"
-            style="@style/Merks.Setting">
-
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_compact" />
-
-                <TextView
-                    style="@style/Merks.Setting.Hint"
-                    android:text="@string/settings_compact_hint" />
-            </LinearLayout>
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compact"
-                style="@style/Merks.Setting.Switch"
-                android:contentDescription="@string/settings_compact" />
-        </LinearLayout>
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/settings_compact_hint"
+            app:rowIcon="@drawable/ic_card_below"
+            app:rowTitle="@string/settings_compact" />
     </de.silvertax.merks.RowGroup>
 </merge>

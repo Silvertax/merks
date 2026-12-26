@@ -23,7 +23,7 @@ Merks is an Android app for appointments, reminders and notes. It is made by a p
 ## What leaves your phone, and only when you choose it
 
 - **AI (optional):** if you enter your own key from Anthropic in the settings, Merks sends what is to be understood to Anthropic's API: the text of what you said (for a change by voice also the entry it changes: its title, date, time, rhythm and note), or the photo or text of a document you let Merks read, or the picture of the screen (calendar files and imported appointments never are). This goes directly from your phone to Anthropic over an encrypted connection, under your own Anthropic account; the developer of Merks receives nothing. Anthropic's privacy policy applies: <https://www.anthropic.com/legal/privacy>. Without a key, nothing is sent and everything is read on your phone.
-- **Updates (only the version from GitHub):** when you open the app (can be switched off) or tap "Check for updates now", Merks asks GitHub for the latest version, and on "Update now" it downloads it from GitHub. No personal data is sent; GitHub sees the request like any visit to a website. The version from Google Play does not do this; Google Play brings its updates.
+- **Updates (only the version from GitHub):** when you open the app (can be switched off) or tap "Check for updates", Merks asks GitHub for the latest version, and on "Update now" it downloads it from GitHub. No personal data is sent; GitHub sees the request like any visit to a website. The version from Google Play does not do this; Google Play brings its updates.
 
 ## Backups
 
@@ -69,7 +69,7 @@ Merks ist eine Android-App für Termine, Erinnerungen und Notizen von einem priv
 ## Was dein Handy verlässt, und nur wenn du es willst
 
 - **KI (freiwillig):** Trägst du in den Einstellungen deinen eigenen Schlüssel von Anthropic ein, schickt Merks das zu Verstehende an die Schnittstelle von Anthropic: den Text dessen, was du gesagt hast (beim Ändern per Sprache auch den Eintrag, der sich ändert: Titel, Datum, Uhrzeit, Wiederholung und Notiz), oder Foto oder Text eines Schriftstücks, das Merks lesen soll, oder das Bild des Bildschirms (Kalenderdateien und übernommene Termine nie). Das geht verschlüsselt direkt von deinem Handy zu Anthropic, über dein eigenes Konto dort; der Entwickler von Merks bekommt nichts davon. Es gilt die Datenschutzerklärung von Anthropic: <https://www.anthropic.com/legal/privacy>. Ohne Schlüssel wird nichts gesendet und alles auf dem Handy gelesen.
-- **Updates (nur die Version von GitHub):** Beim Öffnen der App (abschaltbar) oder auf „Jetzt nach Updates suchen“ fragt Merks bei GitHub nach der neuesten Version und lädt sie auf „Jetzt aktualisieren“ von dort herunter. Dabei werden keine persönlichen Daten gesendet; GitHub sieht die Anfrage wie jeden Besuch einer Webseite. Die Version aus Google Play macht das nicht, dort bringt Google Play die Updates.
+- **Updates (nur die Version von GitHub):** Beim Öffnen der App (abschaltbar) oder auf „Nach Updates suchen“ fragt Merks bei GitHub nach der neuesten Version und lädt sie auf „Jetzt aktualisieren“ von dort herunter. Dabei werden keine persönlichen Daten gesendet; GitHub sieht die Anfrage wie jeden Besuch einer Webseite. Die Version aus Google Play macht das nicht, dort bringt Google Play die Updates.
 
 ## Sicherungen
 

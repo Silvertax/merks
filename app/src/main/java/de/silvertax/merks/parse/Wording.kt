@@ -84,6 +84,9 @@ internal object Wording {
         return Core(t, thing = t != before)
     }
 
+    /** Whether what was [said] is called a note: "Notiz: …". */
+    fun isNote(said: String, english: Boolean): Boolean = (if (english) EN else DE).note.containsMatchIn(core(said, english).text)
+
     /** What a note says: [said] without the words around it, starting with a capital letter; "" when nothing else was said. */
     fun note(said: String, english: Boolean): String {
         val w = if (english) EN else DE

@@ -1,86 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- When Merks reminds: of appointments, of birthdays at times of their own, and what comes next all the time. -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android">
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
 
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_leads"
-            style="@style/Merks.Setting">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowIcon="@drawable/ic_event"
+            app:rowTitle="@string/settings_leads_title" />
 
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_leads" />
-
-                <TextView
-                    style="@style/Merks.Setting.Hint"
-                    android:text="@string/settings_leads_hint" />
-
-                <TextView
-                    android:id="@+id/leads_value"
-                    style="@style/Merks.Setting.Value" />
-            </LinearLayout>
-        </LinearLayout>
-    </de.silvertax.merks.RowGroup>
-
-    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
-
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_birthday_leads"
-            style="@style/Merks.Setting">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowIcon="@drawable/ic_cake"
+            app:rowTitle="@string/tab_birthdays" />
 
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_birthday_leads" />
-
-                <TextView
-                    android:id="@+id/birthday_leads_value"
-                    style="@style/Merks.Setting.Value" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
+        <!-- Not there without a reminder on a day itself. -->
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_birthday_time"
-            style="@style/Merks.Setting">
-
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_birthday_time" />
-
-                <TextView
-                    android:id="@+id/birthday_time_value"
-                    style="@style/Merks.Setting.Value" />
-            </LinearLayout>
-        </LinearLayout>
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowIcon="@drawable/ic_clock"
+            app:rowTitle="@string/settings_birthday_time" />
     </de.silvertax.merks.RowGroup>
+
+    <de.silvertax.merks.SettingNote
+        style="@style/Merks.SettingNote"
+        android:text="@string/settings_leads_hint" />
 
     <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
 
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_next_up"
-            style="@style/Merks.Setting">
-
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_next_up" />
-
-                <TextView
-                    style="@style/Merks.Setting.Hint"
-                    android:text="@string/settings_next_up_hint" />
-            </LinearLayout>
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/next_up"
-                style="@style/Merks.Setting.Switch"
-                android:contentDescription="@string/settings_next_up" />
-        </LinearLayout>
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/settings_next_up_hint"
+            app:rowIcon="@drawable/ic_eye"
+            app:rowTitle="@string/settings_next_up" />
     </de.silvertax.merks.RowGroup>
 </merge>

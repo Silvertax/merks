@@ -1,45 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Everything in one file and back, e.g. for a new phone. -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <TextView
-        style="@style/Merks.SettingAbout"
-        android:text="@string/backup_text" />
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
 
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/backup_save"
-            style="@style/Merks.Setting">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/backup_save_hint"
+            app:rowIcon="@drawable/ic_save"
+            app:rowTitle="@string/backup_save" />
 
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/backup_save" />
-            </LinearLayout>
-
-            <ImageView
-                style="@style/Merks.Setting.Icon"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_save" />
-        </LinearLayout>
-
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/backup_restore"
-            style="@style/Merks.Setting">
-
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/backup_restore" />
-            </LinearLayout>
-
-            <ImageView
-                style="@style/Merks.Setting.Icon"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_restore" />
-        </LinearLayout>
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/backup_restore_hint"
+            app:rowIcon="@drawable/ic_restore"
+            app:rowTitle="@string/backup_restore" />
     </de.silvertax.merks.RowGroup>
+
+    <de.silvertax.merks.SettingNote
+        style="@style/Merks.SettingNote"
+        android:text="@string/backup_note" />
 </merge>

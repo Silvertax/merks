@@ -481,9 +481,12 @@ object Store {
     fun readByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now()): Parsed =
         if (Lang.isGerman(ctx)) RuleParser.parse(text, now) else RuleParserEn.parse(text, now)
 
-    /** The same, for a text that may name several appointments at once ("morgen um 10 Zahnarzt und um 12 Friseur"). */
-    fun readAllByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now()): List<Parsed> =
-        Several.read(text, now, english = !Lang.isGerman(ctx)).map { born(ctx, it, now) }
+    /**
+     * The same, for a text that may name several appointments at once ("morgen um 10 Zahnarzt und um 12 Friseur").
+     * [on]: a day chosen in the calendar, for what names none.
+     */
+    fun readAllByRules(ctx: Context, text: String, now: LocalDateTime = LocalDateTime.now(), on: LocalDate? = null): List<Parsed> =
+        Several.read(text, now, english = !Lang.isGerman(ctx), on = on).map { born(ctx, it, now) }
 
     /**
      * A name with a day of years ago ("Ronny 14. Februar 1985") is no appointment but a birthday: from
@@ -535,15 +538,16 @@ object Store {
 
     /**
      * Sorts the spoken text, which may name several appointments at once: with the AI when a key is set
-     * and the request works, with the built-in rules otherwise. Never empty.
+     * and the request works, with the built-in rules otherwise. Never empty. [on]: a day chosen in the
+     * calendar, for what names none.
      */
-    fun sortAll(ctx: Context, text: String): List<Parsed> {
+    fun sortAll(ctx: Context, text: String, on: LocalDate? = null): List<Parsed> {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
         // A birthday the AI left single still comes back every year, as with the built-in rules.
-        askAi(ctx) { key, model -> AiParser.parse(key, model, text, now, zone) }?.all?.takeIf { it.isNotEmpty() }
+        askAi(ctx) { key, model -> AiParser.parse(key, model, text, now, zone, on) }?.all?.takeIf { it.isNotEmpty() }
             ?.let { found -> return withYearsSaid(ctx, found.map { Yearly.apply(it, timeSaid = !it.allDay) }, text, ::isBirthday) }
-        return readAllByRules(ctx, text, now)
+        return readAllByRules(ctx, text, now, on)
     }
 
     /**

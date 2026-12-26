@@ -1,0 +1,4 @@
+• Monatsübersicht: Tippe oben auf das Datum, und der Monat klappt auf, mit farbigen Punkten für das, was an jedem Tag ist
+• Tag antippen: Du siehst, was ansteht, und was du dann sagst oder schreibst, kommt auf diesen Tag
+• Einstellungen aufgeräumt: jede Zeile gleich aufgebaut, mit Symbol, Name und einem kurzen Satz
+• Farben und Maskottchen zum Auswählen größer und in einer Linie

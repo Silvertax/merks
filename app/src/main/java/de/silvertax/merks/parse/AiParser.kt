@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -252,27 +253,34 @@ object AiParser {
         null
     }
 
-    fun parse(apiKey: String, model: String, text: String, now: LocalDateTime, zone: ZoneId): AiResult {
+    /** What a dictated memo is to be made into. [on]: a day chosen in the calendar, for what names none. */
+    internal fun memoRules(now: LocalDateTime, zone: ZoneId, on: LocalDate? = null): String {
+        fun weekday(day: LocalDate) = day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+        val rules = """
+            You sort a dictated voice memo for a calendar app: into a calendar appointment, a reminder or a plain note.
+            Current local time: ${now.withSecond(0).withNano(0)} (${weekday(now.toLocalDate())}), time zone ${zone.id}.
+            The memo comes from speech recognition, so expect filler words and small errors.
+            Reply with one JSON object and nothing else:
+            {"type":"appointment"|"reminder"|"note","title":string,"start":string|null,"end":string|null,"all_day":boolean,"repeat":null|$REPEAT_FORM,"remind":null|[number]}
+            When the memo names several separate things, or the same thing at several times or on several weekdays, reply with {"entries":[...]}: one such object for each, complete in itself. What belongs to one thing (what to bring, who comes along) stays in one entry.
+            - appointment: an event at a date or time. reminder: the speaker wants to be reminded of something at a time, or it is something to do at that very moment (take pills, take out the rubbish, get up). note: everything else, or no usable date.
+            - title: short and clear, in the memo's language, without the date, time or repetition.
+            - start/end: local time as YYYY-MM-DDTHH:MM, resolved from relative phrases. end only if stated, also as a length ("for two hours").
+            - all_day: true when a date is given without a time (start then uses T00:00). Over several days ("from the 20th to the 23rd"), end is the last day at T00:00.
+            $REPEAT_RULES
+            - remind: when to remind before an appointment, only when the memo says so: minutes before the start ("two hours before" -> [120], "a day before" -> [1440]), -1 for the evening before, [] for not at all; otherwise null. It stays an appointment.
+            - A birthday, wedding anniversary or name day itself, given with a date but no time, recurs yearly (unit year, every 1) even when not said; a party, present or visit for it does not.
+            - Never pick a start in the past; move it to the next matching day. Only a birthday said with the year of birth ("Anna, 12 April 1985") starts on the day of birth itself, in that year.
+        """.trimIndent()
+        if (on == null) return rules
+        return rules + "\n- The speaker has chosen ${weekday(on)}, $on in the calendar. What the memo names no day for is on that day, all day when it names no " +
+            "time either; it is then no note, unless the memo calls it one. A day the memo names comes first."
+    }
+
+    fun parse(apiKey: String, model: String, text: String, now: LocalDateTime, zone: ZoneId, on: LocalDate? = null): AiResult {
         if (!isPlausibleModelName(model)) return AiResult(null, AiError(AiProblem.BAD_MODEL_NAME), modelUnknown = true)
         return try {
-            val weekday = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-            val system = """
-                You sort a dictated voice memo for a calendar app: into a calendar appointment, a reminder or a plain note.
-                Current local time: ${now.withSecond(0).withNano(0)} ($weekday), time zone ${zone.id}.
-                The memo comes from speech recognition, so expect filler words and small errors.
-                Reply with one JSON object and nothing else:
-                {"type":"appointment"|"reminder"|"note","title":string,"start":string|null,"end":string|null,"all_day":boolean,"repeat":null|$REPEAT_FORM,"remind":null|[number]}
-                When the memo names several separate things, or the same thing at several times or on several weekdays, reply with {"entries":[...]}: one such object for each, complete in itself. What belongs to one thing (what to bring, who comes along) stays in one entry.
-                - appointment: an event at a date or time. reminder: the speaker wants to be reminded of something at a time, or it is something to do at that very moment (take pills, take out the rubbish, get up). note: everything else, or no usable date.
-                - title: short and clear, in the memo's language, without the date, time or repetition.
-                - start/end: local time as YYYY-MM-DDTHH:MM, resolved from relative phrases. end only if stated, also as a length ("for two hours").
-                - all_day: true when a date is given without a time (start then uses T00:00). Over several days ("from the 20th to the 23rd"), end is the last day at T00:00.
-                $REPEAT_RULES
-                - remind: when to remind before an appointment, only when the memo says so: minutes before the start ("two hours before" -> [120], "a day before" -> [1440]), -1 for the evening before, [] for not at all; otherwise null. It stays an appointment.
-                - A birthday, wedding anniversary or name day itself, given with a date but no time, recurs yearly (unit year, every 1) even when not said; a party, present or visit for it does not.
-                - Never pick a start in the past; move it to the next matching day. Only a birthday said with the year of birth ("Anna, 12 April 1985") starts on the day of birth itself, in that year.
-            """.trimIndent()
-            val answer = call(apiKey, model, system, text)
+            val answer = call(apiKey, model, memoRules(now, zone, on), text)
             when {
                 answer.error != null -> AiResult(null, answer.error, answer.modelUnknown)
                 else -> entriesFromJson(answer.reply).takeIf { it.isNotEmpty() }?.let { AiResult(it, null) } ?: AiResult(null, AiError(AiProblem.UNREADABLE))

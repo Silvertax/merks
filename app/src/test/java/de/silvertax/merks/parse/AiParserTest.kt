@@ -55,6 +55,16 @@ class AiParserTest {
         assertTrue(r.modelUnknown)
     }
 
+    /** A day chosen in the calendar is told along, for what names none. */
+    @Test fun theDayChosenIsToldToo() {
+        val saturday = LocalDateTime.of(2026, 12, 26, 9, 0)
+        val zone = ZoneId.of("Europe/Berlin")
+        val plain = AiParser.memoRules(saturday, zone)
+        assertTrue(plain, "2026-12-26T09:00 (Saturday), time zone Europe/Berlin" in plain && "chosen" !in plain)
+        val chosen = AiParser.memoRules(saturday, zone, java.time.LocalDate.of(2027, 1, 8))
+        assertTrue(chosen, chosen.startsWith(plain) && "Friday, 2027-01-08" in chosen)
+    }
+
     @Test fun errorsAreSorted() {
         val notFound = """{"type":"error","error":{"type":"not_found_error","message":"model: claude-sonet-5-5"}}"""
         assertEquals(AiProblem.MODEL_NOT_FOUND, AiParser.classify(404, notFound).problem)

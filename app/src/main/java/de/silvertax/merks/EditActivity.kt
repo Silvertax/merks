@@ -59,6 +59,9 @@ class EditActivity : MerksActivity() {
     /** What a new entry is to be: as the tab it was started from says, or as chosen here. */
     internal var taking = Taking.ANYTHING
         private set
+
+    /** The day a new entry was started for in the month: where the text names none, it is on that one. */
+    private val meant by lazy { intent.getLongExtra(MEANT, NONE).takeIf { it != NONE }?.let { LocalDate.ofEpochDay(it) } }
     private lateinit var text: EditText
     private lateinit var noteText: EditText
 
@@ -381,11 +384,11 @@ class EditActivity : MerksActivity() {
         val typed = text.text.toString().trim()
         // "Was steht morgen an?" is answered below the text; saved all the same, it stays a note.
         answer = if (typed.isEmpty() || asText || taking != Taking.ANYTHING || whenChanged) null else Answers.to(this, typed)
-        val all = if (typed.isEmpty() || asText || answer != null) emptyList() else Store.readAllByRules(this, typed, LocalDateTime.now()).filter { it.start != null }
+        val all = if (typed.isEmpty() || asText || answer != null) emptyList() else Store.readAllByRules(this, typed, LocalDateTime.now(), meant).filter { it.start != null }
         several = all.takeIf { it.size > 1 && !whenChanged }.orEmpty()
         recognized = if (several.isEmpty()) all.firstOrNull() else null
         if (!whenChanged) {
-            day = recognized?.start?.toLocalDate()
+            day = recognized?.start?.toLocalDate() ?: meant.takeIf { !note }
             // A birthday is the whole day.
             time = recognized?.takeIf { !it.allDay && !birthday }?.start?.toLocalTime()
             if (!endChanged) {
@@ -512,7 +515,9 @@ class EditActivity : MerksActivity() {
         }
         seen(R.id.edit_below, lack != null || savedAs != null)
         // A note keeps its words anyway; a birthday needs its day read.
-        seen(R.id.edit_as_text, isNew && taking == Taking.ANYTHING && (recognized != null || asText))
+        // Nor is there anything to keep where no words were read as a day or a time, only the day it was started for.
+        val words = recognized?.let { meant == null || it.title.trim() != text.text.toString().trim() } == true
+        seen(R.id.edit_as_text, isNew && taking == Taking.ANYTHING && (words || asText))
         val said = answer
         findViewById<TextView>(R.id.edit_note).text = when {
             said != null -> said.text
@@ -1099,6 +1104,7 @@ class EditActivity : MerksActivity() {
         private const val TIME = "time"
         private const val CHANGED = "changed"
         private const val NONE = Long.MIN_VALUE
+        private const val MEANT = "meant"
         private const val NEW = -1L
         private const val AS_TEXT = "as_text"
 
@@ -1131,9 +1137,9 @@ class EditActivity : MerksActivity() {
 
         fun intent(ctx: Context, id: Long): Intent = Intent(ctx, EditActivity::class.java).putExtra(ID, id)
 
-        /** Writes a new entry by hand; from the notes or the birthdays tab, that ([taking]). */
-        fun newIntent(ctx: Context, taking: Taking = Taking.ANYTHING): Intent =
-            Intent(ctx, EditActivity::class.java).putExtra(Taking.EXTRA, taking.name)
+        /** Writes a new entry by hand; from the notes or the birthdays tab, that ([taking]); for the day chosen in the month ([on]). */
+        fun newIntent(ctx: Context, taking: Taking = Taking.ANYTHING, on: LocalDate? = null): Intent =
+            Intent(ctx, EditActivity::class.java).putExtra(Taking.EXTRA, taking.name).apply { if (on != null) putExtra(MEANT, on.toEpochDay()) }
     }
 }
 

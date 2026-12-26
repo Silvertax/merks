@@ -7,10 +7,13 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.widget.NestedScrollView
+import androidx.core.widget.TextViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -84,6 +87,29 @@ class RowGroup @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             !dark -> M.attr.colorSurfaceContainerLowest
             Prefs.oled(ctx) -> if (over) M.attr.colorSurfaceContainerHighest else M.attr.colorSurfaceContainerHigh
             else -> if (over) M.attr.colorSurfaceContainerHigh else M.attr.colorSurfaceContainer
+        }
+
+        /** [rows] to choose from in a dialog, below a few [words] in line with its title; all of it scrolls. */
+        fun inDialog(ctx: Context, words: CharSequence?, rows: RowGroup): View {
+            val pad = (16 * ctx.resources.displayMetrics.density).toInt()
+            rows.over = true
+            val box = LinearLayout(ctx).apply {
+                orientation = VERTICAL
+                setPadding(pad, pad / 6, pad, pad / 2)
+                if (words != null) addView(
+                    TextView(ctx).apply {
+                        text = words
+                        wholeTimes(this)
+                        setPadding(pad / 2, 0, pad / 2, pad * 3 / 4)
+                        val look = TypedValue()
+                        ctx.theme.resolveAttribute(M.attr.textAppearanceBodyMedium, look, true)
+                        TextViewCompat.setTextAppearance(this, look.resourceId)
+                        setTextColor(MaterialColors.getColor(this, M.attr.colorOnSurfaceVariant))
+                    },
+                )
+                addView(rows)
+            }
+            return NestedScrollView(ctx).apply { addView(box) }
         }
     }
 }

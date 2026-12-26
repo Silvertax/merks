@@ -3,95 +3,64 @@
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <TextView
-        style="@style/Merks.SettingAbout"
-        android:text="@string/settings_ai_text" />
+    <!-- Whether it is on, and what the last check or request said. -->
+    <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
+
+        <de.silvertax.merks.SettingRow
+            android:id="@+id/row_ai"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            app:rowIcon="@drawable/ic_sparkle"
+            app:rowTitle="@string/ai_is_off" />
+    </de.silvertax.merks.RowGroup>
 
     <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
 
-        <LinearLayout
-            style="@style/Merks.Setting"
-            android:background="@null"
-            android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp">
+        <de.silvertax.merks.SettingRow
+            android:id="@+id/row_key"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="0dp"
+            app:rowIcon="@drawable/ic_key"
+            app:rowTitle="@string/settings_key_title">
 
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+            <EditText
+                android:id="@+id/api_key"
+                style="@style/Merks.Setting.Field"
                 android:hint="@string/settings_ai_hint"
-                app:boxCornerRadiusBottomEnd="14dp"
-                app:boxCornerRadiusBottomStart="14dp"
-                app:boxCornerRadiusTopEnd="14dp"
-                app:boxCornerRadiusTopStart="14dp">
+                android:imeOptions="actionDone"
+                android:importantForAutofill="no"
+                android:inputType="textVisiblePassword" />
+        </de.silvertax.merks.SettingRow>
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/api_key"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="textVisiblePassword"
-                    android:minHeight="56dp"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
-            </com.google.android.material.textfield.TextInputLayout>
+        <de.silvertax.merks.SettingRow
+            android:id="@+id/row_model"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="0dp"
+            app:rowIcon="@drawable/ic_tune"
+            app:rowTitle="@string/settings_model_title">
 
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:hint="@string/settings_model_title"
-                app:boxCornerRadiusBottomEnd="14dp"
-                app:boxCornerRadiusBottomStart="14dp"
-                app:boxCornerRadiusTopEnd="14dp"
-                app:boxCornerRadiusTopStart="14dp"
-                app:helperText="@string/settings_model_label"
-                app:helperTextEnabled="true"
-                app:placeholderText="@string/settings_model_hint">
+            <EditText
+                android:id="@+id/model"
+                style="@style/Merks.Setting.Field"
+                android:hint="@string/settings_model_hint"
+                android:imeOptions="actionDone"
+                android:importantForAutofill="no"
+                android:inputType="textVisiblePassword" />
+        </de.silvertax.merks.SettingRow>
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/model"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="textVisiblePassword"
-                    android:minHeight="56dp"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <!-- What the last check or request said. -->
-            <TextView
-                android:id="@+id/ai_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/badge_bg"
-                android:backgroundTint="?attr/colorSurfaceContainer"
-                android:padding="14dp"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurface"
-                android:textIsSelectable="true" />
-
-            <de.silvertax.merks.FitButton
-                android:id="@+id/test"
-                style="@style/Widget.Merks.Button.Tonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:minHeight="56dp"
-                android:text="@string/settings_test" />
-        </LinearLayout>
+        <de.silvertax.merks.SettingRow
+            android:id="@+id/row_test"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/settings_test_hint"
+            app:rowIcon="@drawable/ic_play"
+            app:rowTitle="@string/settings_test" />
     </de.silvertax.merks.RowGroup>
 
-    <!-- Typed, so there is something to be done with it; it is kept either way. -->
-    <de.silvertax.merks.FitButton
-        android:id="@+id/save"
-        style="@style/Widget.Merks.Button.Big"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="@string/done" />
+    <de.silvertax.merks.SettingNote
+        style="@style/Merks.SettingNote"
+        android:text="@string/settings_ai_note" />
 </merge>

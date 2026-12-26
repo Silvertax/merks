@@ -49,8 +49,10 @@ class AccessibleTest {
     private fun nameless(v: View, out: MutableList<String> = mutableListOf()): List<String> {
         if (v.visibility != View.VISIBLE) return out
         val id = runCatching { v.resources.getResourceEntryName(v.id) }.getOrDefault("?")
+        // A switch whose row speaks for it is not met on its own.
+        val met = v.importantForAccessibility != View.IMPORTANT_FOR_ACCESSIBILITY_NO
         // What is beside a sheet closes it; Android names that itself.
-        if (v.isClickable && v.isEnabled && id != "touch_outside" && name(v) == null) out += "${v.javaClass.simpleName} $id"
+        if (met && v.isClickable && v.isEnabled && id != "touch_outside" && name(v) == null) out += "${v.javaClass.simpleName} $id"
         if (v is ViewGroup) for (i in 0 until v.childCount) nameless(v.getChildAt(i), out)
         return out
     }
@@ -72,6 +74,9 @@ class AccessibleTest {
             check("tab $i", main.window.decorView)
         }
         tabs.getTabAt(0)!!.select()
+        main.findViewById<View>(R.id.month_toggle).performClick()
+        check("month", main.window.decorView)
+        main.findViewById<View>(R.id.month_toggle).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         val list = main.findViewById<ListView>(R.id.list)
         list.adapter.getView(0, null, list).findViewById<View>(R.id.card).performClick()

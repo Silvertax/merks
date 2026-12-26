@@ -1,78 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The ways into Merks from outside of it. -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android">
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <de.silvertax.merks.RowGroup style="@style/Merks.SettingGroup">
 
         <!-- The widgets for the home screen; on the main screen only until one is placed. -->
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_widgets"
-            style="@style/Merks.Setting">
-
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_widgets" />
-
-                <TextView
-                    style="@style/Merks.Setting.Hint"
-                    android:text="@string/settings_widgets_hint" />
-            </LinearLayout>
-
-            <ImageView
-                style="@style/Merks.Setting.Icon"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_widgets" />
-        </LinearLayout>
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/settings_widgets_hint"
+            app:rowIcon="@drawable/ic_widgets"
+            app:rowTitle="@string/settings_widgets" />
 
         <!-- The "Speak" tile in the quick settings, and the shortcuts on the app icon. -->
-        <LinearLayout
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_tile"
-            style="@style/Merks.Setting">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowHint="@string/settings_tile_hint"
+            app:rowIcon="@drawable/ic_mic"
+            app:rowTitle="@string/settings_tile" />
 
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_tile" />
-
-                <TextView
-                    style="@style/Merks.Setting.Hint"
-                    android:text="@string/settings_tile_hint" />
-            </LinearLayout>
-
-            <ImageView
-                style="@style/Merks.Setting.Icon"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_mic" />
-        </LinearLayout>
-
-        <!-- Appointments from what is on the screen: a screenshot shared, or a long press on the bar. -->
-        <LinearLayout
+        <!-- Appointments from what is on the screen: the ways to it are a page of their own. -->
+        <de.silvertax.merks.SettingRow
             android:id="@+id/row_screen"
-            style="@style/Merks.Setting">
-
-            <LinearLayout style="@style/Merks.Setting.Words">
-
-                <TextView
-                    style="@style/Merks.Setting.Title"
-                    android:text="@string/settings_screen" />
-
-                <TextView
-                    android:id="@+id/screen_hint"
-                    style="@style/Merks.Setting.Hint"
-                    android:text="@string/settings_screen_share" />
-            </LinearLayout>
-
-            <ImageView
-                style="@style/Merks.Setting.Icon"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_screen" />
-        </LinearLayout>
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:rowIcon="@drawable/ic_screen"
+            app:rowTitle="@string/settings_screen" />
     </de.silvertax.merks.RowGroup>
 
-    <TextView
-        style="@style/Merks.SettingAbout"
+    <de.silvertax.merks.SettingNote
+        style="@style/Merks.SettingNote"
         android:text="@string/settings_icon_tip" />
 </merge>

@@ -79,8 +79,8 @@ fun MaterialAlertDialogBuilder.open(): AlertDialog = create().apply { open() }
 
 /**
  * Shows the dialog with all of its title: Android ends it after two lines, and with an entry's name in it, or in
- * large print, the question at its end was missing. And its buttons no larger than fits side by side: one below
- * the other they took the room of the list above them, and the last one was cut off.
+ * large print, the question at its end was missing. A long word in it stays in one piece. And its buttons no larger
+ * than fits side by side: one below the other they took the room of the list above them, and the last one was cut off.
  */
 fun AlertDialog.open() {
     show()
@@ -93,7 +93,9 @@ fun AlertDialog.open() {
         override fun onPreDraw(): Boolean {
             val layout = title.layout ?: return true
             title.viewTreeObserver.removeOnPreDrawListener(this)
-            if (layout.getEllipsisCount(layout.lineCount - 1) == 0) return true
+            val size = Fit.words(title.text, title.paint, title.textSize, layout.width)
+            if (size == title.textSize && layout.getEllipsisCount(layout.lineCount - 1) == 0) return true
+            title.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
             title.ellipsize = null
             title.maxLines = Int.MAX_VALUE
             return false
@@ -105,15 +107,10 @@ fun AlertDialog.open() {
  * Keeps "10:00 Uhr", "1 Stunde", "wird 80" and "28. Dez." together where a line ends, so no lone "Uhr" stands on the next one. Only in what
  * is seen: the text itself stays as it is. The whole name of a month may be too long for that in large print.
  */
-private object Together : TransformationMethod {
-    private val GAP = Regex(
-        "(?<=\\d) (?=(?:Uhr|AM|PM|pm|Tage?n?|Wochen?|Stunden?|Minuten|days?|weeks?|hours?|minutes)(?!\\p{L}))|" +
-            "(?<=\\d\\.) (?=(?:Jan|Feb|März|Apr|Mai|Juni?|Juli?|Aug|Sept?|Okt|Nov|Dez)(?!\\p{L}))|(?<=wird|turns) (?=\\d)",
-    )
-
+private class Together(private val gap: Regex) : TransformationMethod {
     override fun getTransformation(source: CharSequence?, view: View?): CharSequence {
         val text = source ?: return ""
-        val gaps = GAP.findAll(text).map { it.range.first }.toList()
+        val gaps = gap.findAll(text).map { it.range.first }.toList()
         if (gaps.isEmpty()) return text
         return SpannableStringBuilder(text).apply { for (at in gaps) replace(at, at + 1, "\u00A0") }
     }
@@ -121,8 +118,20 @@ private object Together : TransformationMethod {
     override fun onFocusChanged(view: View?, sourceText: CharSequence?, focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) = Unit
 }
 
+private val TIMES = Together(
+    Regex(
+        "(?<=\\d) (?=(?:Uhr|AM|PM|pm|Tage?n?|Wochen?|Stunden?|Minuten|Sekunden?|Eintr(?:ag|ägen)|days?|weeks?|hours?|minutes|seconds?|entr(?:y|ies))(?!\\p{L}))|" +
+            "(?<=\\d\\.) (?=(?:Jan|Feb|März|Apr|Mai|Juni?|Juli?|Aug|Sept?|Okt|Nov|Dez)(?!\\p{L}))|(?<=wird|turns) (?=\\d)",
+    ),
+)
+
 /** Days and times in these texts stay in one piece, see [Together]. */
-fun wholeTimes(vararg views: TextView) = views.forEach { it.transformationMethod = Together }
+fun wholeTimes(vararg views: TextView) = views.forEach { it.transformationMethod = TIMES }
+
+private val DATES = Together(Regex("(?<=\\d\\.) (?=\\p{L})|(?<=[a-z]) (?=\\d{1,2}$)"))
+
+/** The same for headings with a whole date in all the width of the list: "26. Dezember", "December 26". */
+fun wholeDates(vararg views: TextView) = views.forEach { it.transformationMethod = DATES }
 
 /** Keeps in mind what a text was last fitted for, as setting its size asks for another round of measuring. */
 private class Fitted(private val view: TextView, private val lines: Int) {
@@ -420,7 +429,8 @@ class SpeakBar @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
         others.measure(free, free)
-        val now = choose(room)
+        val alone = others.visibility == GONE
+        val now = if (alone) Way.BELOW else choose(room)
         if (now != way || speak.tag == null) {
             way = now
             speak.tag = now
@@ -435,7 +445,7 @@ class SpeakBar @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         if (way == Way.BELOW) {
             speak.measure(exactly(room), free)
             others.measure(exactly(room), free)
-            high = speak.measuredHeight + gap + others.measuredHeight
+            high = speak.measuredHeight + if (alone) 0 else gap + others.measuredHeight
         } else {
             // What is left over goes to both.
             val needed = others.measuredWidth
@@ -463,6 +473,33 @@ class SpeakBar @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         const val BESIDE_SP = 18f
         const val ABOVE_SP = 17f
         const val BELOW_SP = 20f
+    }
+}
+
+/** Lines, the first child, and right behind them their sign, the second, beside the last of the lines: the day in the header with its arrow. */
+class WordsAndSign @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : ViewGroup(ctx, attrs) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        val words = getChildAt(0)
+        val sign = getChildAt(1)
+        measureChild(sign, free, free)
+        val around = paddingLeft + paddingRight + sign.measuredWidth
+        // Once only: the words get smaller for the room they are given, and asked twice they would do so over and over.
+        val room = room(widthMeasureSpec, around, 0)
+        words.measure(if (room == null) free else MeasureSpec.makeMeasureSpec(maxOf(0, room), MeasureSpec.AT_MOST), free)
+        val high = maxOf(words.measuredHeight, sign.measuredHeight) + paddingTop + paddingBottom
+        setMeasuredDimension(resolveSize(around + words.measuredWidth, widthMeasureSpec), resolveSize(maxOf(high, suggestedMinimumHeight), heightMeasureSpec))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val mirrored = layoutDirection == LAYOUT_DIRECTION_RTL
+        fun View.at(start: Int, top: Int) = (if (mirrored) r - l - start - measuredWidth else start).let { layout(it, top, it + measuredWidth, top + measuredHeight) }
+        val words = getChildAt(0)
+        words.at(paddingStart, (b - t - words.measuredHeight) / 2)
+        val last = (words as? ViewGroup)?.let { g -> (0 until g.childCount).map { g.getChildAt(it) }.lastOrNull { it.visibility != GONE } }
+        val middle = words.top + (if (last == null) words.height / 2 else (last.top + last.bottom) / 2)
+        val sign = getChildAt(1)
+        sign.at(paddingStart + words.measuredWidth, middle - sign.measuredHeight / 2)
     }
 }
 

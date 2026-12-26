@@ -44,8 +44,8 @@
     <string name="next_up_none">Nichts geplant</string>
     <string name="next_up_widget_description">Zeigt, was als Nächstes ansteht</string>
     <string name="channel_next_up">Als Nächstes</string>
-    <string name="settings_next_up">Nächsten Termin immer anzeigen</string>
-    <string name="settings_next_up_hint">Als stille Benachrichtigung, auch auf dem Sperrbildschirm.</string>
+    <string name="settings_next_up">Nächsten Termin zeigen</string>
+    <string name="settings_next_up_hint">Immer, als stille Benachrichtigung, auch auf dem Sperrbildschirm</string>
     <string name="notifications_off">Benachrichtigungen sind für Merks ausgeschaltet. Bitte in den Android-Einstellungen erlauben.</string>
 
     <string name="saved_appointment">Termin im Kalender eingetragen</string>
@@ -125,7 +125,7 @@
     <string name="notif_reminder_late">Verpasst: %1$s</string>
 
     <string name="channel_confirm">Bestätigungen</string>
-    <string name="update_text">Version %1$s ist verfügbar.</string>
+    <string name="update_text">Version %1$s ist verfügbar</string>
     <string name="update_get">Jetzt aktualisieren</string>
     <string name="update_downloading">Lade Version %1$s herunter&#160;…</string>
     <string name="update_downloading_percent">Lade Version %1$s herunter&#160;… %2$d %%</string>
@@ -138,28 +138,29 @@
     <string name="update_not_allowed">Ohne diese Erlaubnis kann Merks das Update nicht selbst installieren.</string>
     <string name="update_installed">Installiert: Version %1$s</string>
     <string name="update_checking">Suche&#160;…</string>
-    <string name="update_none">Du hast die neueste Version (%1$s).</string>
+    <string name="update_none">Du hast die neueste Version (%1$s)</string>
     <string name="update_failed">Die Suche hat nicht geklappt. Prüfe die Internetverbindung.</string>
 
-    <string name="settings_compact">Kleine Anzeige beim Aufnehmen</string>
+    <string name="settings_compact">Kleine Anzeige</string>
     <string name="settings_pause">Pausen beim Sprechen</string>
-    <string name="settings_pause_hint">So lange wartet Merks, ob du weitersprichst. Ganz links hört es zu, bis du auf „Fertig gesprochen“ tippst.</string>
-    <string name="pause_off">Aus: bis ich auf „Fertig gesprochen“ tippe</string>
+    <string name="pause_off">Merks hört zu, bis du auf „Fertig gesprochen“ tippst</string>
     <string name="pause_off_short">Aus</string>
     <string name="pause_seconds_short">%1$s s</string>
+    <!-- %1$s is the number as the language writes it, with its half. -->
     <plurals name="pause_seconds">
-        <item quantity="one">%1$s Sekunde</item>
-        <item quantity="other">%1$s Sekunden</item>
+        <item quantity="one">Merks wartet %1$s Sekunde, ob du weitersprichst</item>
+        <item quantity="other">Merks wartet %1$s Sekunden, ob du weitersprichst</item>
     </plurals>
-    <string name="settings_compact_hint">Nur eine Karte unten statt des ganzen Bildschirms.</string>
-    <string name="settings_updates">Jetzt nach Updates suchen</string>
-    <string name="settings_updates_hint">Merks fragt dafür bei GitHub nach. Persönliche Daten werden nicht gesendet, und installiert wird erst, wenn du auf „Jetzt aktualisieren“ tippst.</string>
+    <string name="settings_compact_hint">Beim Sprechen nur eine Karte am unteren Rand</string>
+    <string name="settings_updates">Nach Updates suchen</string>
+    <string name="settings_updates_hint">Merks fragt dafür bei GitHub nach und sendet keine persönlichen Daten. Installiert wird erst, wenn du auf „Jetzt aktualisieren“ tippst.</string>
     <string name="update_later">Später</string>
     <string name="update_banner">Version %1$s ist da.</string>
     <string name="remind_banner_off">Merks darf keine Erinnerungen zeigen. Du würdest nicht merken, wenn etwas ansteht.</string>
     <string name="remind_banner_late">Erinnerungen können zu spät kommen: Das Handy lässt Merks nicht auf die Minute klingeln.</string>
     <string name="remind_banner_on">Einschalten</string>
-    <string name="settings_auto_updates">Beim Öffnen nach Updates suchen</string>
+    <string name="settings_auto_updates">Automatisch suchen</string>
+    <string name="settings_auto_updates_hint">Beim Öffnen von Merks</string>
 
 
     <string name="action_done">Erledigt</string>
@@ -170,7 +171,6 @@
     <string name="is_done">Erledigt ✓</string>
 
     <string name="settings_model_title">Modell</string>
-    <string name="settings_model_label">Leer lassen für den Standard. Schlüssel und Modell werden geprüft, sobald du ein Feld verlässt.</string>
     <string name="ai_model_reset">Eingabe ungültig („%1$s“), zurückgesetzt auf Haiku 5.5.</string>
     <string name="ai_default_gone">Das Standardmodell Haiku 5.5 wird von Anthropic nicht mehr angeboten. Bitte ein anderes Modell eintragen.</string>
     <string name="ai_model_adjusted">„%1$s“ als „%2$s“ übernommen.</string>
@@ -179,10 +179,14 @@
     <string name="ai_key_invalid">Der Schlüssel wird von Anthropic nicht akzeptiert. Bitte prüfen.</string>
     <string name="ai_model_unchecked">Konnte gerade nicht prüfen (kein Internet?). „%1$s“ bleibt eingetragen.</string>
     <string name="settings_test">KI jetzt testen</string>
-    <string name="ai_status_off">KI ist aus: kein Schlüssel eingetragen. Es gelten die festen Regeln.</string>
-    <string name="ai_status_unused">KI ist eingerichtet, wurde aber noch nicht benutzt.</string>
-    <string name="ai_status_ok">Letzte KI-Anfrage (%1$s): hat geklappt.</string>
-    <string name="ai_status_failed">Letzte KI-Anfrage (%1$s): fehlgeschlagen, die festen Regeln sind eingesprungen.</string>
+    <string name="ai_is_off">KI ist aus</string>
+    <string name="ai_is_on">KI ist an</string>
+    <string name="ai_is_failing">KI klappt gerade nicht</string>
+    <string name="settings_test_hint">Mit einem Beispielsatz</string>
+    <string name="ai_status_off">Klare Angaben versteht Merks auch so. Mit einem Schlüssel von Anthropic (sk-ant-…) versteht es auch freies Erzählen und Handschrift auf Fotos.</string>
+    <string name="ai_status_unused">Noch nicht benutzt</string>
+    <string name="ai_status_ok">Letzte Anfrage (%1$s): hat geklappt.</string>
+    <string name="ai_status_failed">Letzte Anfrage (%1$s): fehlgeschlagen, die festen Regeln sind eingesprungen.</string>
     <string name="ai_test_no_key">Zum Testen bitte erst einen Schlüssel eintragen.</string>
     <string name="ai_test_running">Teste&#160;…</string>
     <string name="ai_test_ok">Funktioniert mit %1$s.\nBeispiel „%2$s“ verstanden als: %3$s, %4$s</string>
@@ -194,8 +198,9 @@
     <string name="settings_page_widgets">Widgets und Schnellstart</string>
     <string name="settings_page_updates">Updates</string>
     <string name="settings_page_ai">KI</string>
+    <string name="settings_key_title">API-Schlüssel</string>
     <string name="about_look">Sprache, Design, Farbe, Maskottchen</string>
-    <string name="about_widgets">Kachel, Screenshots lesen</string>
+    <string name="about_widgets">Kachel, Termine vom Bildschirm</string>
     <string name="about_speaking">Pausen, kleine Anzeige</string>
     <string name="about_reminders">Termine und Geburtstage</string>
     <string name="about_calendar">Merks und der Kalender des Handys</string>
@@ -205,7 +210,7 @@
     <string name="about_backup">Für ein neues Handy</string>
     <string name="about_updates">Version %1$s</string>
     <string name="settings_oled">OLED-Modus</string>
-    <string name="settings_oled_hint">Im dunklen Design ganz schwarz. Spart auf OLED-Bildschirmen Strom.</string>
+    <string name="settings_oled_hint">Im dunklen Design ganz schwarz, spart Strom</string>
     <string name="settings_theme">Design</string>
     <string name="theme_auto">Automatisch (wie das Handy)</string>
     <string name="theme_light">Hell</string>
@@ -221,13 +226,13 @@
     <string name="accent_mix_title">Welche Farben mischen?</string>
     <string name="section_reminders">Erinnerungen</string>
     <string name="back">Zurück</string>
-    <string name="settings_ai_text">Klare Angaben wie „morgen um 10“ versteht Merks auch ohne KI. Mit einem Anthropic-API-Schlüssel versteht es auch freies Erzählen und Handschrift auf Fotos. Dafür gehen der gesprochene Text und das Foto an Anthropic.</string>
-    <string name="settings_ai_hint">API-Schlüssel (sk-ant-…)</string>
+    <string name="settings_ai_hint">Hier einfügen</string>
+    <string name="settings_ai_note">Mit Schlüssel gehen der gesprochene Text und Fotos zum Lesen an Anthropic. Bleibt das Modell leer, nimmt Merks den Standard.</string>
     <string name="settings_saved">Gespeichert</string>
     <string name="widget_description">Ein Tipp, dann sprechen</string>
 
     <string name="settings_language">Sprache</string>
-    <string name="settings_language_auto">Automatisch (Handysprache)</string>
+    <string name="settings_language_auto">Automatisch (wie das Handy)</string>
 
     <string name="due_today">Heute</string>
     <string name="due_tomorrow">Morgen</string>
@@ -347,15 +352,16 @@
     <!-- Merks as the calendar, and when appointments remind -->
     <string name="section_calendar">Kalender</string>
     <string name="settings_own_calendar">Merks als Kalender</string>
-    <string name="settings_own_calendar_hint">Termine stehen nur in Merks, nicht im Kalender des Handys.</string>
+    <string name="settings_own_calendar_hint">Termine nur in Merks, nicht im Kalender des Handys</string>
     <string name="settings_show_others">Für andere Apps sichtbar</string>
-    <string name="settings_show_others_hint">Damit auch die Uhr oder Apps wie Shima deine Termine zeigen. Nicht im Google-Konto.</string>
+    <string name="settings_show_others_hint">Auch die Uhr oder Apps wie Shima zeigen deine Termine</string>
     <plurals name="shown_to_others">
         <item quantity="one">%d Termin im Kalender „Merks“</item>
         <item quantity="other">%d Termine im Kalender „Merks“</item>
     </plurals>
     <string name="show_others_failed">Das Handy erlaubt keinen eigenen Kalender für Merks.</string>
     <string name="settings_leads">Erinnern an Termine</string>
+    <string name="settings_leads_title">Termine</string>
     <string name="settings_leads_hint">Ganztägige Termine melden sich um 8 Uhr morgens.</string>
     <string name="settings_birthday_leads">Erinnern an Geburtstage</string>
     <string name="settings_birthday_time">Uhrzeit bei Geburtstagen</string>
@@ -399,7 +405,7 @@
     <string name="not_now">Nicht jetzt</string>
     <string name="calendar_permission_needed">Ohne Zugriff auf den Kalender bleiben die Termine nur in Merks.</string>
     <string name="settings_import">Termine übernehmen</string>
-    <string name="settings_import_hint">Aus dem Google-Kalender und anderen. Geht auch mehrmals, ohne doppelte Termine.</string>
+    <string name="settings_import_hint">Aus dem Google-Kalender und anderen, nichts kommt doppelt</string>
     <string name="import_reading">Die Kalender werden gelesen&#160;…</string>
     <string name="import_choose">Welche Kalender übernehmen?</string>
     <string name="import_go">Übernehmen</string>
@@ -471,16 +477,20 @@
     <string name="section_notes">Notizen</string>
     <string name="section_done">Erledigt</string>
     <string name="section_backup">Sichern</string>
-    <string name="backup_text">Alle Einträge und Einstellungen in einer Datei, z. B. für ein neues Handy. Der KI-Schlüssel kommt nicht mit.</string>
     <string name="backup_save">In eine Datei sichern</string>
+    <string name="backup_save_hint">Alle Einträge und Einstellungen</string>
     <string name="backup_restore">Aus einer Datei wiederherstellen</string>
+    <string name="backup_restore_hint">Zum Beispiel auf einem neuen Handy</string>
+    <string name="backup_note">Der KI-Schlüssel kommt nicht mit in die Datei.</string>
     <string name="backup_file_name">Merks-Sicherung-%1$s.json</string>
     <string name="backup_failed">Das Sichern hat nicht geklappt.</string>
     <string name="backup_not_one">Diese Datei ist keine Merks-Sicherung.</string>
     <string name="backup_restore_title">Sicherung wiederherstellen?</string>
     <string name="backup_restore_go">Wiederherstellen</string>
-    <string name="backup_replace">Ersetzen</string>
+    <string name="backup_replace">Alles ersetzen</string>
+    <string name="backup_replace_hint">Was jetzt in Merks steht, kommt weg, auch die Einstellungen</string>
     <string name="backup_add">Nur dazunehmen</string>
+    <string name="backup_add_hint">Alles hier bleibt, und was fehlt, kommt dazu</string>
     <string name="backup_restored">Wiederhergestellt.</string>
     <string name="backup_restore_failed">Das hat nicht geklappt. Es ist alles wie vorher.</string>
     <plurals name="backup_saved">
@@ -492,22 +502,22 @@
         <item quantity="other">%d Einträge dazugekommen.</item>
     </plurals>
     <plurals name="backup_restore_choice">
-        <item quantity="one">Sicherung vom %1$s mit %2$d Eintrag. „Ersetzen“ tauscht alles aus, was jetzt in Merks steht, auch die Einstellungen. „Nur dazunehmen“ lässt alles hier und holt, was fehlt.</item>
-        <item quantity="other">Sicherung vom %1$s mit %2$d Einträgen. „Ersetzen“ tauscht alles aus, was jetzt in Merks steht, auch die Einstellungen. „Nur dazunehmen“ lässt alles hier und holt, was fehlt.</item>
+        <item quantity="one">Sicherung vom %1$s mit %2$d Eintrag</item>
+        <item quantity="other">Sicherung vom %1$s mit %2$d Einträgen</item>
     </plurals>
     <plurals name="backup_restore_text">
         <item quantity="one">Sicherung vom %1$s mit %2$d Eintrag. Sie ersetzt alles, was jetzt in Merks steht.</item>
         <item quantity="other">Sicherung vom %1$s mit %2$d Einträgen. Sie ersetzt alles, was jetzt in Merks steht.</item>
     </plurals>
     <string name="settings_mascot">Maskottchen</string>
-    <string name="settings_mascot_hint">Ein kleiner Freund, der beim Sprechen zuhört.</string>
     <string name="mascot_none">Keins</string>
     <string name="mascot_cat">Katze</string>
     <string name="mascot_owl">Eule</string>
     <string name="mascot_fox">Fuchs</string>
     <string name="mascot_hedgehog">Igel</string>
     <string name="mascot_seal">Robbe</string>
-    <string name="settings_mascot_widget">Auch auf dem „Sprechen“-Knopf der Widgets</string>
+    <string name="settings_mascot_widget">Auch auf den Widgets</string>
+    <string name="settings_mascot_widget_hint">Statt des Mikrofons auf dem Knopf zum Sprechen</string>
     <string name="note_done">Erledigt: „%1$s“ entfernen</string>
     <string name="note_taken_off">„%1$s“ entfernt</string>
     <string name="ticked_off">Erledigt: %1$s</string>
@@ -536,7 +546,7 @@
     <string name="write_saved_as">Wird gespeichert als „%1$s“</string>
     <string name="written">Geschrieben: „%1$s“</string>
     <string name="write_short">Schreiben</string>
-    <string name="settings_widgets_hint">Für den Startbildschirm, z. B. mit deinen Terminen oder Notizen.</string>
+    <string name="settings_widgets_hint">Für den Startbildschirm, z.&#160;B. mit deinen Terminen oder Notizen</string>
     <string name="settings_widgets">Widget hinzufügen</string>
     <string name="countdown_now">Jetzt</string>
     <string name="countdown_minutes">in %1$d Min.</string>
@@ -563,8 +573,8 @@
     <string name="shortcut_file">Datei</string>
     <string name="shortcut_file_long">Bild oder Datei lesen</string>
     <string name="settings_tile">Kachel zum Sprechen</string>
-    <string name="settings_tile_hint">In den Schnelleinstellungen, um loszusprechen, ohne die App zu öffnen.</string>
-    <string name="settings_icon_tip">Tipp: Ein langer Druck auf das Merks-Symbol bietet Sprechen, Foto, Schreiben und Datei.</string>
+    <string name="settings_tile_hint">In den Schnelleinstellungen, zum Sprechen von überall</string>
+    <string name="settings_icon_tip">Ein langer Druck auf das Merks-Symbol bietet Sprechen, Foto, Schreiben und Datei.</string>
     <string name="tile_added">Die Kachel „Sprechen“ ist jetzt in den Schnelleinstellungen</string>
     <string name="tile_already">Die Kachel „Sprechen“ ist schon in den Schnelleinstellungen</string>
     <string name="tile_how_title">Kachel hinzufügen</string>
@@ -580,30 +590,41 @@
     <string name="screen_unreadable">Der Bildschirm ließ sich nicht lesen. Manche Apps, etwa die der Bank, lassen keine Bilder von ihrem Bildschirm zu.</string>
     <string name="read_from_screen">Vom Bildschirm gelesen: „%1$s“</string>
     <string name="settings_screen">Termine vom Bildschirm</string>
-    <string name="settings_screen_share">Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf.</string>
+    <string name="settings_screen_share">Ein Bildschirmfoto mit Merks teilen, und Merks liest die Termine darauf</string>
     <string name="settings_screen_off">Fast fertig: Der lange Druck auf die Leiste ist noch ausgeschaltet. Im Root-Manager beim Merks-Modul auf „Aktion“ tippen.</string>
     <string name="screen_unreadable_assistant">Der Bildschirm ließ sich nicht lesen. Ist beim digitalen Assistenten „Screenshot verwenden“ eingeschaltet? Manche Apps, etwa die der Bank, lassen keine Bilder von ihrem Bildschirm zu.</string>
     <string name="screen_access_label">Merks: Bildschirm lesen</string>
     <string name="screen_access_description">Mit dem Kurzbefehl, etwa beide Lautstärketasten gedrückt halten oder die Bedienungshilfen-Taste, macht Merks ein Bild vom Bildschirm und liest die Termine darauf. Sonst sieht Merks nichts vom Bildschirm. Das Bild wird auf dem Handy gelesen und gleich gelöscht; nur mit einem eigenen KI-Schlüssel geht es zum Lesen an Anthropic.</string>
-    <string name="screen_ways_intro">Merks liest, was auf dem Bildschirm steht, und macht Termine zum Prüfen daraus. Diese Wege gibt es:</string>
     <string name="screen_way_share">Bildschirmfoto teilen</string>
-    <string name="screen_way_share_text">Ein Bildschirmfoto machen und mit Merks teilen. Geht auf jedem Handy.</string>
+    <string name="screen_way_share_text">Geht auf jedem Handy: ein Bildschirmfoto machen und mit Merks teilen</string>
     <string name="screen_way_assistant">Ein-Taste gedrückt halten</string>
-    <string name="screen_way_assistant_text">Oder von einer unteren Ecke nach oben wischen, bei Tasten Home gedrückt halten: je nachdem, wie das Handy seinen Assistenten startet. Dafür Merks als digitalen Assistenten wählen; Google Assistant oder Gemini sind dann nicht mehr da.</string>
-    <string name="screen_way_shortcut">Beide Lautstärketasten gedrückt halten</string>
-    <string name="screen_way_shortcut_text">Oder auf die Bedienungshilfen-Taste tippen. Dafür in den Bedienungshilfen „Merks: Bildschirm lesen“ und seinen Kurzbefehl einschalten. Der Assistent bleibt, wie er ist.</string>
-    <string name="screen_way_bar">Lange auf die Leiste unten drücken</string>
-    <string name="screen_way_bar_text">Statt Circle to Search. Braucht Root und das Merks-Modul; die Anleitung erklärt es.</string>
+    <string name="screen_way_assistant_text">Je nach Handy auch: von einer unteren Ecke nach oben wischen oder Home gedrückt halten.</string>
+    <string name="screen_way_assistant_todo">Dafür Merks als digitalen Assistenten wählen, statt Google Assistant oder Gemini.</string>
+    <string name="screen_way_shortcut">Lautstärketasten halten</string>
+    <string name="screen_way_shortcut_text">Beide zusammen. Oder auf die Bedienungshilfen-Taste tippen.</string>
+    <string name="screen_way_shortcut_todo">Dafür in den Bedienungshilfen „Merks: Bildschirm lesen“ mit seinem Kurzbefehl einschalten.</string>
+    <string name="screen_way_bar">Leiste unten lange drücken</string>
+    <string name="screen_way_bar_text">Statt Circle to Search.</string>
+    <string name="screen_way_bar_todo">Dafür braucht es Root und das Merks-Modul.</string>
     <string name="screen_way_ready">Eingerichtet.</string>
-    <string name="screen_way_set_up">Tippen, um es einzurichten.</string>
     <string name="screen_way_name_assistant">Ein-Taste</string>
     <string name="screen_way_name_shortcut">Lautstärketasten</string>
     <string name="screen_way_name_bar">Leiste unten</string>
-    <string name="settings_screen_ready">Eingerichtet: %1$s. Ein Bildschirmfoto teilen geht auch.</string>
+    <string name="settings_screen_ready">Eingerichtet: %1$s</string>
+    <string name="screen_ways_note">Merks liest den Bildschirm und macht Termine zum Prüfen daraus.</string>
     <!-- Tabs on the main screen, the notes widget -->
     <string name="tab_agenda">Termine</string>
     <string name="tab_notes">Notizen</string>
     <string name="tab_birthdays">Geburtstage</string>
+    <!-- Der Monat, der sich unter dem Datum aufklappt. -->
+    <string name="month_show">Monat zeigen</string>
+    <string name="month_hide">Monat einklappen</string>
+    <string name="month_today">Zu heute</string>
+    <string name="month_before">Voriger Monat</string>
+    <string name="month_next">Nächster Monat</string>
+    <string name="month_after">Danach</string>
+    <string name="month_add">Eintragen</string>
+    <string name="meant_day">Für %1$s</string>
     <plurals name="tab_description">
         <item quantity="one">%1$s, %2$d Eintrag</item>
         <item quantity="other">%1$s, %2$d Einträge</item>

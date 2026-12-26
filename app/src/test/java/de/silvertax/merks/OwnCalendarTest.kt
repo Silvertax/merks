@@ -100,7 +100,7 @@ class OwnCalendarTest {
         assertEquals(2, calendar.inserted.size)
 
         val screen = settings()
-        assertFalse(screen.findViewById<android.widget.CompoundButton>(R.id.own_calendar).isChecked)
+        assertFalse(screen.row(R.id.row_own_calendar).isOn)
         screen.findViewById<View>(R.id.row_own_calendar).performClick()
         assertTrue(Prefs.ownCalendar(app))
         val dialog = latestDialog()
@@ -136,7 +136,7 @@ class OwnCalendarTest {
         assertTrue(calendar.inserted.isEmpty())
 
         val screen = settings()
-        assertTrue(screen.findViewById<android.widget.CompoundButton>(R.id.own_calendar).isChecked)
+        assertTrue(screen.row(R.id.row_own_calendar).isOn)
         screen.findViewById<View>(R.id.row_own_calendar).performClick()
         assertFalse(Prefs.ownCalendar(app))
         val dialog = latestDialog()
@@ -177,9 +177,8 @@ class OwnCalendarTest {
         fakeCalendar()
         appointment("Zahnarzt")
         val screen = settings(SettingsActivity.Page.REMINDERS)
-        val value = screen.findViewById<TextView>(R.id.leads_value)
         // What the former "evening before" switch did, until something else is chosen.
-        assertEquals("Am Vorabend um 18 Uhr, 1 Stunde vorher", value.text.toString())
+        assertEquals("Am Vorabend um 18 Uhr\n1 Stunde vorher", screen.says(R.id.row_leads))
 
         screen.findViewById<View>(R.id.row_leads).performClick()
         val dialog = latestDialog()
@@ -201,7 +200,7 @@ class OwnCalendarTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(setOf(Lead.DAY, Lead.HOUR), Prefs.leads(app))
-        assertEquals("1 Tag vorher, 1 Stunde vorher", value.text.toString())
+        assertEquals("1 Tag vorher\n1 Stunde vorher", screen.says(R.id.row_leads))
         // The appointment already saved follows right away.
         waitFor { alarms.peekNextScheduledAlarm()?.triggerAtMs == millis(start.minusDays(1)) }
     }
@@ -209,7 +208,7 @@ class OwnCalendarTest {
     @Test fun noReminderAtAll() {
         Prefs.setLeads(app, emptySet())
         val screen = settings(SettingsActivity.Page.REMINDERS)
-        assertEquals("Keine Erinnerung", screen.findViewById<TextView>(R.id.leads_value).text.toString())
+        assertEquals("Keine Erinnerung", screen.says(R.id.row_leads))
         appointment("Zahnarzt")
         assertNull(alarms.peekNextScheduledAlarm())
     }

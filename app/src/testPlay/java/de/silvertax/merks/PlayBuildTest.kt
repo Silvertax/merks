@@ -43,9 +43,6 @@ class PlayBuildTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         assertFalse(ScreenSearch.shortcutAvailable(app))
         assertTrue(ScreenSearch.assistantAvailable(app))
-        val settings = settings(SettingsActivity.Page.WIDGETS)
-        settings.findViewById<View>(R.id.row_screen).performClick()
-        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        assertEquals(3, dialog.findViewById<android.view.ViewGroup>(R.id.screen_ways)!!.childCount)
+        assertEquals(3, settings(SettingsActivity.Page.SCREEN).findViewById<android.view.ViewGroup>(R.id.screen_ways).childCount)
     }
 }

@@ -14,7 +14,6 @@ import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.view.View
-import android.widget.CompoundButton
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Parsed
 import org.junit.Assert.assertEquals
@@ -181,24 +180,24 @@ class MerksCalendarTest {
         val phone = phone()
         appointment("Zahnarzt")
         val screen = settings(SettingsActivity.Page.CALENDAR)
-        val row = screen.findViewById<View>(R.id.row_show_others)
+        val row = screen.row(R.id.row_show_others)
         // Only together with "Merks als Kalender".
-        assertFalse(row.isEnabled)
-        screen.findViewById<CompoundButton>(R.id.own_calendar).isChecked = true
+        assertFalse(row.isShown)
+        screen.row(R.id.row_own_calendar).performClick()
         // The appointment leaves the Google calendar (asked first).
         val leave = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         leave.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
         waitFor { phone.inCalendar(7).isEmpty() }
-        assertTrue(row.isEnabled)
+        assertTrue(row.isShown)
 
         row.performClick()
         waitFor { phone.merks() != null && ShadowToast.getTextOfLatestToast() == "1 Termin im Kalender „Merks“" }
         assertEquals(listOf("Zahnarzt"), phone.inCalendar(phone.merks()!!.getAsLong(Calendars._ID)))
 
         // "Merks als Kalender" off: the calendar "Merks" goes, and the appointment may go back into Google's.
-        screen.findViewById<CompoundButton>(R.id.own_calendar).isChecked = false
+        screen.row(R.id.row_own_calendar).performClick()
         waitFor { phone.merks() == null }
-        assertFalse(screen.findViewById<CompoundButton>(R.id.show_others).isChecked)
+        assertFalse(row.isOn || row.isShown)
         assertFalse(Prefs.showToOthers(app))
         waitFor { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog)?.let { it !== leave && it.isShowing } == true }
     }
@@ -216,7 +215,7 @@ class MerksCalendarTest {
 
         val screen = settings(SettingsActivity.Page.CALENDAR)
         waitFor { !Prefs.showToOthers(app) }
-        waitFor { !screen.findViewById<CompoundButton>(R.id.show_others).isChecked }
+        waitFor { !screen.row(R.id.row_show_others).isOn }
         assertNull(Db(app).get(dentist.id)!!.calendarEventId)
         // And nothing goes anywhere now.
         appointment("Friseur")

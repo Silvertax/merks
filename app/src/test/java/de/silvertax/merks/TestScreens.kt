@@ -1,5 +1,6 @@
 package de.silvertax.merks
 
+import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -25,6 +26,12 @@ object TestScreens {
 /** The settings, or one page of them. */
 internal fun settings(page: SettingsActivity.Page? = null): SettingsActivity =
     Robolectric.buildActivity(SettingsActivity::class.java, SettingsActivity.intent(RuntimeEnvironment.getApplication(), page)).setup().get()
+
+/** A row of the settings. */
+internal fun Activity.row(id: Int): SettingRow = findViewById(id)
+
+/** What the line below the name of a row says. */
+internal fun Activity.says(id: Int): String = row(id).text.toString()
 
 /** What the form for an entry says about when it reminds: a line for each time, none when it does not. */
 internal fun EditActivity.reminders(): List<String> {

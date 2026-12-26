@@ -19,6 +19,8 @@ import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.Parsed
 import de.silvertax.merks.parse.PhotoDate
 import de.silvertax.merks.parse.PhotoFind
+import de.silvertax.merks.parse.Repeat
+import de.silvertax.merks.parse.RepeatUnit
 import org.junit.Assume.assumeTrue
 import org.junit.After
 import org.junit.Before
@@ -33,10 +35,12 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSpeechRecognizer
 import java.io.File
 import java.io.FileOutputStream
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
 
 /**
  * Renders the screens to PNG files for design reviews and the store listing. Skipped unless
@@ -487,6 +491,33 @@ class ScreenshotRender {
 
     /** The first page of the settings: what they are about, with a page behind each. */
     @Test fun storeSettingsDark() = settings(true, null, "store_settings_dark")
+
+    /** The month unfolded, with a day of the next one chosen: what is on it, and what comes after. */
+    private fun storeMonth(nightMode: Boolean, name: String) {
+        night(nightMode)
+        val day = LocalDate.now().plusMonths(1).withDayOfMonth(1).with(TemporalAdjusters.nextOrSame(DayOfWeek.WEDNESDAY)).plusWeeks(1)
+        fun add(title: String, start: LocalDateTime, end: LocalDateTime? = null, allDay: Boolean = false, repeat: RepeatUnit? = null, kind: Kind = Kind.APPOINTMENT) =
+            Store.save(app, Parsed(kind, title, start, end, allDay, repeat?.let { Repeat(it, 1) }), title)
+        add(t("Chor", "Choir"), LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.THURSDAY)).atTime(19, 0), repeat = RepeatUnit.WEEK)
+        Store.addNote(app, add(t("Zahnarzt bei Neupert", "Dentist"), day.atTime(10, 0)), t("Versichertenkarte mitnehmen", "Bring the insurance card"))
+        add(t("Blumen gießen", "Water the plants"), day.atTime(18, 0), kind = Kind.REMINDER)
+        add(t("Elternabend", "Parents' evening"), day.minusDays(6).atTime(19, 30))
+        add(t("Friseur", "Hairdresser"), day.plusDays(2).atTime(14, 0))
+        add(t("Geburtstag von Oma", "Grandma's birthday"), day.plusDays(3).withYear(1946).atStartOfDay(), allDay = true, repeat = RepeatUnit.YEAR)
+        add(t("Urlaub an der Ostsee", "Holiday by the sea"), day.plusDays(9).atStartOfDay(), day.plusDays(13).atStartOfDay(), allDay = true)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle(400)
+        for (id in listOf(R.id.month_toggle, R.id.month_next)) {
+            main.findViewById<View>(id).performClick()
+            idle(800)
+        }
+        main.findViewById<MonthPanel>(R.id.month).cell(day)!!.performClick()
+        idle(800)
+        shotActivity(main, name)
+    }
+
+    @Test fun storeMonthLight() = storeMonth(false, "store_month_light")
+    @Test fun storeMonthDark() = storeMonth(true, "store_month_dark")
 
     @Test fun storeDetailsLight() = storeDetails(false, "store_details_light")
     @Test fun storeDetailsDark() = storeDetails(true, "store_details_dark")

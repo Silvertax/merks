@@ -143,7 +143,7 @@ class AppSmokeTestEn {
     /** The screen then redraws itself in the new language, which the simulation cannot follow. */
     @Test fun languageCanBeChosenInTheSettings() {
         val settings = settings(SettingsActivity.Page.LOOK)
-        assertEquals("Automatic (phone language)", settings.findViewById<TextView>(R.id.language_value).text.toString())
+        assertEquals("Automatic (like the phone)", settings.says(R.id.row_language))
         settings.findViewById<View>(R.id.row_language).performClick()
         val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         dialog.listView.performItemClick(dialog.listView.getChildAt(1), 1, 1)

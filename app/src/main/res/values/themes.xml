@@ -37,6 +37,8 @@
         <item name="colorControlActivated">?attr/colorPrimary</item>
         <item name="merksBirthday">@color/m_birthday</item>
         <item name="merksOnBirthday">@color/m_on_birthday</item>
+        <item name="merksReminderMark">@color/m_reminder_mark</item>
+        <item name="merksBirthdayMark">@color/m_birthday_mark</item>
 
         <!-- Grounds are the colours named here, not tinted once more because something floats. -->
         <item name="elevationOverlayEnabled">false</item>
@@ -151,6 +153,7 @@
     <style name="ThemeOverlay.Merks.Accent.Rose" parent="">
         <item name="merksBirthday">@color/lilac_primary_container</item>
         <item name="merksOnBirthday">@color/lilac_on_primary_container</item>
+        <item name="merksBirthdayMark">@color/lilac_primary</item>
         <item name="colorPrimary">@color/rose_primary</item>
         <item name="colorOnPrimary">@color/rose_on_primary</item>
         <item name="colorPrimaryContainer">@color/rose_primary_container</item>
@@ -185,6 +188,7 @@
     <style name="ThemeOverlay.Merks.Accent.Red" parent="">
         <item name="merksBirthday">@color/lilac_primary_container</item>
         <item name="merksOnBirthday">@color/lilac_on_primary_container</item>
+        <item name="merksBirthdayMark">@color/lilac_primary</item>
         <item name="colorPrimary">@color/red_primary</item>
         <item name="colorOnPrimary">@color/red_on_primary</item>
         <item name="colorPrimaryContainer">@color/red_primary_container</item>
@@ -310,6 +314,14 @@
         <item name="merksWidgetTonal">@color/green_primary_container</item>
         <item name="merksWidgetOnTonal">@color/green_on_primary_container</item>
         <item name="merksWidgetAccent">@color/green_primary</item>
+    </style>
+
+    <!-- What can be tapped at the end of the header. -->
+    <style name="Merks.HeaderButton" parent="">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="tint">@color/header_button</item>
     </style>
 
     <!-- Small sheet at the bottom of the screen while listening. -->
@@ -709,34 +721,18 @@
         <item name="android:layout_marginBottom">8dp</item>
     </style>
 
-    <!-- What a page of the settings is about, in plain words on the page itself. -->
-    <style name="Merks.SettingAbout" parent="">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:layout_marginTop">8dp</item>
-        <item name="android:layout_marginEnd">4dp</item>
-        <item name="android:layout_marginBottom">8dp</item>
-        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
-        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
-    </style>
-
-    <!-- One setting: its words, and a switch or a symbol at the other end. The whole row can be tapped. -->
+    <!-- One setting: its symbol, its words, and a switch or a sign at the other end. The whole row can be tapped. See SettingRow. -->
     <style name="Merks.Setting" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">?attr/selectableItemBackground</item>
         <item name="android:gravity">center_vertical</item>
-        <item name="android:minHeight">68dp</item>
+        <item name="android:minHeight">72dp</item>
         <item name="android:orientation">horizontal</item>
-        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingStart">16dp</item>
         <item name="android:paddingTop">14dp</item>
         <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingBottom">14dp</item>
-    </style>
-    <!-- The same with a symbol in front, in a circle: something to begin with, a choice. -->
-    <style name="Merks.Setting.Begin">
-        <item name="android:paddingStart">16dp</item>
     </style>
     <style name="Merks.Setting.Symbol" parent="">
         <item name="android:layout_width">44dp</item>
@@ -766,20 +762,37 @@
         <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
-    <!-- What is chosen now. -->
-    <style name="Merks.Setting.Value" parent="Merks.Setting.Hint">
-        <item name="android:textColor">?attr/colorPrimary</item>
-    </style>
-    <style name="Merks.Setting.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
-        <item name="android:layout_width">wrap_content</item>
+    <!-- Something to type, right below the name of the setting; high enough for a finger down to the edge of the row. -->
+    <style name="Merks.Setting.Field" parent="">
+        <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:background">@null</item>
+        <item name="android:gravity">top|start</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:paddingBottom">16dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:textColorHint">?attr/colorOnSurfaceVariant</item>
     </style>
     <style name="Merks.Setting.Icon" parent="">
         <item name="android:layout_width">24dp</item>
         <item name="android:layout_height">24dp</item>
         <item name="android:layout_marginStart">12dp</item>
         <item name="tint">?attr/colorPrimary</item>
+    </style>
+
+    <!-- What else there is to know about a group of settings, below it; see SettingNote. -->
+    <style name="Merks.SettingNote" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingBottom">4dp</item>
     </style>
 
 </resources>

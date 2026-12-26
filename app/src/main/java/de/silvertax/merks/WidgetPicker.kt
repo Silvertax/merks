@@ -8,12 +8,10 @@ import android.content.res.ColorStateList
 import android.os.Build
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
@@ -45,29 +43,11 @@ class WidgetPicker(private val activity: AppCompatActivity) {
         // Tiles to tap, each with its picture, name and what it does: a list of long lines read like a text.
         // With a large display size or in large print what it does gets the whole width of the tile.
         val short = a.resources.configuration.let { it.screenWidthDp / it.fontScale } < 350
-        val pad = (16 * a.resources.displayMetrics.density).toInt()
-        val rows = RowGroup(a).apply {
-            id = R.id.widget_choices
-            over = true
-        }
-        val box = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad / 6, pad, pad / 2)
-            // Short lines: the title above says as much.
-            if (!short) addView(TextView(a).apply {
-                setText(R.string.widget_pick_intro)
-                // In line with the title above it.
-                setPadding(pad / 2, 0, pad / 2, pad * 3 / 4)
-                val look = android.util.TypedValue()
-                a.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyMedium, look, true)
-                androidx.core.widget.TextViewCompat.setTextAppearance(this, look.resourceId)
-                setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
-            })
-            addView(rows)
-        }
+        val rows = RowGroup(a).apply { id = R.id.widget_choices }
         val dialog = MaterialAlertDialogBuilder(a)
             .setTitle(R.string.add_widget)
-            .setView(androidx.core.widget.NestedScrollView(a).apply { addView(box) })
+            // Short lines: the title above says as much.
+            .setView(RowGroup.inDialog(a, if (short) null else a.getString(R.string.widget_pick_intro), rows))
             .setNegativeButton(android.R.string.cancel, null)
             .create()
         choices.forEachIndexed { i, c ->

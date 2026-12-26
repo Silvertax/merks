@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The main screen, upright: today, the tabs, the list, and the big buttons below it. Held sideways the
+    The main screen, upright: today, the tabs (or the month, once unfolded), the list, and the big buttons below it. Held sideways the
     buttons stand beside the list instead (layout-w560dp-land), which would have no room above them.
 -->
 <de.silvertax.merks.RoomLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -12,6 +12,8 @@
     android:orientation="vertical">
 
     <include layout="@layout/main_header" />
+
+    <include layout="@layout/main_month" />
 
     <include layout="@layout/main_tabs" />
 

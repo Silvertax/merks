@@ -7,6 +7,4 @@
     <item name="entry_about" type="id" />
     <item name="widget_choices" type="id" />
     <item name="note_entry" type="id" />
-    <!-- The ways to appointments from the screen, in the settings. -->
-    <item name="screen_ways" type="id" />
 </resources>

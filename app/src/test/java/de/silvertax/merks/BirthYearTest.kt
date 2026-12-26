@@ -459,10 +459,9 @@ class BirthYearTest {
     @Test fun theSettingsHaveBothApart() {
         val e = birthday("Ronny")
         val s = settings(SettingsActivity.Page.REMINDERS)
-        fun value(id: Int) = s.findViewById<TextView>(id).text.toString()
-        assertEquals("Am Vorabend um 18 Uhr, 1 Stunde vorher", value(R.id.leads_value))
-        assertEquals("Am Vorabend um 18 Uhr, am Tag selbst", value(R.id.birthday_leads_value))
-        assertEquals("08:00 Uhr", value(R.id.birthday_time_value))
+        assertEquals("Am Vorabend um 18 Uhr\n1 Stunde vorher", s.says(R.id.row_leads))
+        assertEquals("Am Vorabend um 18 Uhr\nAm Tag selbst", s.says(R.id.row_birthday_leads))
+        assertEquals("08:00 Uhr", s.says(R.id.row_birthday_time))
 
         s.findViewById<View>(R.id.row_birthday_leads).performClick()
         val list = dialog().listView
@@ -473,11 +472,11 @@ class BirthYearTest {
         for (i in 0 until list.adapter.count) list.adapter.getView(i, null, list)
         for (i in listOf(1, 4)) list.performItemClick(list.adapter.getView(i, null, list), i, i.toLong())
         dialog().press(DialogInterface.BUTTON_POSITIVE)
-        assertEquals("1 Woche vorher, am Tag selbst", value(R.id.birthday_leads_value))
-        assertEquals("Am Vorabend um 18 Uhr, 1 Stunde vorher", value(R.id.leads_value))
+        assertEquals("1 Woche vorher\nAm Tag selbst", s.says(R.id.row_birthday_leads))
+        assertEquals("Am Vorabend um 18 Uhr\n1 Stunde vorher", s.says(R.id.row_leads))
         s.setBirthdayTime(LocalTime.of(10, 0))
-        assertEquals("10:00 Uhr", value(R.id.birthday_time_value))
-        assertTrue(s.findViewById<View>(R.id.row_birthday_time).isEnabled)
+        assertEquals("10:00 Uhr", s.says(R.id.row_birthday_time))
+        assertTrue(s.row(R.id.row_birthday_time).isShown)
         // Existing birthdays follow.
         assertEquals(day.minusDays(7).atTime(10, 0), next(e))
         val until = System.currentTimeMillis() + 5000
@@ -487,7 +486,7 @@ class BirthYearTest {
 
         // Only the evening before has its hour; then there is no time to choose.
         s.setBirthdayLeads(listOf(Ahead.EVE))
-        assertFalse(s.findViewById<View>(R.id.row_birthday_time).isEnabled)
+        assertFalse(s.row(R.id.row_birthday_time).isShown)
     }
 
     /** On the form it says so, and a birthday can have its own. */

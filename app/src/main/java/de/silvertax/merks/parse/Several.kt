@@ -1,6 +1,7 @@
 package de.silvertax.merks.parse
 
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -101,10 +102,17 @@ object Several {
         date = java.time.format.DateTimeFormatter.ofPattern("'on' MMMM d, yyyy", java.util.Locale.ENGLISH),
     )
 
-    /** What [text] says: one entry, or several, in the order they were said. Never empty. */
-    fun read(text: String, now: LocalDateTime, english: Boolean, monthFirst: Boolean = RuleParserEn.monthFirstHere()): List<Parsed> {
+    /**
+     * What [text] says: one entry, or several, in the order they were said. Never empty. With a day chosen in the
+     * calendar, [on], that is the day of all that names none: "um 10 Zahnarzt", and "Zahnarzt" for the whole of it.
+     */
+    fun read(text: String, now: LocalDateTime, english: Boolean, monthFirst: Boolean = RuleParserEn.monthFirstHere(), on: LocalDate? = null): List<Parsed> {
         fun one(s: String, at: LocalDateTime = now) = if (english) RuleParserEn.read(s, at, monthFirst) else RuleParser.read(s, at)
-        val whole = one(text)
+        val w = if (english) EN else DE
+        val whole = one(text).let { r ->
+            // Read once more with the day in it, as if it had been said. What is called a note stays one.
+            if (on == null || r.daySaid || Wording.isNote(text, english)) r else one(withDay(text, on.format(w.date), english)).takeIf { it.parsed.start != null } ?: r
+        }
         if (text.length > LONG) return listOf(whole.parsed)
         val core = Wording.core(text, english).text
         val plain = if (english) RuleParserEn.plainDates(core) else RuleParser.plainDates(core)
@@ -112,7 +120,6 @@ object Several {
         (if (english) RuleParserEn.reminded(plain, now, monthFirst) else RuleParser.reminded(plain, now))?.let { return listOf(it.parsed) }
         // When to remind belongs to all of it: "…, erinnere mich zwei Stunden vorher".
         val ahead = Ahead.take(plain, english)
-        val w = if (english) EN else DE
         val parts = parts(daysAfter(spread(habits(ahead?.rest ?: plain, w, ::one), w, english), w, ::one), w, ::one)
         if (parts.size !in 2..MOST) return listOf(whole.parsed)
 
@@ -127,9 +134,9 @@ object Several {
         }
         if (about.any { it == null }) return listOf(whole.parsed)
         // The day of each: its own, or that of the one before ("morgen um 9 Labor und um 11 Arzt").
-        val days = arrayOfNulls<java.time.LocalDate>(read.size)
+        val days = arrayOfNulls<LocalDate>(read.size)
         for ((i, r) in read.withIndex()) {
-            days[i] = if (r.daySaid) r.parsed.start?.toLocalDate() else if (i > 0) days[i - 1] else read.drop(1).firstOrNull { it.daySaid && !it.clockSaid }?.parsed?.start?.toLocalDate()
+            days[i] = if (r.daySaid) r.parsed.start?.toLocalDate() else if (i > 0) days[i - 1] else read.drop(1).firstOrNull { it.daySaid && !it.clockSaid }?.parsed?.start?.toLocalDate() ?: on
         }
         val out = read.mapIndexed { i, r ->
             val from = about[i]!!
@@ -160,6 +167,12 @@ object Several {
             p.copy(remind = ahead?.times ?: p.remind)
         }
         return together(birthdays(out, english)).distinct()
+    }
+
+    /** [text] with the day [said] in it, behind what it is about: "Trag Zahnarzt um 10 am 8.1.2027 ein". */
+    private fun withDay(text: String, said: String, english: Boolean): String {
+        val core = Wording.core(text, english).text
+        return text.replaceFirst(core, core.trimEnd('.', ',', ';', '!', ' ') + " " + said)
     }
 
     /** Next to a birthday, a name with a day is one too: "Geburtstag Ronny 14. Februar und Mia 3. März". */

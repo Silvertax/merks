@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 data class Entry(
     val id: Long,
@@ -110,16 +111,23 @@ object Plan {
     private const val HOUR = 60 * MINUTE
     private const val MAX_OCCURRENCES = 20000
 
-    private fun occurrences(e: Entry, zone: ZoneId): Sequence<ZonedDateTime> {
+    /** The dates of [e] in order; with [from], those before that day may be left out, which saves counting through years of them. */
+    private fun occurrences(e: Entry, zone: ZoneId, from: LocalDate? = null): Sequence<ZonedDateTime> {
         val start = e.start ?: return emptySequence()
         val base = Instant.ofEpochMilli(start).atZone(zone)
         val r = e.repeat ?: return sequenceOf(base)
+        val ahead = from?.let { ChronoUnit.DAYS.between(base.toLocalDate(), it) - 1 }?.coerceAtLeast(0L) ?: 0L
         val all = if (r.unit == RepeatUnit.WORKDAY) {
-            generateSequence(0L) { it + 1 }.map { base.plusDays(it) }
+            generateSequence(ahead) { it + 1 }.map { base.plusDays(it) }
                 .filter { it.dayOfWeek.value <= 5 }.take(MAX_OCCURRENCES)
         } else {
+            val first = when (r.unit) {
+                RepeatUnit.DAY -> ahead / r.every
+                RepeatUnit.WEEK -> ahead / 7 / r.every
+                else -> 0L
+            }
             // Always counted from the first date, so "31st of every month" does not drift.
-            generateSequence(0L) { it + 1 }.take(MAX_OCCURRENCES).map { k ->
+            generateSequence(first) { it + 1 }.take(MAX_OCCURRENCES).map { k ->
                 val n = k * r.every
                 when (r.unit) {
                     RepeatUnit.DAY -> base.plusDays(n)
@@ -239,6 +247,9 @@ object Plan {
 
     private fun isDaily(r: Repeat?) = r != null && (r.unit == RepeatUnit.WORKDAY || (r.unit == RepeatUnit.DAY && r.every == 1))
 
+    /** Whether [e] is on every day, or every working day. */
+    fun isDaily(e: Entry): Boolean = isDaily(e.repeat)
+
     /** The next moment to notify, or null when nothing is left. */
     fun nextTrigger(e: Entry, now: Long, reminding: Reminding, zone: ZoneId): Long? {
         if (e.done) return null
@@ -288,7 +299,59 @@ object Plan {
         if (!e.allDay || end <= start) return 0
         val first = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
         val last = Instant.ofEpochMilli(end).atZone(zone).toLocalDate()
-        return java.time.temporal.ChronoUnit.DAYS.between(first, last).coerceIn(0, 365)
+        return ChronoUnit.DAYS.between(first, last).coerceIn(0, 365)
+    }
+
+    /** Whether what goes on from [start] to [end] is on both days: a night out from 10 to 1 is not, a congress until Sunday is. */
+    fun daysApart(start: ZonedDateTime, end: ZonedDateTime): Boolean =
+        end.toLocalDate() != start.toLocalDate() && !end.isBefore(start.plusHours(18))
+
+    /** The last day the occurrence [occ] of [e] is on. */
+    private fun lastDay(e: Entry, occ: ZonedDateTime): LocalDate {
+        if (e.allDay) return occ.toLocalDate().plusDays(extraDays(e, occ.zone))
+        if (e.kind != Kind.APPOINTMENT || e.start == null || e.end == null || e.end <= e.start) return occ.toLocalDate()
+        val end = occ.plus(java.time.Duration.ofMillis(e.end - e.start))
+        // Until midnight is not on the next day.
+        return if (daysApart(occ, end)) end.minusNanos(1).toLocalDate() else occ.toLocalDate()
+    }
+
+    /**
+     * What is on each day from [from] to [to], as a calendar has it: each with the start of the date that is meant.
+     * A series with every one of its dates, something over several days on each of them, a birthday however far off
+     * it is. Days that are over have nothing, and today has what the list has: a series only what of it is still to
+     * come. On a day first what has no time, then by the clock, last what is ticked off.
+     */
+    fun days(entries: List<Entry>, from: LocalDate, to: LocalDate, now: Long, zone: ZoneId): Map<LocalDate, List<Upcoming>> {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val first = maxOf(from, today)
+        val found = HashMap<LocalDate, MutableList<Upcoming>>()
+        for (e in entries) {
+            if (e.start == null || e.kind == Kind.NOTE || (e.done && e.repeat != null)) continue
+            fun add(occ: ZonedDateTime) {
+                // What began yesterday evening and still goes on is there today, too.
+                val last = minOf(lastDay(e, occ).let { if (over(e, occ) > now) maxOf(it, today) else it }, to)
+                var day = maxOf(occ.toLocalDate(), first)
+                while (!day.isAfter(last)) {
+                    found.getOrPut(day) { mutableListOf() } += Upcoming(e, occ.toInstant().toEpochMilli())
+                    day = day.plusDays(1)
+                }
+            }
+            // A reminder put off is there at its new time.
+            val putOff = e.snooze?.takeIf { it > now && e.kind == Kind.REMINDER && !e.done }
+            if (putOff != null) add(Instant.ofEpochMilli(putOff).atZone(zone))
+            if (putOff != null && e.repeat == null) continue
+            val base = Instant.ofEpochMilli(e.start).atZone(zone)
+            val length = ChronoUnit.DAYS.between(base.toLocalDate(), lastDay(e, base))
+            for (occ in occurrences(e, zone, first.minusDays(length))) {
+                if (occ.toLocalDate().isAfter(to)) break
+                if (e.repeat == null || over(e, occ) > now) add(occ)
+            }
+        }
+        for ((day, all) in found) {
+            val begins = day.atStartOfDay(zone).toInstant().toEpochMilli()
+            all.sortWith(compareBy({ it.entry.done }, { !it.entry.allDay && it.start >= begins }, { it.start }, { it.entry.title.lowercase() }))
+        }
+        return found
     }
 
     /** Until when an occurrence counts as coming up: its end, the end of its day, or an hour after it began. */

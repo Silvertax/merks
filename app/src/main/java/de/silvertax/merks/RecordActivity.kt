@@ -21,6 +21,7 @@ import android.widget.Toast
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import de.silvertax.merks.parse.Kind
+import java.time.LocalDate
 
 /**
  * Opened by the widget: listens right away, sorts what was said and confirms it.
@@ -50,6 +51,9 @@ class RecordActivity : MerksActivity() {
      * a note (also with a day in it), from the birthdays tab a birthday; otherwise whatever it says.
      */
     private var taking = Taking.ANYTHING
+
+    /** The day chosen in the month, when it was started from there. */
+    private var meant: LocalDate? = null
 
     /** The last result was a change (or a note), so "Undo" puts the old version back instead of deleting. */
     private var savedWasChange = false
@@ -204,6 +208,7 @@ class RecordActivity : MerksActivity() {
         val noteId = intent.getLongExtra(EXTRA_NOTE, -1L)
         changing = if (changeId > 0) db.get(changeId) else null
         noteFor = if (noteId > 0) db.get(noteId) else null
+        meant = intent.getLongExtra(EXTRA_DAY, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE && changeId <= 0 && noteId <= 0 }?.let { LocalDate.ofEpochDay(it) }
         taking = when {
             changeId > 0 || noteId > 0 -> Taking.ANYTHING
             // From a notes widget placed before the tabs: a note, as then.
@@ -405,7 +410,7 @@ class RecordActivity : MerksActivity() {
             ?: changing?.let { changeHint(it) }
             ?: getString(R.string.note_new_hint).takeIf { taking == Taking.NOTE }
             ?: getString(R.string.birthday_new_hint).takeIf { taking == Taking.BIRTHDAY }
-            ?: ""
+            ?: meantHint()
         show(stop)
         // Long pauses need more time in all; "until I tap Done" ends only when forgotten in a pocket.
         val limit = if (waitsForTap) MAX_WAITING_MS else maxOf(MAX_RECORDING_MS, MAX_PAUSES * Prefs.speechPause(this) + 60_000L)
@@ -712,6 +717,9 @@ class RecordActivity : MerksActivity() {
         }.start()
     }
 
+    /** "Für Freitag, 8. Januar": what is said is for the day chosen in the month, unless it names another. */
+    private fun meantHint(): String = meant?.let { getString(R.string.meant_day, Format.dayText(this, it)) }.orEmpty()
+
     /** What can be said to change [e], by example. */
     private fun changeHint(e: Entry): String = getString(if (Plan.hasAge(e)) R.string.edit_hint_birthday else R.string.edit_hint, e.title)
 
@@ -768,7 +776,7 @@ class RecordActivity : MerksActivity() {
 
     /** One recording may name several appointments: each becomes an entry of its own. */
     private fun sortAndSave(text: String) =
-        working(text, { Store.saveAll(this, Store.sortAll(this, text).map { Store.New(it, text) }) }, ::confirmAway) { afterSaving(it) }
+        working(text, { Store.saveAll(this, Store.sortAll(this, text, meant).map { Store.New(it, text) }) }, ::confirmAway) { afterSaving(it) }
 
     /** A new note from the notes widget: the words as they were said, nothing read into them. */
     private fun saveNote(text: String) = working(text, { listOfNotNull(Store.saveNote(this, text)) }, ::confirmAway) { afterSaving(it) }
@@ -837,13 +845,13 @@ class RecordActivity : MerksActivity() {
             detail.text = if (a.found.isEmpty()) a.heading else a.more.orEmpty()
             return
         }
-        val read = if (text.isEmpty()) emptyList() else Store.readAllByRules(this, text)
+        val read = if (text.isEmpty()) emptyList() else Store.readAllByRules(this, text, on = meant)
         val now = System.currentTimeMillis()
         // A birthday: whose, and the day it comes back on.
         val shown = (if (taking == Taking.BIRTHDAY) read.mapNotNull { Store.asBirthday(this, it) } else read)
             .filter { it.start != null }.map { Format.preview(it, now) }
         showFound(shown.map { it to dateOf(it) }) { e, start -> savedBlock(e, start) }
-        detail.text = if (taking == Taking.BIRTHDAY && shown.isEmpty()) getString(R.string.birthday_new_hint) else ""
+        detail.text = if (shown.isNotEmpty()) "" else if (taking == Taking.BIRTHDAY) getString(R.string.birthday_new_hint) else meantHint()
     }
 
     /**
@@ -932,6 +940,7 @@ class RecordActivity : MerksActivity() {
         private const val HOTWORD_SOURCE = 1999
         private const val EXTRA_CHANGE = "change_id"
         private const val EXTRA_NOTE = "note_id"
+        private const val EXTRA_DAY = "day"
         // Kept for notes widgets placed with 0.24: their button still says so until they are drawn again.
         private const val EXTRA_AS_NOTE = "as_note"
 
@@ -991,8 +1000,9 @@ class RecordActivity : MerksActivity() {
         /** Opens the recording to speak a note for entry [id], e.g. what to bring. */
         fun noteIntent(ctx: Context, id: Long): Intent = Intent(ctx, RecordActivity::class.java).putExtra(EXTRA_NOTE, id)
 
-        /** Opens the recording for [taking]: a note from the notes tab or widget, a birthday from the birthdays tab. */
-        fun takingIntent(ctx: Context, taking: Taking): Intent = Intent(ctx, RecordActivity::class.java).putExtra(Taking.EXTRA, taking.name)
+        /** Opens the recording for [taking]: a note from the notes tab or widget, a birthday from the birthdays tab; for the day chosen in the month ([on]). */
+        fun takingIntent(ctx: Context, taking: Taking, on: LocalDate? = null): Intent =
+            Intent(ctx, RecordActivity::class.java).putExtra(Taking.EXTRA, taking.name).apply { if (on != null) putExtra(EXTRA_DAY, on.toEpochDay()) }
 
         /** Opens the recording to speak a new note, as the notes widget's button does. */
         fun newNoteIntent(ctx: Context): Intent = takingIntent(ctx, Taking.NOTE)

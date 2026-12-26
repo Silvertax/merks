@@ -17,6 +17,7 @@ To change something, say what is different: "Friday at 10 instead", "an hour lat
 Features:
 • Home screen widgets: "All in one" with what comes next and the buttons to speak and to photograph, or each on its own; big round buttons, down to 1x1; and a widget with all your notes
 • Three tabs: upcoming, notes and birthdays. Birthdays and anniversaries join the upcoming appointments a week before
+• The month at a glance: tap the date at the top and it unfolds, with dots for what is on each day. What you then say goes on the day you chose
 • Appointments from a photo: Merks reads the date, the time and what it is about, and you check it before it is saved. The photo is deleted right after
 • Pictures, PDFs and messages from other apps: tap "Share" and pick Merks. Calendar files (.ics) are taken over exactly, even a whole year of refuse collections, weekly plans with every appointment
 • Appointments go into your calendar, repeating ones as a series, or stay in Merks if it is your calendar

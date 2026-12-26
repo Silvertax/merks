@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What else there is to know about a group of settings, see SettingNote. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- Below the middle of the rows' symbols. -->
+    <ImageView
+        android:id="@+id/note_symbol"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginEnd="28dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_info"
+        app:tint="?attr/colorOnSurfaceVariant" />
+
+    <de.silvertax.merks.WholeWords
+        android:id="@+id/note_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+</merge>

@@ -135,6 +135,36 @@ class SeveralTest {
         saysEn("Tuesday, January 5, 10 am, dentist", "2027-01-05T10:00 Dentist")
     }
 
+    /** With a day chosen in the calendar, everything is on it that names no other. */
+    @Test fun onTheDayChosen() {
+        val on = LocalDate.of(2027, 1, 8)
+        fun chosen(text: String, vararg entries: String) = assertEquals(text, entries.toList(), Several.read(text, now, english = false, on = on).map { line(it) })
+        chosen("um 10 Zahnarzt", "2027-01-08T10:00 Zahnarzt")
+        // In the afternoon, "um 8" is still that morning.
+        chosen("Zahnarzt um 8", "2027-01-08T08:00 Zahnarzt")
+        chosen("Yoga von 10 bis 11 Uhr", "2027-01-08T10:00 –11:00 Yoga")
+        // Without a time it is the whole day, and no note.
+        chosen("Zahnarzt.", "2027-01-08 Zahnarzt")
+        chosen("Treffen mit Paul und Anna", "2027-01-08 Treffen mit Paul und Anna")
+        chosen("Urlaub für drei Tage", "2027-01-08 –2027-01-10 Urlaub")
+        chosen("Notiz: Milch kaufen", "Milch kaufen")
+        chosen("Trag bitte Zahnarzt um 10 ein", "2027-01-08T10:00 Zahnarzt")
+        chosen("Hallo Merks, um 10 Zahnarzt bitte", "2027-01-08T10:00 Zahnarzt")
+        chosen("um 10 Zahnarzt und um 12 Friseur", "2027-01-08T10:00 Zahnarzt", "2027-01-08T12:00 Friseur")
+        // Another day that is named comes first.
+        chosen("morgen um 10 Zahnarzt", "2026-12-23T10:00 Zahnarzt")
+        chosen("am 5. Februar Zahnarzt", "2027-02-05 Zahnarzt")
+        chosen("in zwei Stunden Herd aus", "2026-12-22T16:05 Herd aus")
+        val reminder = Several.read("Erinnere mich an die Blumen", now, english = false, on = on).single()
+        assertEquals(Kind.REMINDER to "2027-01-08T09:00 Blumen", reminder.kind to line(reminder))
+        val weekly = Several.read("jede Woche um 10 Yoga", now, english = false, on = on).single()
+        assertEquals(Repeat(RepeatUnit.WEEK, 1) to "2027-01-08T10:00 Yoga", weekly.repeat to line(weekly))
+        val english = Several.read("put dentist at 10 in my calendar", now, english = true, monthFirst = true, on = on).single()
+        assertEquals("2027-01-08T10:00 Dentist", line(english))
+        // Today chosen by hand: "um 8" is this evening, and what is over by now stays on it.
+        assertEquals("2026-12-22T20:00 Kino", line(Several.read("um 8 Kino", now, english = false, on = now.toLocalDate()).single()))
+    }
+
     /** A date in a series of dates is not taken for a repetition of the others. */
     @Test fun onlyWhatIsSaidRepeats() {
         val two = de("Jeden Montag um 18 Uhr Yoga und am 5. Januar um 10 Zahnarzt")
