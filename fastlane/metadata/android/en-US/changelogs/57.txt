@@ -1,4 +1,0 @@
-• Calendar files (.ics) now reach Merks from everywhere: with "Share", "Open with" and "File", several at once too, or as the ZIP Google Calendar gives you
-• Times in some Outlook invitations were shifted, now they are right
-• A clear message when everything in a file is over, or when Merks can't read it
-• New: Settings → Calendar → "Open a calendar file", and "Select all" above long lists

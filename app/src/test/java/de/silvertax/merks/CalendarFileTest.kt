@@ -11,11 +11,13 @@ import android.os.Looper
 import android.os.PatternMatcher
 import android.view.View
 import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.checkbox.MaterialCheckBox
+import de.silvertax.merks.parse.Ahead
 import de.silvertax.merks.parse.AiPhotoResult
 import de.silvertax.merks.parse.Kind
 import de.silvertax.merks.parse.OcrWord
@@ -24,6 +26,7 @@ import de.silvertax.merks.parse.RepeatUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -249,6 +252,78 @@ class CalendarFileTest {
         assertEquals(8, Db(app).all().size)
     }
 
+    // ---------- When it reminds ----------
+
+    private fun alarm(trigger: String) = arrayOf("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Erinnerung", "TRIGGER:$trigger", "END:VALARM")
+    private fun remindRow(a: Activity) = if (a.findViewById<View>(R.id.review_remind).isShown) words(a, R.id.review_remind_text) else null
+    private val nineOnTheDay = Ahead.on(0, 9 * 60)
+
+    /** The lot drawn for the presents, as an app sends it: on its day at nine, not when Merks usually would. */
+    @Test fun theReminderComesAlong() {
+        val gift = calendar(event("SUMMARY:Geschenk für Anna besorgen", "DTSTART;VALUE=DATE:${date.format(day)}", *alarm("PT9H")))
+        val a = open(share("text/calendar", offer("los.ics", gift.toByteArray())).putExtra(Intent.EXTRA_TEXT, "Hallo, hier ist dein Los als Termin."))
+        assertEquals("Am Tag selbst um 09:00 Uhr", remindRow(a))
+        assertTrue(a.findViewById<CompoundButton>(R.id.review_remind_on).isChecked)
+        a.findViewById<View>(R.id.save).performClick()
+        wait(a)
+        val e = Db(app).all().single()
+        assertEquals(listOf(nineOnTheDay), e.remind)
+        assertEquals(day.atTime(9, 0).atZone(zone).toInstant().toEpochMilli(), Plan.nextTrigger(e, System.currentTimeMillis(), Prefs.reminding(app), zone))
+        assertEquals("Erinnert am Tag selbst um 09:00 Uhr", Format.leads(app, e.remind, e.allDay))
+        // The form shows it as it is, can add others to it, and keeps it when something else is changed.
+        val form = Robolectric.buildActivity(EditActivity::class.java, EditActivity.intent(app, e.id)).setup().get()
+        assertEquals(listOf("Am Tag selbst um 09:00 Uhr"), form.reminders())
+        form.findViewById<View>(R.id.add_remind).performClick()
+        val choices = (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog).listView
+        val names = (0 until choices.adapter.count).map { choices.adapter.getItem(it).toString().replace('\u00A0', ' ') }
+        assertEquals(listOf("1 Tag vorher", "Am Vorabend um 18 Uhr", "Am Tag selbst um 08:00 Uhr", "Am Tag selbst um 09:00 Uhr"), names.takeLast(4))
+        // And a backup.
+        val file = ByteArrayOutputStream().also { Backup.write(app, it) }.toByteArray()
+        assertEquals(listOf(nineOnTheDay), Backup.read(file.inputStream())!!.entries.single().remind)
+    }
+
+    /** Switched off, Merks reminds as the settings say. */
+    @Test fun theReminderCanBeLeftOut() {
+        val a = open(view("text/calendar", offer("a.ics", calendar(event("SUMMARY:Zahnarzt", "DTSTART:${day.atTime(10, 30).format(stamp)}", *alarm("-PT45M"), *alarm("-P1D"))).toByteArray())))
+        assertEquals("1 Tag vorher, 45 Minuten vorher", remindRow(a))
+        a.findViewById<View>(R.id.review_remind).performClick()
+        assertEquals("Aus. Merks erinnert wie in den Einstellungen.", remindRow(a))
+        // Also after Android ended the app meanwhile.
+        val state = android.os.Bundle().also { model(a).save(it) }
+        val b = Robolectric.buildActivity(PhotoActivity::class.java).setup(state).get()
+        assertFalse(b.findViewById<CompoundButton>(R.id.review_remind_on).isChecked)
+        assertEquals(listOf(Ahead.DAY, 45), model(b).dates.single().remind)
+        // Android itself brings the text back.
+        b.findViewById<EditText>(R.id.photo_title).setText("Zahnarzt")
+        b.findViewById<View>(R.id.save).performClick()
+        wait(b)
+        assertNull(Db(app).all().single().remind)
+    }
+
+    @Test fun severalWithRemindersOfTheirOwn() {
+        fun event(i: Int, vararg more: String) = event("UID:$i", "SUMMARY:Termin $i", "DTSTART:${day.plusDays(i.toLong()).atTime(10, 0).format(stamp)}", *more)
+        fun shown(vararg events: String) = remindRow(open(view("text/calendar", offer("m${events.size}${events.sumOf { it.length }}.ics", calendar(*events).toByteArray()))))
+        assertEquals("30 Minuten vorher", shown(event(1, *alarm("-PT30M")), event(2, *alarm("-PT30M"))))
+        assertEquals("Bei 2 Terminen: 30 Minuten vorher", shown(event(1, *alarm("-PT30M")), event(2, *alarm("-PT30M")), event(3)))
+        assertEquals("Bei 1 Termin: 30 Minuten vorher", shown(event(1, *alarm("-PT30M")), event(2)))
+        assertEquals("Bei 2 Terminen, jeweils wie in der Datei", shown(event(1, *alarm("-PT30M")), event(2, *alarm("-PT10M")), event(3)))
+        // Nothing said, nothing to switch.
+        assertNull(shown(event(1), event(2)))
+        // Many under one name have one line, which says the time they all have, however they remind.
+        val many = (1..30).map { i -> event("UID:$i", "SUMMARY:${if (i % 2 == 0) "Chor" else "Turnen"}", "DTSTART:${day.plusDays(i.toLong()).atTime(10, 0).format(stamp)}", *alarm("-PT${i}M")) }
+        val g = open(view("text/calendar", offer("viele.ics", calendar(*many.toTypedArray()).toByteArray())))
+        val line = g.findViewById<LinearLayout>(R.id.dates).getChildAt(0)
+        assertEquals("15 Termine", line.findViewById<TextView>(R.id.date_day).text.toString())
+        assertTrue(line.findViewById<TextView>(R.id.date_time).text.endsWith(" · 10:00 Uhr"))
+        assertEquals("Bei 30 Terminen, jeweils wie in der Datei", remindRow(g))
+        // Kept as a note, there is nothing to remind of.
+        val a = open(view("text/calendar", offer("n.ics", calendar(event(1, *alarm("-PT30M"))).toByteArray())))
+        a.findViewById<View>(R.id.review_as_note).performClick()
+        assertNull(remindRow(a))
+        a.findViewById<View>(R.id.review_as_note).performClick()
+        assertEquals("30 Minuten vorher", remindRow(a))
+    }
+
     // ---------- Nothing to take from it ----------
 
     @Test fun aCalendarWithNothingToComeSaysSo() {
@@ -325,9 +400,11 @@ class CalendarFileTest {
     }
 
     @Test fun fromTheBirthdaysTabAlsoASingleOne() {
-        val a = picked(Taking.BIRTHDAY, calendar(event("SUMMARY:Anna Beispiel", "DTSTART;VALUE=DATE:${date.format(day)}", "RRULE:FREQ=YEARLY")))
+        val a = picked(Taking.BIRTHDAY, calendar(event("SUMMARY:Anna Beispiel", "DTSTART;VALUE=DATE:${date.format(day)}", "RRULE:FREQ=YEARLY", *alarm("PT9H"))))
         val d = model(a).dates.single()
         assertEquals("Geburtstag Anna Beispiel", d.title)
+        // Birthdays remind at the times they have in the settings.
+        assertNull(d.remind)
         assertEquals(day, d.day)
         assertEquals(RepeatUnit.YEAR, d.repeat!!.unit)
         val two = picked(Taking.BIRTHDAY, calendar(event("SUMMARY:Anna hat Geburtstag", "DTSTART;VALUE=DATE:${date.format(day)}"), event("SUMMARY:Ben", "DTSTART;VALUE=DATE:${date.format(day.plusDays(3))}")))

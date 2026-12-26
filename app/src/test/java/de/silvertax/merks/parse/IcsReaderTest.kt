@@ -41,7 +41,7 @@ class IcsReaderTest {
         )
         assertEquals("Zahnarzt Dr. Neupert", f.title)
         assertEquals("Meißner Str. 12, Radebeul\nBitte Versichertenkarte mitbringen.", f.note)
-        assertEquals(listOf(PhotoDate(LocalDate.of(2026, 11, 25), LocalTime.of(10, 30), LocalTime.of(11, 0), source = "Zahnarzt Dr. Neupert, Meißner Str. 12, Radebeul")), f.dates)
+        assertEquals(listOf(PhotoDate(LocalDate.of(2026, 11, 25), LocalTime.of(10, 30), LocalTime.of(11, 0), source = "Zahnarzt Dr. Neupert, Meißner Str. 12, Radebeul", remind = listOf(60))), f.dates)
         assertFalse(f.byAi)
         assertTrue(f.text.contains("Bitte Versichertenkarte mitbringen."))
     }
@@ -443,5 +443,74 @@ class IcsReaderTest {
         assertEquals(3, f.over)
         assertEquals(0, read(calendar()).over)
         assertEquals(0, read(calendar(event("SUMMARY:Lange her", "DTSTART:20200110T080000Z"), event("SUMMARY:Bald", "DTSTART:20261130T080000Z"))).over)
+    }
+
+    // ---- When it reminds ----
+
+    private fun alarm(trigger: String, action: String = "DISPLAY") = arrayOf("BEGIN:VALARM", "ACTION:$action", "DESCRIPTION:Erinnerung", trigger, "END:VALARM")
+
+    @Test fun theFileSaysWhenToRemind() {
+        fun timed(vararg more: String) = read(calendar(event("SUMMARY:Zahnarzt", "DTSTART;TZID=Europe/Berlin:20261125T103000", "DTEND;TZID=Europe/Berlin:20261125T120000", *more))).dates.single().remind
+        assertEquals(listOf(15), timed(*alarm("TRIGGER:-PT15M")))
+        assertEquals(listOf(Ahead.DAY), timed(*alarm("TRIGGER:-P1D")))
+        assertEquals(listOf(Ahead.WEEK), timed(*alarm("TRIGGER;RELATED=START:-P1W")))
+        assertEquals(listOf(25 * 60), timed(*alarm("TRIGGER:-P1DT1H")))
+        assertEquals(listOf(0), timed(*alarm("TRIGGER:PT0S")))
+        // Two hours before its end, at half past ten; the moment itself, in UTC.
+        assertEquals(listOf(30), timed(*alarm("TRIGGER;RELATED=END:-PT2H")))
+        assertEquals(listOf(60), timed(*alarm("TRIGGER;VALUE=DATE-TIME:20261125T083000Z")))
+        // A moment far from the start is a day and a time, not a number of minutes; a day before it is just that.
+        assertEquals(listOf(Ahead.on(1, 9 * 60 + 15)), timed(*alarm("TRIGGER;VALUE=DATE-TIME:20261124T081500Z")))
+        assertEquals(listOf(Ahead.EVE), timed(*alarm("TRIGGER;VALUE=DATE-TIME:20261124T170000Z")))
+        assertEquals(1 to 8 * 60, Ahead.dayAndMinute(timed(*alarm("TRIGGER;VALUE=DATE-TIME:20261124T070000Z"))!!.single()))
+        assertEquals(listOf(Ahead.DAY), timed(*alarm("TRIGGER;VALUE=DATE-TIME:20261124T093000Z")))
+        assertEquals(listOf(150), timed(*alarm("TRIGGER:-PT2H30M")))
+        // Not by the book, but written so by some.
+        assertEquals(listOf(Ahead.WEEK + Ahead.DAY), timed(*alarm("TRIGGER:-P1W1D")))
+        assertEquals(listOf(15), timed(*alarm("TRIGGER:PT-15M")))
+        assertEquals(listOf(30), timed(*alarm("TRIGGER:-P0DT0H30M0S")))
+        for (odd in listOf("TRIGGER:P", "TRIGGER:-PT", "TRIGGER:bald", "TRIGGER:-P999999999W", "TRIGGER:")) assertNull(odd, timed(*alarm(odd)))
+        assertEquals(listOf(Ahead.DAY, 15), timed(*alarm("TRIGGER:-PT15M"), *alarm("TRIGGER:-P1D", "AUDIO"), *alarm("TRIGGER:-PT15M")))
+        // One by mail is none on the phone, and some mean "none" by a day in 1976: then as the settings say.
+        assertNull(timed(*alarm("TRIGGER:-PT15M", "EMAIL")))
+        assertNull(timed(*alarm("TRIGGER;VALUE=DATE-TIME:19760401T005545Z", "NONE")))
+        assertNull(timed(*alarm("TRIGGER;VALUE=DATE-TIME:19760401T005545Z")))
+        assertNull(timed())
+        // As the older files have it.
+        assertEquals(listOf(30), timed("DALARM:20261125T100000;PT5M;2;Zahnarzt"))
+        assertEquals(listOf(Ahead.on(1, 19 * 60)), timed("AALARM:20261124T190000;;;"))
+    }
+
+    /** A whole day has no hour to count back from: the day and the time are kept, but nobody is woken by it. */
+    @Test fun aWholeDayRemindsAtATimeOfDay() {
+        fun day(trigger: String) = read(calendar(event("SUMMARY:Wichteln", "DTSTART;VALUE=DATE:20261224", *alarm(trigger)))).dates.single().remind!!.single()
+        assertEquals(Ahead.on(0, 9 * 60), day("TRIGGER:PT9H"))
+        assertEquals(Ahead.on(1, 9 * 60), day("TRIGGER:-PT15H"))
+        assertEquals(Ahead.EVE, day("TRIGGER:-PT6H"))
+        assertEquals(Ahead.on(1, 20 * 60), day("TRIGGER:-PT4H"))
+        assertEquals(Ahead.on(23, 9 * 60), day("TRIGGER:-P22DT15H"))
+        assertEquals(Ahead.on(23, 9 * 60), day("TRIGGER;VALUE=DATE-TIME:20261201T080000Z"))
+        assertEquals(Ahead.on(14, 9 * 60), day("TRIGGER:-P1W6DT15H"))
+        // At eight, as Merks does it anyway.
+        assertEquals(0, day("TRIGGER:PT8H"))
+        // Midnight is in the morning; shortly before it, the evening before.
+        assertEquals(0, day("TRIGGER:PT0S"))
+        assertEquals(Ahead.DAY, day("TRIGGER:-P1D"))
+        assertEquals(Ahead.EVE, day("TRIGGER:-PT15M"))
+        // Midnight to midnight in UTC is a whole day too.
+        assertEquals(listOf(Ahead.on(0, 9 * 60)), read(calendar(event("SUMMARY:Müll", "DTSTART:20261224T000000Z", "DTEND:20261225T000000Z", *alarm("TRIGGER:PT9H")))).dates.single().remind)
+    }
+
+    @Test fun everyDateOfASeriesReminds() {
+        val weekly = read(calendar(event("SUMMARY:Chor", "DTSTART;TZID=Europe/Berlin:20260902T180000", "RRULE:FREQ=WEEKLY", *alarm("TRIGGER:-PT2H")))).dates.single()
+        assertEquals(listOf(120), weekly.remind)
+        assertEquals(listOf(120), weekly.toParsed("Chor").remind)
+        // A moment said outright was that of one date.
+        assertNull(read(calendar(event("SUMMARY:Chor", "DTSTART;TZID=Europe/Berlin:20260902T180000", "RRULE:FREQ=WEEKLY", *alarm("TRIGGER;VALUE=DATE-TIME:20260902T140000Z")))).dates.single().remind)
+        val few = read(calendar(event("SUMMARY:Kurs", "DTSTART;TZID=Europe/Berlin:20261118T180000", "RRULE:FREQ=WEEKLY;COUNT=3", *alarm("TRIGGER:-PT1H")))).dates
+        assertEquals(List(3) { listOf(60) }, few.map { it.remind })
+        // The same in two calendars that were put into one, only once with a reminder: one date, with it.
+        val chor = arrayOf("SUMMARY:Chor", "DTSTART;TZID=Europe/Berlin:20261118T180000")
+        assertEquals(listOf(listOf(30)), read(calendar(event("UID:a", *chor), event("UID:b", *chor, *alarm("TRIGGER:-PT30M")), event("UID:c", *chor))).dates.map { it.remind })
     }
 }

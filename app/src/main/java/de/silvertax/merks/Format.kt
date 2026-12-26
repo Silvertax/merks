@@ -288,6 +288,12 @@ object Format {
     fun lead(ctx: Context, minutes: Int, wholeDay: Boolean = false): String {
         val c = Lang.context(ctx)
         fun some(id: Int, n: Int) = c.resources.getQuantityString(id, n, n)
+        // A day and a time, from a calendar file: "am Vorabend um 19:00 Uhr", "3 Tage vorher um 09:00 Uhr".
+        de.silvertax.merks.parse.Ahead.dayAndMinute(minutes)?.let { (days, minute) ->
+            val time = clockTime(ctx, LocalTime.of(minute / 60, minute % 60))
+            return if (days == 1 && minute >= 17 * 60) c.getString(R.string.lead_eve_at, time)
+            else c.getString(R.string.lead_at, lead(ctx, days * de.silvertax.merks.parse.Ahead.DAY, wholeDay = true), time)
+        }
         return when {
             minutes == de.silvertax.merks.parse.Ahead.EVE -> c.getString(R.string.lead_eve)
             wholeDay && minutes < de.silvertax.merks.parse.Ahead.DAY -> c.getString(R.string.lead_same_day)
@@ -296,6 +302,7 @@ object Format {
             minutes % de.silvertax.merks.parse.Ahead.DAY == 0 -> some(R.plurals.lead_days, minutes / de.silvertax.merks.parse.Ahead.DAY)
             minutes % 60 == 0 -> some(R.plurals.lead_hours, minutes / 60)
             minutes == 90 -> c.getString(R.string.lead_90)
+            minutes > 120 -> c.resources.getQuantityString(R.plurals.lead_hours_minutes, minutes % 60, minutes / 60, minutes % 60)
             else -> some(R.plurals.lead_minutes, minutes)
         }
     }

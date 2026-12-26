@@ -271,6 +271,50 @@
                         android:textColorHint="?attr/colorOnSurfaceVariant" />
                 </de.silvertax.merks.IconRow>
 
+                <!-- A calendar file may say when to remind: then as there, or as Merks usually does. -->
+                <de.silvertax.merks.IconRow
+                    android:id="@+id/review_remind"
+                    style="@style/Merks.FormRow"
+                    android:visibility="gone">
+
+                    <ImageView
+                        style="@style/Merks.FormRow.Icon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_bell" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingVertical="10dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/photo_remind"
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <TextView
+                            android:id="@+id/review_remind_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/review_remind_on"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="16dp"
+                        android:contentDescription="@string/photo_remind"
+                        android:saveEnabled="false" />
+                </de.silvertax.merks.IconRow>
+
                 <com.google.android.material.divider.MaterialDivider style="@style/Merks.FormRow.Line" />
 
                 <TextView

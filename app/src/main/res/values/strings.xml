@@ -374,6 +374,7 @@
     <string name="lead_week">1 week before</string>
     <string name="lead_day">1 day before</string>
     <string name="lead_eve">the evening before at 6 pm</string>
+    <string name="lead_eve_at">the evening before at %1$s</string>
     <string name="lead_hours_2">2 hours before</string>
     <string name="lead_hour">1 hour before</string>
     <string name="lead_min_30">30 minutes before</string>
@@ -389,6 +390,10 @@
     <plurals name="lead_hours">
         <item quantity="one">%1$d hour before</item>
         <item quantity="other">%1$d hours before</item>
+    </plurals>
+    <plurals name="lead_hours_minutes">
+        <item quantity="one">%1$d hours and %2$d minute before</item>
+        <item quantity="other">%1$d hours and %2$d minutes before</item>
     </plurals>
     <plurals name="lead_days">
         <item quantity="one">%1$d day before</item>
@@ -478,6 +483,16 @@
     <string name="photo_file_unreadable_tip">Save it on the phone, then pick it here.</string>
     <string name="photo_file_kind">Merks can\'t read this kind of file.</string>
     <string name="photo_file_kinds">Merks reads pictures, PDFs, texts and calendar files (.ics).</string>
+    <string name="photo_remind">Reminder from the file</string>
+    <string name="photo_remind_off">Off. Merks reminds you as the settings say.</string>
+    <plurals name="photo_remind_some">
+        <item quantity="one">For %1$d appointment: %2$s</item>
+        <item quantity="other">For %1$d appointments: %2$s</item>
+    </plurals>
+    <plurals name="photo_remind_various">
+        <item quantity="one">For %d appointment</item>
+        <item quantity="other">For %d appointments, each as the file says</item>
+    </plurals>
     <string name="photo_calendar_over">Nothing still to come</string>
     <plurals name="photo_calendar_over_text">
         <item quantity="one">The appointment in this calendar file is over or called off.</item>

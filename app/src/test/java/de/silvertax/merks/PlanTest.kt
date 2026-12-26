@@ -498,4 +498,52 @@ class PlanTest {
         assertEquals(at("2026-11-26T17:00"), next(out, "2026-11-12T19:00", setOf(Lead.HOUR)))
         assertEquals(at("2026-11-26T18:00"), Plan.upcoming(out, at("2026-11-13T00:00"), zone)?.start)
     }
+
+    /** At the time a calendar file gives, not at eight. */
+    @Test fun aWholeDayAtATimeOfItsOwn() {
+        val gift = entry(Kind.APPOINTMENT, "2026-12-24T00:00", allDay = true, created = "2026-11-10T12:00")
+        fun rings(now: String, vararg remind: Int) = next(gift.copy(remind = remind.toList()), now)
+        assertEquals(at("2026-12-01T09:00"), rings("2026-11-20T12:00", Ahead.on(23, 9 * 60)))
+        assertEquals(at("2026-12-23T19:00"), rings("2026-12-02T12:00", Ahead.on(23, 9 * 60), Ahead.on(1, 19 * 60)))
+        assertEquals(at("2026-12-24T09:00"), rings("2026-12-23T20:00", Ahead.on(0, 9 * 60), Ahead.on(1, 19 * 60)))
+        // Given a time later on, it is not announced after it has begun.
+        val timed = entry(Kind.APPOINTMENT, "2026-12-24T08:30", created = "2026-11-10T12:00").copy(remind = listOf(Ahead.on(0, 9 * 60)))
+        assertEquals(at("2026-12-24T08:30"), next(timed, "2026-12-01T12:00"))
+        assertEquals(at("2026-12-01T09:00"), next(timed.copy(remind = listOf(Ahead.on(23, 9 * 60))), "2026-11-20T12:00"))
+        // What is changed from a time to a whole day keeps it, and an hour before becomes the morning.
+        assertEquals(listOf(Ahead.on(1, 19 * 60), Ahead.EVE, 0), Reminding.wholeDay(listOf(Ahead.on(1, 19 * 60), Ahead.EVE, 60)))
+        assertEquals(listOf(Ahead.DAY, 0), Reminding.wholeDay(listOf(Ahead.on(1, 8 * 60, wholeDay = false), 60)))
+    }
+
+    /**
+     * A series may be announced further ahead than it is apart, "two weeks before" when it comes every week: the
+     * reminder of a later date then comes before that of an earlier one. Each rings, and is made up for when missed.
+     */
+    @Test fun aSeriesThatRemindsFurtherAheadThanItIsApart() {
+        val created = "2026-11-10T12:00"
+        val morning = 8 * 60
+        val series = listOf(
+            Repeat(RepeatUnit.DAY, 1), Repeat(RepeatUnit.DAY, 2), Repeat(RepeatUnit.WORKDAY, 1),
+            Repeat(RepeatUnit.WEEK, 1), Repeat(RepeatUnit.WEEK, 2), Repeat(RepeatUnit.MONTH, 1),
+        )
+        // Days before and the minute of that day.
+        val times = listOf(
+            listOf(14 to morning, 0 to morning), listOf(16 to morning, 0 to morning), listOf(10 to 540, 1 to 1080),
+            listOf(2 to morning), listOf(45 to 1140, 3 to morning, 0 to 540), listOf(1 to 1080, 0 to morning),
+        )
+        for (repeat in series) for (remind in times) for (first in listOf("2026-11-12", "2026-11-30")) {
+            val e = entry(Kind.APPOINTMENT, first + "T00:00", created, allDay = true, repeat = repeat)
+                .copy(remind = remind.map { (days, minute) -> Ahead.on(days, minute) })
+            fun ring(day: java.time.LocalDate, minute: Int) = day.atTime(minute / 60, minute % 60).atZone(zone).toInstant().toEpochMilli()
+            val all = Plan.starts(e, zone).take(150).map { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.flatMap { day ->
+                remind.map { (days, minute) -> ring(day.minusDays(days.toLong()), minute) }.filter { it > at(created) }.ifEmpty { listOf(ring(day, morning)) }
+            }.distinct().sorted().toList()
+            var now = at(created)
+            for (expected in all.take(30)) {
+                assertEquals("$repeat $remind $first", expected, Plan.nextTrigger(e, now, Lead.DEFAULT, zone))
+                assertEquals("$repeat $remind $first", expected, Plan.missed(e, expected + 60_000, Lead.DEFAULT, zone, now))
+                now = expected
+            }
+        }
+    }
 }

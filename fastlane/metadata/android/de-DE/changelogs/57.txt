@@ -1,4 +1,0 @@
-• Kalenderdateien (.ics) kommen jetzt von überall in Merks an: beim Teilen, bei „Öffnen mit“ und über „Datei“, auch mehrere auf einmal oder als ZIP aus dem Google Kalender
-• Uhrzeiten aus manchen Outlook-Einladungen waren verschoben, jetzt stimmen sie
-• Klare Meldung, wenn in einer Datei nichts mehr kommt oder Merks sie nicht lesen kann
-• Neu: Einstellungen → Kalender → „Kalenderdatei öffnen“ und „Alle auswählen“ bei langen Listen

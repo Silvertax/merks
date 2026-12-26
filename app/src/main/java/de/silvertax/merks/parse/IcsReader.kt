@@ -7,7 +7,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.Period
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -19,8 +18,8 @@ import java.time.temporal.TemporalAdjusters
  * them, and whole calendars: a year of refuse collections, matches or lessons, or all of one's own from
  * another calendar. Title, place, start and end are exactly as written, so nothing has to be guessed.
  * What is over stays out. A series becomes a series in Merks, a short one its single dates, and so does
- * one that Merks cannot repeat. Tasks with a day count as well. The older files of phones (.vcs) are read
- * too. Pure Kotlin, for tests on the JVM.
+ * one that Merks cannot repeat. Tasks with a day count as well, and when it is to remind comes along. The
+ * older files of phones (.vcs) are read too. Pure Kotlin, for tests on the JVM.
  */
 object IcsReader {
     /** So many dates of a file are listed, the nearest first: a year of refuse collections has a hundred. */
@@ -79,6 +78,8 @@ object IcsReader {
         val cancelled: Boolean,
         /** Counts up with every change that is sent round. */
         val version: Int,
+        /** When it reminds, in the numbers of [Ahead]; null when the file does not say. */
+        val remind: List<Int>?,
     ) {
         fun here(at: LocalDateTime): LocalDateTime = toPhone(at)
 
@@ -100,8 +101,8 @@ object IcsReader {
         fun dropped(e: Event) = series[e.uid]?.let { s -> e.insteadOf in s.without && e.version < s.version } ?: false
         val events = all.filterNot { it.cancelled || it.insteadOf != null && dropped(it) }
         val found = events.flatMap { e -> dates(e, e.without + if (e.insteadOf == null) moved[e.uid].orEmpty().map { it.insteadOf!! } else emptyList(), now, zone).map { e to it } }
-            // Twice in the file, as when two calendars were put into one: once is enough.
-            .distinctBy { (e, d) -> e.title to d }
+            // Twice in the file, as when two calendars were put into one: once is enough, the one that says when to remind.
+            .groupBy { (e, d) -> e.title to d.copy(remind = null) }.values.map { same -> same.find { it.second.remind != null } ?: same.first() }
             .sortedWith(compareBy({ it.second.day }, { it.second.time }))
         val coming = found.map { it.first }.distinct().ifEmpty { events }
         val titles = coming.map { it.title }.filter { it.isNotEmpty() }.distinct()
@@ -210,10 +211,11 @@ object IcsReader {
 
     /** The older files say it in words of their own. */
     private val WHOLE_DAY = setOf("X-MICROSOFT-CDO-ALLDAYEVENT", "X-ALLDAY", "X-FUNAMBOL-ALLDAY")
+    private val OLDER_ALARMS = setOf("DALARM", "AALARM")
     private val KNOWN = TIMES + WHOLE_DAY + setOf(
         "BEGIN", "END", "UID", "SUMMARY", "LOCATION", "DESCRIPTION", "DURATION", "RRULE", "STATUS", "SEQUENCE", "COMPLETED",
-        "TZID", "TZOFFSETFROM", "TZOFFSETTO", "X-LIC-LOCATION",
-    )
+        "TZID", "TZOFFSETFROM", "TZOFFSETTO", "X-LIC-LOCATION", "ACTION", "TRIGGER",
+    ) + OLDER_ALARMS
 
     private fun parts(lines: Sequence<String>, today: LocalDate): Parts {
         val out = Parts()
@@ -224,7 +226,7 @@ object IcsReader {
             when (p.name) {
                 in ITEMS -> if (longOver(p, today)) out.over++ else out.items += p to zones
                 "VTIMEZONE" -> name(p.text("TZID"))?.let { zones[it] = p }
-                "STANDARD", "DAYLIGHT" -> open.lastOrNull()?.let { it.parts += p }
+                "STANDARD", "DAYLIGHT", "VALARM" -> open.lastOrNull()?.let { it.parts += p }
             }
         }
         for (line in unfolded(lines)) {
@@ -412,7 +414,52 @@ object IcsReader {
             insteadOf = time("RECURRENCE-ID")?.let(look)?.toLocalDate(),
             cancelled = status == "CANCELLED" || p.name == "VTODO" && (status == "COMPLETED" || p.get("COMPLETED") != null),
             version = p.text("SEQUENCE").toIntOrNull() ?: 0,
+            remind = reminders(p, look(start), end?.let(look), days != null, rules.isEmpty() && p.get("RDATE") == null, zones, zone),
         )
+    }
+
+    /**
+     * When the alarms of [p] ring, which lasts from [start] to [end], in the numbers of [Ahead]: so many minutes
+     * before it, of a whole day on which day and at what time. A moment said outright counts for a [single] date
+     * only. Null without any, or with ones that are sent by mail.
+     */
+    private fun reminders(
+        p: Part, start: LocalDateTime, end: LocalDateTime?, allDay: Boolean, single: Boolean, zones: Zones, zone: ZoneId,
+    ): List<Int>? {
+        fun outright(d: Prop, value: String) = time(d, value, zones)?.here(zone)?.let { ahead(it, start, allDay, outright = true) }
+        val alarms = p.parts.filter { it.name == "VALARM" && it.text("ACTION").uppercase() !in setOf("EMAIL", "NONE") }.mapNotNull { a ->
+            val t = a.get("TRIGGER") ?: return@mapNotNull null
+            val length = duration(t.value) ?: return@mapNotNull if (single) outright(t, t.value) else null
+            val from = if (t.params["RELATED"].equals("END", true)) end ?: start else start
+            if (length.abs() > Duration.ofDays(400)) null else ahead(from.plus(length), start, allDay)
+        }
+        val older = p.props.filter { it.name in OLDER_ALARMS && single }.mapNotNull { outright(it, it.value.substringBefore(';')) }
+        return Ahead.sorted(alarms + older).take(MAX_ALARMS).ifEmpty { null }
+    }
+
+    private const val MAX_ALARMS = 5
+
+    /**
+     * The alarm [at] for what begins at [start], as Merks counts it. For a whole day nobody is to be woken: what
+     * would ring in the night, as a quarter of an hour before midnight does, comes the evening before at six, or in
+     * the morning. What begins at an hour counts back from it, unless a moment was said [outright] that is hours
+     * away: "the day before at nine", not "1515 minutes before".
+     */
+    private fun ahead(at: LocalDateTime, start: LocalDateTime, allDay: Boolean, outright: Boolean = false): Int? {
+        // Some mean "none" by a day in 1976.
+        if (at.isBefore(start.minusYears(1)) || at.isAfter(start.plusYears(1))) return null
+        val days = ChronoUnit.DAYS.between(at.toLocalDate(), start.toLocalDate()).toInt()
+        val minute = at.hour * 60 + at.minute
+        if (!allDay) {
+            val before = ((Duration.between(at, start).seconds + 59) / 60).toInt().coerceAtLeast(0)
+            return if (outright && before > 4 * 60 && before % Ahead.DAY != 0) Ahead.on(days, minute, wholeDay = false) else before
+        }
+        return when {
+            days < 0 -> null
+            minute < 5 * 60 -> days * Ahead.DAY
+            minute >= 22 * 60 -> Ahead.on(days, 18 * 60)
+            else -> Ahead.on(days, minute)
+        }
     }
 
     /** The whole days from the midnight [from] until [to]: until a minute before midnight counts as until midnight. */
@@ -604,16 +651,15 @@ object IcsReader {
         }
     }
 
-    /** "PT1H30M", "P1D", "P1W"; null for what is not understood. */
-    private fun duration(v: String): Duration? = try {
-        val s = v.trim().uppercase()
-        when {
-            s.contains('T') -> Duration.parse(s)
-            s.endsWith("W") -> Duration.ofDays(7L * s.removePrefix("P").removeSuffix("W").toLong())
-            else -> Duration.ofDays(Period.parse(s).days.toLong())
-        }
-    } catch (e: Exception) {
-        null
+    private val LENGTH = Regex("([+-]?)P" + listOf("W", "D").joinToString("") { "(?:([+-]?\\d{1,9})$it)?" } + "(?:T" + listOf("H", "M", "S").joinToString("") { "(?:([+-]?\\d{1,9})$it)?" } + ")?")
+
+    /** "PT1H30M", "P1D", "-P1W", and as some write it, "-P1W6DT15H" or "PT-15M"; null for what is not understood. */
+    private fun duration(v: String): Duration? {
+        val m = LENGTH.matchEntire(v.trim().uppercase())?.groupValues ?: return null
+        if (m.drop(2).all { it.isEmpty() }) return null
+        val (weeks, days, hours, minutes, seconds) = m.drop(2).map { it.toLongOrNull() ?: 0L }
+        val length = Duration.ofSeconds((((weeks * 7 + days) * 24 + hours) * 60 + minutes) * 60 + seconds)
+        return if (m[1] == "-") length.negated() else length
     }
 
     // ---- Rules of series ----
@@ -864,7 +910,9 @@ object IcsReader {
         }
     }
 
-    private fun date(e: Event, start: LocalDateTime): PhotoDate {
+    private fun date(e: Event, start: LocalDateTime): PhotoDate = whenItIs(e, start).copy(remind = e.remind)
+
+    private fun whenItIs(e: Event, start: LocalDateTime): PhotoDate {
         val source = listOf(e.title, e.place).filter { it.isNotEmpty() }.joinToString(", ").take(100)
         if (e.allDay) {
             val days = e.length?.toDays() ?: 1

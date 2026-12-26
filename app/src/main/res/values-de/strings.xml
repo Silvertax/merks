@@ -369,6 +369,7 @@
     <string name="lead_week">1 Woche vorher</string>
     <string name="lead_day">1 Tag vorher</string>
     <string name="lead_eve">am Vorabend um 18 Uhr</string>
+    <string name="lead_eve_at">am Vorabend um %1$s</string>
     <string name="lead_hours_2">2 Stunden vorher</string>
     <string name="lead_hour">1 Stunde vorher</string>
     <string name="lead_min_30">30 Minuten vorher</string>
@@ -384,6 +385,10 @@
     <plurals name="lead_hours">
         <item quantity="one">%1$d Stunde vorher</item>
         <item quantity="other">%1$d Stunden vorher</item>
+    </plurals>
+    <plurals name="lead_hours_minutes">
+        <item quantity="one">%1$d Stunden und %2$d Minute vorher</item>
+        <item quantity="other">%1$d Stunden und %2$d Minuten vorher</item>
     </plurals>
     <plurals name="lead_days">
         <item quantity="one">%1$d Tag vorher</item>
@@ -470,6 +475,16 @@
     <string name="photo_file_unreadable_tip">Speichere sie auf dem Handy und wähle sie dann hier aus.</string>
     <string name="photo_file_kind">Diese Art von Datei kann Merks nicht lesen.</string>
     <string name="photo_file_kinds">Merks liest Bilder, PDFs, Texte und Kalenderdateien (.ics).</string>
+    <string name="photo_remind">Erinnerung aus der Datei</string>
+    <string name="photo_remind_off">Aus. Merks erinnert wie in den Einstellungen.</string>
+    <plurals name="photo_remind_some">
+        <item quantity="one">Bei %1$d Termin: %2$s</item>
+        <item quantity="other">Bei %1$d Terminen: %2$s</item>
+    </plurals>
+    <plurals name="photo_remind_various">
+        <item quantity="one">Bei %d Termin</item>
+        <item quantity="other">Bei %d Terminen, jeweils wie in der Datei</item>
+    </plurals>
     <string name="photo_calendar_over">Nichts, was noch kommt</string>
     <plurals name="photo_calendar_over_text">
         <item quantity="one">Der Termin in dieser Kalenderdatei ist schon vorbei oder abgesagt.</item>

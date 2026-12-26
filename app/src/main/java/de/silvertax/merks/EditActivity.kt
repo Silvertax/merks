@@ -880,7 +880,7 @@ class EditActivity : MerksActivity() {
     private fun remindText(minutes: Int): String {
         val name = leadName(minutes)
         val at = if (asBirthdaysDo) Prefs.birthdayTime(this) else Reminding.MORNING
-        return (if (wholeDay && minutes != Ahead.EVE) getString(R.string.lead_at, name, Format.clockTime(this, at)) else name).replaceFirstChar { it.uppercase() }
+        return (if (wholeDay && minutes >= 0) getString(R.string.lead_at, name, Format.clockTime(this, at)) else name).replaceFirstChar { it.uppercase() }
     }
 
     private fun leadName(minutes: Int): String = if (minutes == 0 && needsTime) getString(R.string.edit_remind_on_time) else Format.lead(this, minutes, wholeDay)
@@ -892,9 +892,12 @@ class EditActivity : MerksActivity() {
         val choices = Ahead.sorted((if (wholeDay || birthday) Lead.DAYS else Lead.entries.map { it.code }) + now)
         val before = choices.map { it in now }.toBooleanArray()
         val ticked = before.clone()
+        // Beside one of the same day with a time of its own, the usual one says at what time it rings, too.
+        val timed = choices.mapNotNull { Ahead.dayAndMinute(it)?.first }
+        fun name(minutes: Int) = wholeTimes(if (minutes >= 0 && minutes / Ahead.DAY in timed) remindText(minutes) else leadName(minutes).replaceFirstChar { it.uppercase() })
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.edit_remind)
-            .setMultiChoiceItems(choices.map { leadName(it).replaceFirstChar { c -> c.uppercase() } }.toTypedArray(), ticked) { _, which, on -> ticked[which] = on }
+            .setMultiChoiceItems(choices.map { name(it) }.toTypedArray(), ticked) { _, which, on -> ticked[which] = on }
             // Nothing changed: still as the settings say, also when they change.
             .setPositiveButton(android.R.string.ok) { _, _ -> if (!ticked.contentEquals(before)) setRemind(choices.filterIndexed { i, _ -> ticked[i] }) }
             // Two buttons fit side by side; a third one would take the room of three choices.

@@ -35,7 +35,8 @@ data class Entry(
     val source: String? = null,
     /**
      * When it reminds, where that was said or chosen for this one ("two hours before"): minutes before
-     * its start, or [Ahead.EVE] for the evening before; empty for not at all. Null: as the settings say.
+     * its start, [Ahead.EVE] for the evening before, or a day and a time (see [Ahead.on]); empty for not at
+     * all. Null: as the settings say.
      */
     val remind: List<Int>? = null,
     /** When a reminder of it was last shown, so one that came due while the phone was off can be made up for. */
@@ -95,13 +96,17 @@ class Reminding(val usual: List<Int>, val birthdays: List<Int>, val at: LocalTim
     /** The same times for both, as it was before birthdays had their own. */
     constructor(leads: Set<Lead>) : this(leads.map { it.code }, wholeDay(leads.map { it.code }))
 
+    /** At what time a whole day reminds that has no time of its own for it. */
+    fun morning(birthday: Boolean): LocalTime = if (birthday) at else MORNING
+
     companion object {
         /** When a whole day reminds, which has no hour of its own to count back from. */
         val MORNING: LocalTime = LocalTime.of(8, 0)
 
         /** What [times] come to on a whole day: an hour before is the morning of the day. */
-        fun wholeDay(times: Collection<Int>): List<Int> =
-            times.map { if (it == Ahead.EVE) it else it / Ahead.DAY * Ahead.DAY }.distinct()
+        fun wholeDay(times: Collection<Int>): List<Int> = times.map { time ->
+            Ahead.dayAndMinute(time)?.let { (days, minute) -> Ahead.on(days, minute) } ?: if (time < 0) time else time / Ahead.DAY * Ahead.DAY
+        }.distinct()
     }
 }
 
@@ -207,9 +212,10 @@ object Plan {
 
     /**
      * Notification times for one occurrence: at its own times when it has any (see [Entry.remind]), else as
-     * the settings say ([Reminding]), a [birthday] at those for birthdays. A reminder rings on time.
+     * the settings say ([Reminding]), a [birthday] at those for birthdays. A reminder rings on time. Empty only
+     * for what never rings at all.
      */
-    private fun alerts(e: Entry, occ: ZonedDateTime, reminding: Reminding, birthday: Boolean): List<Long> {
+    private fun planned(e: Entry, occ: ZonedDateTime, reminding: Reminding, birthday: Boolean): List<Long> {
         val at = occ.toInstant().toEpochMilli()
         val own = e.remind
         val chosen = when {
@@ -222,12 +228,16 @@ object Plan {
         }
         if (chosen.isEmpty()) return emptyList()
         val day = occ.toLocalDate()
-        fun morning(d: LocalDate, time: LocalTime = if (birthday) reminding.at else Reminding.MORNING) = d.atTime(time).atZone(occ.zone).toInstant().toEpochMilli()
+        fun morning(d: LocalDate, time: LocalTime = reminding.morning(birthday)) = d.atTime(time).atZone(occ.zone).toInstant().toEpochMilli()
         // What comes every day is not announced a day ahead: that would ring every day for the next one.
         val useful = if (own == null && isDaily(e.repeat)) chosen.filter { it in 0 until Ahead.DAY } else chosen
-        val times = useful.map { ahead ->
+        if (useful.isEmpty()) return listOf(shortly(e, occ, reminding, birthday))
+        return useful.map { ahead ->
             val days = if (ahead > 0 && ahead % Ahead.DAY == 0) (ahead / Ahead.DAY).toLong() else 0L
+            val set = Ahead.dayAndMinute(ahead)
             when {
+                // At a time of its own; what has an hour by now is not announced after it has begun.
+                set != null -> morning(day.minusDays(set.first.toLong()), LocalTime.of(set.second / 60, set.second % 60)).let { if (e.allDay) it else minOf(it, at) }
                 ahead == Ahead.EVE -> morning(day.minusDays(1), EVENING)
                 e.allDay -> morning(day.minusDays((ahead / Ahead.DAY).toLong()))
                 // By the clock on the wall, also across a change to or from summer time.
@@ -235,12 +245,18 @@ object Plan {
                 else -> at - ahead * MINUTE
             }
         }.distinct()
-        // Entered at short notice: what would have been before that is left out, and when nothing is
-        // left, a quarter of an hour ahead, or when it starts (a whole day: its morning).
-        return times.filter { it > e.created }.ifEmpty {
-            listOf(if (e.allDay) morning(day) else (at - HOUR / 4).let { if (it > e.created) it else at })
-        }
     }
+
+    /** With none of its times left: a quarter of an hour ahead, or when it starts; a whole day in its morning. */
+    private fun shortly(e: Entry, occ: ZonedDateTime, reminding: Reminding, birthday: Boolean): Long {
+        if (e.allDay) return occ.toLocalDate().atTime(reminding.morning(birthday)).atZone(occ.zone).toInstant().toEpochMilli()
+        val at = occ.toInstant().toEpochMilli()
+        return (at - HOUR / 4).let { if (it > e.created) it else at }
+    }
+
+    /** What is left of the [planned] times of one occurrence: entered at short notice, without those before that. */
+    private fun alerts(e: Entry, occ: ZonedDateTime, planned: List<Long>, reminding: Reminding, birthday: Boolean): List<Long> =
+        planned.filter { it > e.created }.ifEmpty { listOf(shortly(e, occ, reminding, birthday)) }
 
     /** When "the evening before" is. */
     private val EVENING = LocalTime.of(18, 0)
@@ -253,13 +269,16 @@ object Plan {
     /** The next moment to notify, or null when nothing is left. */
     fun nextTrigger(e: Entry, now: Long, reminding: Reminding, zone: ZoneId): Long? {
         if (e.done) return null
-        val snooze = e.snooze?.takeIf { it > now }
         val birthday = isBirthday(e)
+        var next: Long? = null
         for (occ in occurrences(e, zone)) {
-            val next = alerts(e, occ, reminding, birthday).filter { it > now }.minOrNull() ?: continue
-            return if (snooze != null && snooze < next) snooze else next
+            val planned = planned(e, occ, reminding, birthday)
+            // Two weeks ahead in a series of every week, a later date comes before this one: on until none can any more.
+            if (planned.isEmpty() || next != null && planned.min() >= next) break
+            val soonest = alerts(e, occ, planned, reminding, birthday).filter { it > now }.minOrNull() ?: continue
+            next = minOf(next ?: soonest, soonest)
         }
-        return snooze
+        return listOfNotNull(next, e.snooze?.takeIf { it > now }).minOrNull()
     }
 
     fun nextTrigger(e: Entry, now: Long, leads: Set<Lead>, zone: ZoneId): Long? = nextTrigger(e, now, Reminding(leads), zone)
@@ -279,10 +298,11 @@ object Plan {
         var found = e.snooze?.takeIf { it in after + 1..now }
         val birthday = isBirthday(e)
         for (occ in occurrences(e, zone)) {
-            val due = alerts(e, occ, reminding, birthday).filter { it <= now }
-            if (due.isEmpty()) break
+            val planned = planned(e, occ, reminding, birthday)
+            // The dates after it come due later still.
+            if (planned.none { it <= now }) break
             if (e.kind == Kind.APPOINTMENT && over(e, occ) <= now) continue
-            due.filter { it > after }.maxOrNull()?.let { if (it > (found ?: Long.MIN_VALUE)) found = it }
+            alerts(e, occ, planned, reminding, birthday).filter { it in after + 1..now }.maxOrNull()?.let { if (it > (found ?: Long.MIN_VALUE)) found = it }
         }
         return found?.takeIf { now - it <= if (e.repeat != null && e.kind == Kind.REMINDER) MISSED_IN_SERIES else MISSED_FOR }
     }

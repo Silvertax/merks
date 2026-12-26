@@ -128,6 +128,9 @@ private val TIMES = Together(
 /** Days and times in these texts stay in one piece, see [Together]. */
 fun wholeTimes(vararg views: TextView) = views.forEach { it.transformationMethod = TIMES }
 
+/** The same for a [text] on its way into a view of the system, as the choices of a dialog are. */
+fun wholeTimes(text: String): CharSequence = TIMES.getTransformation(text, null)
+
 private val DATES = Together(Regex("(?<=\\d\\.) (?=\\p{L})|(?<=[a-z]) (?=\\d{1,2}$)"))
 
 /** The same for headings with a whole date in all the width of the list: "26. Dezember", "December 26". */

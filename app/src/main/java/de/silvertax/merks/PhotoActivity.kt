@@ -13,6 +13,7 @@ import android.os.Looper
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -169,6 +170,11 @@ class PhotoActivity : MerksActivity() {
         showText.setOnClickListener { showRead() }
         findViewById<View>(R.id.review_show_text).setOnClickListener { showRead() }
         undo.setOnClickListener { undoAll() }
+        findViewById<View>(R.id.review_remind).setOnClickListener { findViewById<CompoundButton>(R.id.review_remind_on).toggle() }
+        findViewById<CompoundButton>(R.id.review_remind_on).setOnCheckedChangeListener { _, on ->
+            model.fileReminders = on
+            showReminders()
+        }
         // What was read kept as a note instead, e.g. a postal receipt: nothing to put in a calendar.
         asNote.setOnClickListener { toNote() }
         // From the dates to a note, and from the note back to the dates.
@@ -558,6 +564,7 @@ class PhotoActivity : MerksActivity() {
             model.filled = true
         }
         noteBox.visibility = View.VISIBLE
+        showReminders()
         label.setText(R.string.photo_note_label)
         titleText.visibility = View.VISIBLE
         coming?.let { handler.removeCallbacks(it) }
@@ -601,6 +608,7 @@ class PhotoActivity : MerksActivity() {
         // A birthday needs no note.
         noteBox.visibility = if (birthdays) View.GONE else View.VISIBLE
         findViewById<View>(R.id.note_line).visibility = noteBox.visibility
+        showReminders()
         // Only the first time: afterwards the fields hold what was typed, also after turning the phone.
         if (!model.filled) {
             val typed = model.typed[PhotoModel.Stage.REVIEW]
@@ -671,6 +679,25 @@ class PhotoActivity : MerksActivity() {
         pickAll.visibility = if (!folded && tiles > PhotoReader.MAX_DATES) View.VISIBLE else View.GONE
         markAll()
         list(build)
+    }
+
+    /**
+     * When the calendar file says to remind, and the switch for it: "Am Tag selbst um 09:00 Uhr". Off, it is as
+     * the settings say. Birthdays have times of their own there.
+     */
+    private fun showReminders() {
+        val said = model.dates.mapNotNull { d -> d.remind?.map { Format.lead(this, it, d.time == null) }?.distinct() }
+        val row = findViewById<View>(R.id.review_remind)
+        row.visibility = if (said.isEmpty() || birthdays || model.stage != PhotoModel.Stage.REVIEW) View.GONE else View.VISIBLE
+        if (row.visibility == View.GONE) return
+        findViewById<CompoundButton>(R.id.review_remind_on).isChecked = model.fileReminders
+        val same = said.distinct().singleOrNull()?.joinToString(", ")
+        findViewById<TextView>(R.id.review_remind_text).text = when {
+            !model.fileReminders -> getString(R.string.photo_remind_off)
+            same == null -> resources.getQuantityString(R.plurals.photo_remind_various, said.size, said.size)
+            said.size == model.dates.size -> same.replaceFirstChar { it.titlecase(Lang.locale(this)) }
+            else -> resources.getQuantityString(R.plurals.photo_remind_some, said.size, said.size, same)
+        }
     }
 
     /** The rest of a long list, on its way. */
@@ -769,7 +796,7 @@ class PhotoActivity : MerksActivity() {
         }
         val number = resources.getQuantityString(R.plurals.photo_group, own.size, own.size)
         // One time for all of them is said here; else each has its own below.
-        val time = dates.map { it.copy(day = dates[0].day, source = "", detail = null, known = false, chosen = true) }.distinct().singleOrNull()
+        val time = dates.map { it.copy(day = dates[0].day, source = "", detail = null, known = false, chosen = true, remind = null) }.distinct().singleOrNull()
             ?.takeIf { it.time != null }?.let { Format.photoTime(this, it) }
         val span = listOfNotNull(Format.span(this, dates.first().day, dates.last().day), time).joinToString(" · ")
         v.findViewById<TextView>(R.id.date_title).apply {
@@ -1160,6 +1187,9 @@ class PhotoModel : ViewModel() {
     /** On a plan with marked appointments: also the ones that are not marked are listed. */
     var showAll = false
 
+    /** Whether to remind when the calendar file says so, not as the settings do. */
+    var fileReminders = true
+
     /** The names in a calendar file whose dates are shown one by one (see [byName]). */
     val open = mutableSetOf<String>()
 
@@ -1211,6 +1241,7 @@ class PhotoModel : ViewModel() {
         pickedDay = null
         filled = false
         showAll = false
+        fileReminders = true
         open.clear()
     }
 
@@ -1313,6 +1344,7 @@ class PhotoModel : ViewModel() {
                     typed.clear()
                     filled = false
                     showAll = false
+                    fileReminders = true
                     open.clear()
                     stage = when {
                         // A calendar file is about dates, wherever it was opened from.
@@ -1330,7 +1362,7 @@ class PhotoModel : ViewModel() {
     private fun birthdays(ctx: Context, dates: List<PhotoDate>, title: String): List<PhotoDate> = dates.mapNotNull { d ->
         // The only one in a calendar file has its name above it.
         Store.asBirthday(ctx, d.toParsed(title))?.let { b ->
-            d.copy(title = b.title, time = null, end = null, lastDay = null, repeat = b.repeat, chosen = true)
+            d.copy(title = b.title, time = null, end = null, lastDay = null, repeat = b.repeat, chosen = true, remind = null)
         }
     }
 
@@ -1407,6 +1439,7 @@ class PhotoModel : ViewModel() {
         val app = ctx.applicationContext
         // One alone has no tick to set: it is what the button is about.
         val picked = dates.filter { it.chosen || dates.size == 1 }
+        val reminders = fileReminders
         val mark = mark()
         noting = false
         val mine = round
@@ -1419,7 +1452,8 @@ class PhotoModel : ViewModel() {
                     picked.map { d ->
                         // The room or remark of this date first, then what goes for all of them.
                         val own = listOfNotNull(d.detail, note.trim().ifEmpty { null }).joinToString("\n")
-                        Store.New(d.toParsed(title), mark + d.source.ifEmpty { d.title ?: title }, own, d.without)
+                        val parsed = d.toParsed(title).let { if (reminders) it else it.copy(remind = null) }
+                        Store.New(parsed, mark + d.source.ifEmpty { d.title ?: title }, own, d.without)
                     },
                 ).map { it.id }
             } catch (e: Exception) {
@@ -1476,6 +1510,7 @@ class PhotoModel : ViewModel() {
             .put("editing", editing)
             .put("filled", filled)
             .put("showAll", showAll)
+            .put("fileReminders", fileReminders)
             .put("open", JSONArray(open.toList()))
             .put("picked", pickedDay?.toEpochDay() ?: JSONObject.NULL)
             .put("saved", JSONArray(saved))
@@ -1533,6 +1568,7 @@ class PhotoModel : ViewModel() {
             for (s in Stage.entries) t.optJSONArray(s.name)?.let { typed[s] = it.optString(0) to it.optString(1) }
         }
         showAll = o.optBoolean("showAll")
+        fileReminders = o.optBoolean("fileReminders", true)
         open.clear()
         o.optJSONArray("open")?.let { a -> for (i in 0 until a.length()) open += a.getString(i) }
     }
@@ -1549,6 +1585,7 @@ class PhotoModel : ViewModel() {
         .put("source", d.source)
         .put("chosen", d.chosen)
         .put("without", if (d.without.isEmpty()) JSONObject.NULL else JSONArray(d.without.map { it.toEpochDay() }))
+        .put("remind", d.remind?.let { JSONArray(it) } ?: JSONObject.NULL)
 
     private fun dateFrom(o: JSONObject) = PhotoDate(
         LocalDate.ofEpochDay(o.getLong("day")),
@@ -1564,6 +1601,7 @@ class PhotoModel : ViewModel() {
         if (o.isNull("detail")) null else o.optString("detail").ifEmpty { null },
         o.optBoolean("known"),
         o.optJSONArray("without")?.let { a -> (0 until a.length()).map { LocalDate.ofEpochDay(a.getLong(it)) } }.orEmpty(),
+        o.optJSONArray("remind")?.let { a -> (0 until a.length()).map { a.getInt(it) } },
     )
 
     private companion object {

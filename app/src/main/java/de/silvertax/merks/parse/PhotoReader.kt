@@ -28,6 +28,8 @@ data class PhotoDate(
     val known: Boolean = false,
     /** Dates its series leaves out, from a calendar file. */
     val without: List<LocalDate> = emptyList(),
+    /** When it reminds, from a calendar file that says so; in the numbers of [Ahead]. */
+    val remind: List<Int>? = null,
 ) {
     /** As an appointment for the calendar, under its own title or [title]. */
     fun toParsed(title: String): Parsed = Parsed(
@@ -44,6 +46,7 @@ data class PhotoDate(
         },
         allDay = time == null,
         repeat = repeat,
+        remind = remind,
     )
 }
 

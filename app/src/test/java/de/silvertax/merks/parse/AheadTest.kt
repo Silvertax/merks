@@ -2,6 +2,7 @@ package de.silvertax.merks.parse
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** "Erinnere mich zwei Stunden vorher": the times said, and the text without the words for them. */
@@ -34,5 +35,27 @@ class AheadTest {
         assertNull(de("Erinnere mich morgen um 10 an den Zahnarzt"))
         assertNull(en("Come 10 minutes before"))
         assertNull(en("Remind me tomorrow at 10 about the dentist"))
+    }
+
+    /** A day and a time of day in one number, beside the minutes before the start. */
+    @Test fun aDayAndATime() {
+        for ((days, minute) in listOf(0 to 540, 0 to 0, 0 to 1439, 1 to 1140, 23 to 540, 365 to 1)) {
+            val n = Ahead.on(days, minute)
+            assertTrue("$n", n < Ahead.EVE)
+            assertEquals(days to minute, Ahead.dayAndMinute(n))
+        }
+        // The usual ones stay what they are.
+        assertEquals(Ahead.EVE, Ahead.on(1, 18 * 60))
+        assertEquals(3 * Ahead.DAY, Ahead.on(3, 8 * 60))
+        assertEquals(0, Ahead.on(0, 8 * 60))
+        // What begins at an hour is counted back from that: eight in the morning is a time like any other.
+        assertEquals(1 to 480, Ahead.dayAndMinute(Ahead.on(1, 8 * 60, wholeDay = false)))
+        assertEquals(Ahead.EVE, Ahead.on(1, 18 * 60, wholeDay = false))
+        for (usual in listOf(Ahead.EVE, 0, 15, Ahead.DAY)) assertNull(Ahead.dayAndMinute(usual))
+        // By the day, and on one day by the clock.
+        assertEquals(
+            listOf(Ahead.WEEK, Ahead.DAY, Ahead.on(1, 9 * 60), Ahead.EVE, Ahead.on(1, 20 * 60), 120, 0, Ahead.on(0, 9 * 60)),
+            Ahead.sorted(listOf(Ahead.on(0, 9 * 60), Ahead.on(1, 20 * 60), 0, Ahead.EVE, 120, Ahead.on(1, 9 * 60), Ahead.WEEK, Ahead.DAY)),
+        )
     }
 }

@@ -206,6 +206,11 @@ class AiParserTest {
         )!!
         assertEquals(Parsed(Kind.APPOINTMENT, "Fenster putzen", LocalDateTime.parse("2026-12-21T10:00"), null, false), r.entry)
         assertEquals("Eimer mitnehmen", r.addNote)
+        // Times set by a calendar file are kept when the answer brings them back, and nothing else of the kind.
+        val file = Parsed(Kind.APPOINTMENT, "Wichteln", LocalDateTime.parse("2027-12-24T00:00"), null, true, remind = listOf(Ahead.on(23, 9 * 60)))
+        fun after(remind: String) = AiParser.changeFromJson("""{"type":"appointment","title":"Wichteln bei Oma","start":"2027-12-24T00:00","all_day":true,"remind":$remind}""", file)!!.entry.remind
+        assertEquals(file.remind, after("[${Ahead.on(23, 9 * 60)}]"))
+        assertEquals(listOf(60), after("[60,-5000]"))
         // A reminder rings at 9 when the answer gives none.
         val reminder = AiParser.changeFromJson("""{"type":"reminder","title":"Putzen","start":"2026-12-20T00:00","all_day":true}""", cleaning)!!
         assertEquals(LocalDateTime.parse("2026-12-20T09:00"), reminder.entry.start)

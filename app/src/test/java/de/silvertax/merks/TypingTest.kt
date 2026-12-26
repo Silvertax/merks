@@ -171,7 +171,7 @@ class TypingTest {
         a.findViewById<View>(R.id.add_remind).performClick()
         idle()
         val list = dialog().listView
-        val names = (0 until list.adapter.count).map { list.adapter.getItem(it).toString() }
+        val names = (0 until list.adapter.count).map { list.adapter.getItem(it).toString().replace('\u00A0', ' ') }
         val before = names.withIndex().filter { list.isItemChecked(it.index) }.map { it.value }
         assertEquals(setOf("Am Vorabend um 18 Uhr", "1 Stunde vorher"), before.toSet())
         for (name in listOf("Am Vorabend um 18 Uhr", "1 Woche vorher")) shadowOf(list).performItemClick(names.indexOf(name))
@@ -308,7 +308,7 @@ class TypingTest {
         // Another rhythm keeps it.
         a.findViewById<View>(R.id.row_repeat).performClick()
         idle()
-        val names = (0 until dialog().listView.adapter.count).map { dialog().listView.adapter.getItem(it).toString() }
+        val names = (0 until dialog().listView.adapter.count).map { dialog().listView.adapter.getItem(it).toString().replace('\u00A0', ' ') }
         shadowOf(dialog().listView).performItemClick(names.indexOf("Alle 2 Wochen"))
         idle()
         a.save()

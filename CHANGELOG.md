@@ -2,9 +2,15 @@
 
 What changed for users, per version. When a GitHub release is created with an empty description, the Build workflow fills it in from the section of that version.
 
-## 0.31.1
+## 0.32.0
 
-Calendar files (.ics) find their way into Merks from everywhere.
+Calendar files (.ics) find their way into Merks from everywhere, and bring their reminders along.
+
+### New
+
+- **Reminders from the file**: where a calendar file says when to remind, Merks does it then, to the minute, for a whole day too ("on the day itself at 9:00"); only what would wake you at night comes the evening before or in the morning. It shows on the page where you check the dates, with a switch that leaves it to the times in your settings instead.
+- **Settings → Calendar → "Open a calendar file"**, for those who look for it there.
+- **"Select all"** above a long list of dates: take a whole calendar, or untick everything and pick a few.
 
 ### Fixed
 
@@ -14,11 +20,7 @@ Calendar files (.ics) find their way into Merks from everywhere.
 - **No date is missing**: dates listed one by one, tasks with a day, and a first date that is not part of the series. A series that goes by the clock of another country comes as its dates, each at the right time.
 - **Whole days stay whole days**, also when they are written as midnight to midnight in another time zone.
 - **Merks says what is the matter**: that everything in a calendar file is over, or that it cannot read this kind of file, instead of "No date found" or "The photo could not be opened".
-
-### New
-
-- **Settings → Calendar → "Open a calendar file"**, for those who look for it there.
-- **"Select all"** above a long list of dates: take a whole calendar, or untick everything and pick a few.
+- **A series that reminds further ahead than its dates are apart**, two weeks before in one of every week, left out some of its reminders. Now each of them rings.
 
 ## 0.31.0
 

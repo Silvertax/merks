@@ -3,14 +3,31 @@ package de.silvertax.merks.parse
 /**
  * When an appointment is to remind, said along with it: "Zahnarzt morgen um 10, erinnere mich zwei
  * Stunden vorher", "… remind me the evening before". Kept as minutes before the start; [EVE] stands for
- * the evening before at 6 pm. Such words make no reminder of it: it stays an appointment, with its own
- * times to remind. Pure Kotlin, for tests on the JVM.
+ * the evening before at 6 pm, and a number below it for a day and a time of day (see [on]). Such words make
+ * no reminder of it: it stays an appointment, with its own times to remind. Pure Kotlin, for tests on the JVM.
  */
 object Ahead {
     /** The evening before at 6 pm, whatever time the appointment is. */
     const val EVE = -1
     const val DAY = 24 * 60
     const val WEEK = 7 * DAY
+
+    /** The minutes of the day at which a whole day usually reminds, 8 in the morning, and of [EVE], 6 in the evening. */
+    private const val MORNING = 8 * 60
+    private const val EVENING = 18 * 60
+
+    /**
+     * A time of day of its own, as a calendar file has it for a [wholeDay], which has no hour to count back
+     * from: so many [days] before it, at the [minute] of that day. In one number, as all the others are.
+     */
+    fun on(days: Int, minute: Int, wholeDay: Boolean = true): Int = when {
+        wholeDay && minute == MORNING -> days * DAY
+        days == 1 && minute == EVENING -> EVE
+        else -> EVE - 1 - days * DAY - minute
+    }
+
+    /** The days before and the minute of the day in a number from [on]; null for the usual ones, minutes before the start and [EVE]. */
+    fun dayAndMinute(time: Int): Pair<Int, Int>? = if (time >= EVE) null else (EVE - 1 - time).let { it / DAY to it % DAY }
 
     /** At most this far ahead; beyond it, the words were meant otherwise. */
     const val MOST = 60 * DAY
@@ -99,8 +116,16 @@ object Ahead {
         return Said(sorted(found), tidy(rest))
     }
 
-    /** The longest ahead first; the evening before counts as something less than a day. */
-    fun sorted(times: Collection<Int>): List<Int> = times.distinct().sortedByDescending { if (it == EVE) DAY - 1 else it }
+    /** The longest ahead first; on the same day by the clock, so the evening before counts as something less than a day. */
+    fun sorted(times: Collection<Int>): List<Int> = times.distinct().sortedByDescending { time ->
+        val at = dayAndMinute(time)
+        when {
+            at != null -> at.first * DAY.toLong() * DAY - at.second
+            time == EVE -> DAY.toLong() * DAY - EVENING
+            time > 0 && time % DAY == 0 -> time.toLong() * DAY - MORNING
+            else -> time.toLong() * DAY
+        }
+    }
 
     /** "einen Tag und eine Stunde" in minutes, one number for each amount. */
     private fun amounts(words: String, english: Boolean): List<Int> =

@@ -341,7 +341,7 @@ object AiParser {
                 - note_add: words to add to the note, such as what to bring, without a leading "note"; else null. note_clear: true only when the user wants the note removed.
                 - start/end: local time as YYYY-MM-DDTHH:MM. all_day: true when there is no time (start then uses T00:00). A reminder needs a time; a note has no start.
                 - repeat: how often it comes back, null when only once; until is the last day (YYYY-MM-DD) or null. nth_weekday is the weekday of start counted in its month ("every first Monday"), last_weekday the last one.
-                - remind: minutes before the start at which to remind ("two hours before" -> [120]), -1 for the evening before, [] for not at all, null for the app's usual times.
+                - remind: minutes before the start at which to remind ("two hours before" -> [120]), -1 for the evening before, [] for not at all, null for the app's usual times. Numbers below -1 are set times of the app's own: keep them unless the user changes when to remind.
                 - If the user wants the entry gone ("delete it", "that is cancelled"), reply {"delete":true}; if only the next date of a repeating entry falls away ("cancelled this week"), reply {"delete_next":true}.
                 - If the words are no change of this entry, reply {"unclear":true}.
             """.trimIndent()
@@ -409,7 +409,7 @@ object AiParser {
                         if (r.until == null && kept != null && kept.unit == r.unit && kept.every == r.every) r.copy(until = kept.until) else r
                     }
                     val end = dateTime(o, "end")?.takeIf { kind == Kind.APPOINTMENT && it.isAfter(at) }
-                    Parsed(kind, title, at, end, kind == Kind.APPOINTMENT && whole, repeat, if (o.has("remind")) remind(o) else current.remind)
+                    Parsed(kind, title, at, end, kind == Kind.APPOINTMENT && whole, repeat, if (o.has("remind")) remind(o, current.remind.orEmpty()) else current.remind)
                 }
                 val added = text(o, "note_add")
                 val clear = o.optBoolean("note_clear")
@@ -557,10 +557,10 @@ object AiParser {
         return if (every in 1..1000) Repeat(unit, every, until) else null
     }
 
-    /** When to remind, where the answer says so: numbers of minutes, or null. */
-    private fun remind(o: JSONObject): List<Int>? {
+    /** When to remind, where the answer says so: numbers of minutes, or null. Those it [has] already may be of any kind. */
+    private fun remind(o: JSONObject, has: List<Int> = emptyList()): List<Int>? {
         val list = o.optJSONArray("remind") ?: return null
-        val times = (0 until list.length()).mapNotNull { list.optInt(it, Int.MIN_VALUE).takeIf { n -> n in Ahead.EVE..Ahead.MOST } }
+        val times = (0 until list.length()).mapNotNull { list.optInt(it, Int.MIN_VALUE).takeIf { n -> n in Ahead.EVE..Ahead.MOST || n in has } }
         // All of it unreadable is not "no reminder".
         return if (times.isEmpty() && list.length() > 0) null else Ahead.sorted(times)
     }
